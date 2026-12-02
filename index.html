@@ -118,8 +118,11 @@ function todayStr() { return ymd(new Date()); }
 // (12-02) 시각은 늘 한국 시간으로 — 서버 · 장부 시각은 세계 표준(…Z · +00:00)이라 그대로 자르면 9시간 이르게 보였어요.
 // 시간대 표시가 없는 글자(예: "2026-12-02T17:26")는 이미 한국 시간이라 그대로 써요.
 function kstOf(iso) {
-  if (!iso) return null; const s = String(iso);
-  if (!/(?:[zZ]|[+-]\d{2}:?\d{2})$/.test(s)) { const m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/); return m ? { y: m[1], mo: m[2], d: m[3], h: m[4] || "", mi: m[5] || "" } : null; }
+  if (iso instanceof Date || typeof iso === "number") { const t0 = new Date(iso).getTime(); if (isNaN(t0)) return null; iso = new Date(t0).toISOString(); }
+  if (!iso) return null; let s = String(iso).trim();
+  // Postgres 글자 모양("2026-12-02 08:26:00+00" · "+0000")도 읽게 맞춰요(사파리는 그대로면 못 읽어요).
+  if (/\d{2}:\d{2}/.test(s)) s = s.replace(" ", "T").replace(/([+-]\d{2})(\d{2})$/, "$1:$2").replace(/([+-]\d{2})$/, "$1:00");
+  if (!(/\d{2}:\d{2}/.test(s) && /(?:[zZ]|[+-]\d{2}:\d{2})$/.test(s))) { const m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/); return m ? { y: m[1], mo: m[2], d: m[3], h: m[4] || "", mi: m[5] || "" } : null; }
   const t = Date.parse(s); if (isNaN(t)) return null;
   const k = new Date(t + 9 * 3600 * 1000);   // 우리나라는 서머타임이 없어서 +9시간 고정
   return { y: String(k.getUTCFullYear()), mo: pad(k.getUTCMonth() + 1), d: pad(k.getUTCDate()), h: pad(k.getUTCHours()), mi: pad(k.getUTCMinutes()) };

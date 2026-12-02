@@ -5,5 +5,5 @@ self.addEventListener("install", function () { self.skipWaiting(); });
 self.addEventListener("activate", function (e) { e.waitUntil(self.clients.claim()); });
 self.addEventListener("fetch", function (e) {
   // 화면 파일만 받아서 그대로 돌려줘요(서버 자료 요청은 건드리지 않음).
-  if (e.request.mode === "navigate") e.respondWith(fetch(e.request));
+  if (e.request.mode === "navigate") e.respondWith(fetch(e.request, { cache: "no-store" }));
 });
