@@ -576,6 +576,7 @@ function drawShip() {
         '<button class="btn sec2" type="button" data-act="nav" data-i="' + i + '">🧭 길안내</button>' +
         (feat("collect") ? '<button class="btn sec2" type="button" data-act="collect" data-i="' + i + '">💵 수금</button>' : '<span></span>') +
         (feat("photo") ? '<button class="btn sec2" type="button" data-act="photo" data-i="' + i + '">📷 사진</button>' : "") +
+        (feat("ret") ? '<button class="btn sec2" type="button" data-act="ret" data-i="' + i + '">↩ 반품</button>' : "") +
         (st.done ? "" : '<button class="btn ok' + (feat("photo") ? "" : " full") + '" type="button" data-act="done" data-i="' + i + '">✓ 완료</button>') +
       "</div></div></div>";
   }).join("") : '<div class="empty">' + (shipData.sendErr ? "배송 목록을 못 불러왔어요.<br><span class=small>인터넷을 확인하고 [새로]를 눌러 주세요.</span>" : !shipData.sent || shipData.sent.length ? "오늘 배송이 없어요." + (canAll() ? "" : "<br><span class=small>(팀장이 보낸 목록에 내 담당 전표가 없어요)</span>") : "아직 오늘 배송 목록을 받지 않았어요.<br><span class=small>팀장이 장부 일괄인쇄 창에서 [📱 배송 앱으로 보내기]를 누르면 떠요.</span>") + "</div>";
@@ -606,6 +607,7 @@ function drawShip() {
       else if (act === "collect") openCollect(st);
       else if (act === "photo") pickPhoto(st);
       else if (act === "note") openNote(st);
+      else if (act === "ret") openReturn(st);
     });
   });
 }
@@ -786,6 +788,124 @@ function openCollect(st) {
     } catch (e) { $("coMsg").textContent = e.message; this.disabled = false; }
   });
 }
+// ─────────────────────────────────────────────
+// (장부 18-095) 배송 반품 · 팀장 매출 초안 → 받은 정보함 → 한 번 승인 → 장부가 반입 / 매출 전표
+//  · 반품: 배송 직원이 [↩ 반품]으로 돌려받은 수량만(상태와 상관없이 모두 반품) → 팀장 폰 [승인] 또는 장부 F5
+//  · 매출 초안: 팀장이 [거래처] → [🧾 매출 초안 넣기] — 넣는 순간 승인, 단가는 장부가 그 거래처 지금 가격으로
+//  · 서버 11번을 실행해야 넣을 수 있어요(환경설정 → 업무폰 '배송 반품' · '팀장 매출 초안' 을 켜야 단추가 보여요)
+// ─────────────────────────────────────────────
+function phInboxErr(e) {
+  const t = String((e && e.message) || e || "");
+  return /check|policy|row-level|42501|23514|violat/i.test(t) ? "서버에 아직 이 기능이 없어요(대표님 서버 11번 실행 전) — " + t : t;
+}
+function retItemsOf(st) {
+  const m = {}, list = [];
+  st.slips.forEach(function (s) {
+    (s.items || []).forEach(function (it) {
+      if (!it || !String(it.name || "").trim() || !(Number(it.qty) > 0)) return;
+      const k = it.name + "|" + (it.spec || "");   // 같은 품목은 한 줄(관리코드가 빈 옛 줄이 있어도)
+      if (!m[k]) { m[k] = { name: String(it.name), spec: String(it.spec || ""), code: String(it.code || ""), unit: String(it.unit || ""), price: Number(it.price) || 0, max: 0 }; list.push(m[k]); }
+      if (!m[k].code && it.code) m[k].code = String(it.code);
+      if (!(m[k].price > 0) && Number(it.price) > 0) m[k].price = Number(it.price);
+      m[k].max += Number(it.qty) || 0;
+    });
+  });
+  return list;
+}
+function openReturn(st) {
+  const its = retItemsOf(st);
+  if (!its.length) { toast("이 곳 전표에 품목이 없어요"); return; }
+  const cid = "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);   // 응답이 끊겨 다시 눌러도 같은 반품으로 알아보게
+  openSheet("<h2>↩ " + esc(st.name) + " 반품</h2>" +
+    '<p class="small muted">돌려받은 품목의 수량만 적어요(상태와 상관없이 모두 반품). 팀장이 승인하면 반입 전표가 돼요.</p>' +
+    its.map(function (it, k) { return '<div class="field"><label for="rq' + k + '">' + esc(it.name) + (it.spec ? " " + esc(it.spec) : "") + ' <span class="tiny muted">(나간 ' + won(it.max) + ")</span></label>" +
+      '<input class="input num" id="rq' + k + '" inputmode="decimal" autocomplete="off" placeholder="0"></div>'; }).join("") +
+    '<div class="field"><label for="rqMemo">까닭 · 메모 (선택)</label><input class="input" id="rqMemo" maxlength="80" placeholder="예: 유통기한 · 포장 터짐"></div>' +
+    '<button class="btn ok wide" type="button" id="rqGo">반품 보내기</button><div class="msg err" id="rqMsg"></div>');
+  $("rqGo").addEventListener("click", async function () {
+    const items = [];
+    for (let k = 0; k < its.length; k++) {
+      const v = String($("rq" + k).value).replace(/[,\s]/g, "");
+      if (v === "") continue;
+      const q = Number(v);
+      if (!isFinite(q) || q < 0) { $("rqMsg").textContent = its[k].name + " 수량을 숫자로 적어 주세요."; return; }
+      if (q > its[k].max) { $("rqMsg").textContent = its[k].name + " 은(는) 나간 수량(" + won(its[k].max) + ")보다 많이 돌려받을 수 없어요."; return; }
+      if (q > 0) items.push({ name: its[k].name, spec: its[k].spec, code: its[k].code, unit: its[k].unit, qty: q, price: its[k].price });
+    }
+    if (!items.length) { $("rqMsg").textContent = "돌려받은 수량을 하나 이상 적어 주세요."; return; }
+    this.disabled = true;
+    try {
+      await api("/rest/v1/phone_inbox", { method: "POST", headers: { Prefer: "return=minimal" }, body: [{ src: "app", kind: "return", book: st.book || "", by_uid: sess.uid, by_name: me.name,
+        data: { cid: cid, draft: { cust: st.name, items: items, from: st.slips.map(function (s) { return s.id; }), date: todayStr(), memo: $("rqMemo").value.trim(), at: new Date().toISOString(), by: me.name } } }] });
+      closeSheet(); toast("↩ 반품을 보냈어요 — 팀장이 승인하면 반입 전표가 돼요"); refreshInboxCount();
+    } catch (e) { $("rqMsg").textContent = phInboxErr(e); this.disabled = false; }
+  });
+}
+let prodAll = null;
+async function loadProds() {
+  if (prodAll) return prodAll;
+  const rows = (await api("/rest/v1/products?select=code,data&deleted=eq.false&limit=5000")) || [];
+  prodAll = rows.map(function (r) { const d = r.data || {}; return { code: r.code, name: String(d.name || ""), spec: String(d.spec || ""), unit: String(d.unit || ""), sale: d.sale, regBook: String(d.regBook || "") }; })
+    .filter(function (p) { return p.name && p.sale !== "판매중지" && !/^삭제/.test(p.name); });
+  return prodAll;
+}
+async function openSaleDraft(c) {
+  let all;
+  try { all = (await loadProds()).filter(function (p) { return !p.regBook || p.regBook === (c.book || ""); }); } catch (e) { toast("품목을 못 불러왔어요 — " + e.message); return; }
+  const pick = [];
+  let day = todayStr();
+  const tmr = ymd(new Date(Date.now() + 864e5));
+  const cid = "s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  openSheet("<h2>🧾 " + esc(c.name) + " 매출 초안</h2>" +
+    '<div class="seg" style="margin:6px 0"><button class="btn" type="button" data-day="' + day + '">오늘</button><button class="btn ghost" type="button" data-day="' + tmr + '">내일</button></div>' +
+    '<input class="input" id="sdQ" placeholder="품목 찾기 (이름 일부)" autocomplete="off"><div id="sdHits" style="margin-top:6px"></div>' +
+    '<div class="sec">넣을 품목</div><div id="sdPick" class="card"></div>' +
+    '<div class="field"><label for="sdMemo">메모 (선택)</label><input class="input" id="sdMemo" maxlength="80"></div>' +
+    '<button class="btn ok wide" type="button" id="sdGo">매출 초안 보내기</button><div class="msg err" id="sdMsg"></div>' +
+    '<p class="tiny muted">단가는 장부가 이 거래처 지금 가격으로 넣어요. 보내면 바로 승인이에요 — 장부가 켜져 있으면 저절로 매출 전표가 돼요.</p>');
+  $("sheetRoot").querySelectorAll("button[data-day]").forEach(function (b) {
+    b.addEventListener("click", function () { day = b.dataset.day; $("sheetRoot").querySelectorAll("button[data-day]").forEach(function (x) { x.className = "btn" + (x === b ? "" : " ghost"); }); });
+  });
+  const keepQty = function () { pick.forEach(function (x, k) { const el = $("sp" + k); if (el) x.qty = el.value; }); };
+  const drawPick = function () {
+    $("sdPick").innerHTML = pick.length ? pick.map(function (x, k) {
+      return '<div class="row" style="gap:6px;margin:4px 0"><span class="grow small">' + esc(x.p.name) + (x.p.spec ? " " + esc(x.p.spec) : "") + '</span><input class="input num" id="sp' + k + '" inputmode="decimal" autocomplete="off" style="width:80px" value="' + esc(String(x.qty)) + '"><button class="btn ghost" type="button" data-rm="' + k + '" style="min-height:40px;padding:0 10px">✕</button></div>';
+    }).join("") : '<span class="small muted">아직 없어요 — 위에서 찾아 눌러요</span>';
+    $("sdPick").querySelectorAll("[data-rm]").forEach(function (b) { b.addEventListener("click", function () { keepQty(); pick.splice(Number(b.dataset.rm), 1); drawPick(); }); });
+  };
+  const drawHits = function () {
+    const q = $("sdQ").value.trim();
+    const hits = q ? all.filter(function (p) { return p.name.indexOf(q) !== -1 || p.spec.indexOf(q) !== -1; }).slice(0, 20) : [];
+    $("sdHits").innerHTML = hits.map(function (p, k) { return '<div class="card list-row small" data-h="' + k + '" style="display:block;padding:8px">' + esc(p.name) + (p.spec ? ' <span class="muted">' + esc(p.spec) + "</span>" : "") + "</div>"; }).join("") || (q ? '<div class="small muted">찾는 품목이 없어요</div>' : "");
+    $("sdHits").querySelectorAll("[data-h]").forEach(function (el) {
+      el.addEventListener("click", function () {
+        const p = hits[Number(el.dataset.h)];
+        keepQty();
+        if (!pick.some(function (x) { return x.p.code === p.code; })) pick.push({ p: p, qty: 1 });
+        $("sdQ").value = ""; drawHits(); drawPick();
+      });
+    });
+  };
+  $("sdQ").addEventListener("input", drawHits);
+  drawPick();
+  $("sdGo").addEventListener("click", async function () {
+    keepQty();
+    if (!pick.length) { $("sdMsg").textContent = "품목을 하나 이상 넣어 주세요."; return; }
+    const items = [];
+    for (const x of pick) {
+      const q = Number(String(x.qty).replace(/[,\s]/g, ""));
+      if (!isFinite(q) || q <= 0) { $("sdMsg").textContent = x.p.name + " 수량을 0 보다 큰 숫자로 적어 주세요."; return; }
+      items.push({ name: x.p.name, spec: x.p.spec, code: x.p.code, unit: x.p.unit, qty: q });
+    }
+    const dr = { cust: c.name, items: items, date: day, memo: $("sdMemo").value.trim(), at: new Date().toISOString(), by: me.name };
+    this.disabled = true;
+    try {
+      await api("/rest/v1/phone_inbox", { method: "POST", headers: { Prefer: "return=minimal" }, body: [{ src: "app", kind: "sale", book: c.book || "", by_uid: sess.uid, by_name: me.name,
+        data: { cid: cid, draft: dr, approve: { by: me.name, uid: sess.uid, at: dr.at, draft: dr } } }] });
+      closeSheet(); toast("🧾 매출 초안을 보냈어요 — 장부가 매출 전표로 넣어요"); refreshInboxCount();
+    } catch (e) { $("sdMsg").textContent = phInboxErr(e); this.disabled = false; }
+  });
+}
 </script>
 <script>
 "use strict";
@@ -794,7 +914,7 @@ function openCollect(st) {
 //  · 승인(전표 만들기)은 장부의 받은 정보함에서 F5 (번호 · 권한 · 마감일 검사가 장부에 있어서)
 //  · 폰에서 하는 것: 보기 · 반려 · 영업 기록 확인 / 대표: 은행 출금 → 가계부 승인 · [자동승인] · 입금 상대 이름 기억
 // ─────────────────────────────────────────────
-const KIND_TXT = { collect: "💵 현장 수금", sms: "💬 문자 주문", bank: "🏦 은행 문자", memo: "📝 영업 기록" };
+const KIND_TXT = { collect: "💵 현장 수금", sms: "💬 문자 주문", bank: "🏦 은행 문자", memo: "📝 영업 기록", sale: "🧾 매출 초안", return: "↩ 반품" };
 async function refreshInboxCount() {
   if (!me || roleKey() === "staff") { inboxWait = 0; return; }
   try { const r = await api("/rest/v1/phone_inbox?select=id&status=eq.wait&limit=200"); inboxWait = (r || []).length; } catch (e) { inboxWait = 0; }
@@ -840,7 +960,7 @@ PAGES.inbox = async function () {
 function inboxWhere(r) {
   const d = r.data || {};
   if (r.kind !== "sms" || d.phone == null) return r.book ? bookName(r.book) : "";
-  const ph = bookName(d.phoneBook != null ? d.phoneBook : r.book) + " 업무폰";
+  const ph = (d.phoneName ? String(d.phoneName).slice(0, 20) : bookName(d.phoneBook != null ? d.phoneBook : r.book)) + " 업무폰";
   if (d.bookErr) return ph + " · ⚠ " + d.bookErr;
   if (d.needBook) return ph + " → ⚠ 지점 확인 필요(장부에서 승인할 때 골라요)";
   return d.phoneBook != null && (d.phoneBook || "") !== (r.book || "") ? ph + " → " + bookName(r.book) : ph;
@@ -854,10 +974,13 @@ function smsCanOk(r) {
 function smsDraftHtml(r) {
   const dr = smsDraftOf(r);
   if (!dr) return "";
-  const its = (dr.items || []).map(function (it) { return "<div>" + esc(it.name) + (it.spec ? " " + esc(it.spec) : "") + ' <b class="num">' + esc(String(it.qty)) + "</b> × " + won(it.price) + "</div>"; }).join("");
+  //  (장부 18-095) 매출 초안은 단가를 장부가 정해요 — 단가가 없으면 수량만
+  const its = (dr.items || []).map(function (it) { return "<div>" + esc(it.name) + (it.spec ? " " + esc(it.spec) : "") + ' <b class="num">' + esc(String(it.qty)) + "</b>" + (Number(it.price) > 0 ? " × " + won(it.price) : "") + "</div>"; }).join("");
   const who = dr.cust || (dr.cands > 1 ? "이 번호 거래처가 " + dr.cands + "곳 — 장부에서 골라요" : "거래처를 모르는 번호 — 장부에서 넣어요");
-  return '<div class="small" style="margin-top:6px;padding:6px 8px;border-radius:8px;background:#eef5ff">→ <b>' + esc(who) + "</b> · " + esc(String(dr.date || "").slice(5)) + " 배송" +
-    (its || "<div>품목을 못 읽었어요 — 장부에서 넣어요</div>") + '<div><b class="num">합계 ' + won(dr.total) + "원</b></div></div>";
+  const tot = (dr.items || []).reduce(function (a, it) { return a + (Number(it.qty) || 0) * (Number(it.price) || 0); }, 0);
+  return '<div class="small" style="margin-top:6px;padding:6px 8px;border-radius:8px;background:#eef5ff">→ <b>' + esc(who) + "</b> · " + esc(String(dr.date || "").slice(5)) + (r.kind === "return" ? " 반품" : " 배송") +
+    (its || "<div>품목을 못 읽었어요 — 장부에서 넣어요</div>") + (dr.memo ? '<div class="muted">' + esc(dr.memo) + "</div>" : "") +
+    (tot > 0 ? '<div><b class="num">합계 ' + won(r.kind === "sms" ? dr.total : tot) + "원</b>" + (r.kind === "sms" ? "" : ' <span class="tiny muted">(단가는 장부가 다시 셈해요)</span>') + "</div>" : '<div class="tiny muted">단가는 장부가 지금 가격으로 넣어요</div>') + "</div>";
 }
 async function smsApprove(r, draft) {
   const data = Object.assign({}, r.data || {}, { approve: { by: me.name, uid: sess.uid, at: new Date().toISOString(), draft: draft } });
@@ -874,12 +997,15 @@ function drawInbox() {
     if (r.kind === "collect") body = "<b>" + esc(d.cust) + '</b> <b class="num">' + won(d.amount) + "원</b> " + esc(d.pay || "") + (d.memo ? '<div class="small muted">' + esc(d.memo) + "</div>" : "");
     else if (r.kind === "memo") body = "<b>" + esc(d.cust) + "</b><div>" + esc(d.text) + "</div>";
     else if (r.kind === "sms") body = '<div style="white-space:pre-wrap">' + esc(r.raw || "") + "</div>" + smsDraftHtml(r);
+    else if (r.kind === "sale" || r.kind === "return") body = smsDraftHtml(r);   // (장부 18-095)
     else if (r.kind === "bank") body = p.ok ? '<b class="num">' + esc(p.bank) + " " + esc(p.io) + " " + won(p.amount) + "원</b> · " + esc(p.who || "") + (p.balance != null ? '<div class="tiny muted">잔액 ' + won(p.balance) + "원 · " + esc(p.date) + " " + esc(p.time) + "</div>" : "") +
       (p.io === "입금" && bankNames[p.who] ? '<div class="small">→ 거래처 <b>' + esc(bankNames[p.who].cust) + "</b> 수금(장부에서 승인)</div>" : "") : '<div class="small muted">읽지 못한 문자예요 — 원문:</div><div style="white-space:pre-wrap">' + esc(r.raw || "") + "</div>";
     let acts = '<button class="btn ghost" type="button" data-act="no" data-i="' + i + '">반려</button>';
     if (r.kind === "memo") acts += '<button class="btn ok" type="button" data-act="seen" data-i="' + i + '">확인</button>';
     else if (r.kind === "bank" && p.ok && p.io === "출금") acts += '<button class="btn ok" type="button" data-act="hh" data-i="' + i + '">가계부로</button>';
     else if (r.kind === "bank" && p.ok && p.io === "입금") acts += '<button class="btn sec2" type="button" data-act="who" data-i="' + i + '">누군지 고르기</button>';
+    else if (r.kind === "sale" || r.kind === "return") acts += d.approve ? '<span class="small" style="align-self:center">✓ ' + (r.kind === "sale" ? "팀장이 넣음" : "승인함") + " — 장부가 켜져 있으면 저절로 " + (r.kind === "sale" ? "매출" : "반입") + " 전표가 돼요</span>"
+      : smsCanOk(r) ? '<button class="btn sec2" type="button" data-act="smsedit" data-i="' + i + '">수정</button><button class="btn ok" type="button" data-act="smsok" data-i="' + i + '">승인</button>' : '<span class="small muted" style="align-self:center">장부 받은 정보함에서 F5 승인</span>';
     else if (r.kind === "sms" && smsCanOk(r)) acts += '<button class="btn sec2" type="button" data-act="smsedit" data-i="' + i + '">수정</button><button class="btn ok" type="button" data-act="smsok" data-i="' + i + '">승인</button>';
     else if (r.kind === "sms" && d.approve) acts += '<span class="small" style="align-self:center">✓ 승인함 — 장부가 켜져 있으면 저절로 전표가 돼요</span>';
     else acts += '<span class="small muted" style="align-self:center">' + (r.kind === "sms" && !d.draft && !d.needBook && !d.bookErr ? "장부가 초안을 만들면 여기서 승인해요(장부가 켜져 있을 때)" : "장부 받은 정보함에서 F5 승인") + "</span>";
@@ -994,6 +1120,11 @@ function custSheet(c) {
   openSheet("<h2>" + esc(c.name) + '</h2><div class="small muted">' + esc(c.d.addr || "") + "</div>" +
     '<div class="seg" style="margin:10px 0">' + (tel ? '<a class="btn sec2" href="tel:' + esc(tel) + '">📞 전화</a>' : "") + (c.d.addr ? '<a class="btn sec2" href="https://map.kakao.com/link/search/' + encodeURIComponent(c.d.addr) + '" target="_blank" rel="noopener">🗺️ 지도</a>' : "") + "</div>" +
     (feat("memo") ? '<div class="field"><label for="mmTxt">영업 기록 한 줄</label><textarea class="input" id="mmTxt" maxlength="300" placeholder="키보드의 🎤 를 눌러 말해도 돼요"></textarea></div><button class="btn wide" type="button" id="mmGo">보내기</button><div class="msg err" id="mmMsg"></div>' : ""));
+  //  (장부 18-095) 팀장 매출 초안 — 넣는 순간 승인, 단가는 장부가 정해요
+  if (feat("sale") && canAll()) {
+    $("sheetRoot").querySelector("h2").insertAdjacentHTML("afterend", '<button class="btn ok wide" type="button" id="sdNew" style="margin:8px 0">🧾 매출 초안 넣기</button>');
+    $("sdNew").addEventListener("click", function () { openSaleDraft(c); });
+  }
   if ($("mmGo")) $("mmGo").addEventListener("click", async function () {
     const t = $("mmTxt").value.trim();
     if (!t) { $("mmMsg").textContent = "내용을 넣어 주세요."; return; }
