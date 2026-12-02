@@ -8,6 +8,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="코라이스 업무폰">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <title>코라이스 업무폰</title>
 <!--
   ═══════════════════════════════════════════════════════════════
@@ -112,9 +115,19 @@ function num(v) { const n = Number(String(v == null ? "" : v).replace(/[^\d.-]/g
 function pad(n) { return ("0" + n).slice(-2); }
 function ymd(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
 function todayStr() { return ymd(new Date()); }
-function hm(iso) { if (!iso) return ""; const m = String(iso).match(/T(\d{2}:\d{2})/); if (m) return m[1]; const d = new Date(iso); return isNaN(d) ? "" : pad(d.getHours()) + ":" + pad(d.getMinutes()); }
-// (18-077) 서버 시각(UTC ISO)을 이 폰의 시각으로
-function hmLocal(iso) { const d = new Date(iso); return isNaN(d) ? "" : pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+// (12-02) 시각은 늘 한국 시간으로 — 서버 · 장부 시각은 세계 표준(…Z · +00:00)이라 그대로 자르면 9시간 이르게 보였어요.
+// 시간대 표시가 없는 글자(예: "2026-12-02T17:26")는 이미 한국 시간이라 그대로 써요.
+function kstOf(iso) {
+  if (!iso) return null; const s = String(iso);
+  if (!/(?:[zZ]|[+-]\d{2}:?\d{2})$/.test(s)) { const m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/); return m ? { y: m[1], mo: m[2], d: m[3], h: m[4] || "", mi: m[5] || "" } : null; }
+  const t = Date.parse(s); if (isNaN(t)) return null;
+  const k = new Date(t + 9 * 3600 * 1000);   // 우리나라는 서머타임이 없어서 +9시간 고정
+  return { y: String(k.getUTCFullYear()), mo: pad(k.getUTCMonth() + 1), d: pad(k.getUTCDate()), h: pad(k.getUTCHours()), mi: pad(k.getUTCMinutes()) };
+}
+function hm(iso) { const k = kstOf(iso); return k && k.h ? k.h + ":" + k.mi : ""; }
+function hmLocal(iso) { return hm(iso); }
+// "12-02 17:26" 모양(목록 · 카드의 시각)
+function mdhm(iso) { const k = kstOf(iso); return k ? k.mo + "-" + k.d + (k.h ? " " + k.h + ":" + k.mi : "") : ""; }
 function loadLocal(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
 function saveLocal(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
 function toast(text) {
@@ -690,7 +703,7 @@ function openCollect(st) {
   const cid = "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);   // 이 수금 한 번의 번호 — 응답이 끊겨 다시 눌러도 장부가 같은 수금으로 알아봐요
   const d = st.debt;
   openSheet("<h2>💵 " + esc(st.name) + " 수금</h2>" +
-    '<div class="card" style="background:var(--pri-bg)">' + (d ? '지금 미수 <b class="num" style="font-size:20px">' + won(d.recv) + '원</b><div class="tiny muted">' + esc(String(d.at || "").slice(5, 16).replace("T", " ")) + " 장부 기준</div>" : '<span class="muted small">지금 미수를 아직 못 받았어요 — 장부에서 확인</span>') + "</div>" +
+    '<div class="card" style="background:var(--pri-bg)">' + (d ? '지금 미수 <b class="num" style="font-size:20px">' + won(d.recv) + '원</b><div class="tiny muted">' + esc(mdhm(d.at || "")) + " 장부 기준</div>" : '<span class="muted small">지금 미수를 아직 못 받았어요 — 장부에서 확인</span>') + "</div>" +
     '<div class="field"><label for="coAmt">받은 금액(원)</label><input class="input num" id="coAmt" inputmode="numeric" autocomplete="off" placeholder="0" style="font-size:22px;font-weight:800"></div>' +
     '<div class="field"><label>어떻게 받았나요</label><div class="seg"><button class="btn" type="button" data-pay="현금">현금</button><button class="btn ghost" type="button" data-pay="이체">계좌이체</button></div></div>' +
     '<div class="field"><label for="coMemo">메모 (선택)</label><input class="input" id="coMemo" maxlength="80" placeholder="예: 사장님께 직접"></div>' +
@@ -779,7 +792,7 @@ function drawInbox() {
     else if (r.kind === "bank" && p.ok && p.io === "출금") acts += '<button class="btn ok" type="button" data-act="hh" data-i="' + i + '">가계부로</button>';
     else if (r.kind === "bank" && p.ok && p.io === "입금") acts += '<button class="btn sec2" type="button" data-act="who" data-i="' + i + '">누군지 고르기</button>';
     else acts += '<span class="small muted" style="align-self:center">장부 받은 정보함에서 F5 승인</span>';
-    return '<div class="card"><div class="row"><span class="pill">' + KIND_TXT[r.kind] + '</span><span class="grow"></span><span class="tiny muted">' + esc(String(r.at || "").slice(5, 16).replace("T", " ")) + "</span></div>" +
+    return '<div class="card"><div class="row"><span class="pill">' + KIND_TXT[r.kind] + '</span><span class="grow"></span><span class="tiny muted">' + esc(mdhm(r.at || "")) + "</span></div>" +
       '<div style="margin:8px 0">' + body + '</div><div class="tiny muted">' + esc(r.by_name || "") + (r.book ? " · " + esc(bookName(r.book)) : "") + '</div><div class="seg" style="margin-top:8px">' + acts + "</div></div>";
   }).join("") : '<div class="empty">기다리는 것이 없어요.</div>';
   $("main").innerHTML = '<div class="row" style="margin-bottom:8px"><b class="grow">받은 정보함 ' + inboxRows.length + "건</b><button class=\"btn sec2\" type=\"button\" id=\"ibReload\" style=\"min-height:40px\">새로</button></div>" + h;
@@ -885,7 +898,7 @@ PAGES.boss = async function () {
   const unread = (Array.isArray(fbs) ? fbs : []).filter(function (f) { return f && !f.deleted && !(f.reads || []).some(function (r) { return r.byId === me.login_id; }) && f.byId !== me.login_id; }).length;
   let h = "";
   if (snap && snap.books) {
-    h += '<div class="tiny muted" style="margin:0 4px 6px">장부 기준 ' + esc(String(snap.at || "").slice(5, 16).replace("T", " ")) + " · 대표님 장부가 열려 있을 때 새로 올라와요</div>";
+    h += '<div class="tiny muted" style="margin:0 4px 6px">장부 기준 ' + esc(mdhm(snap.at || "")) + " · 대표님 장부가 열려 있을 때 새로 올라와요</div>";
     h += '<div class="stat">' + [["오늘 출고", snap.out, "건"], ["오늘 매출", snap.amt, "원"], ["미수 합계", snap.recv, "원"], ["확인 대기", snap.wait, "건"], ["안 읽은 피드백", unread, "건"]].map(function (x) {
       return '<div class="card"><div class="small muted">' + x[0] + '</div><div class="v num">' + won(x[1]) + '<span class="small">' + x[2] + "</span></div></div>";
     }).join("") + "</div>";
@@ -1063,13 +1076,18 @@ PAGES.fb = async function () {
   let list = [];
   try { list = ((await metaGet("feedback")) || []).filter(function (f) { return f && f.byId === me.login_id && !f.deleted; }).slice(-20).reverse(); } catch (e) { list = []; }
   $("main").innerHTML = '<div class="card"><button class="btn wide" type="button" id="fbNew">💬 피드백 쓰기</button><p class="small muted">어느 화면에서나 위쪽 [💬 피드백]을 누르면 그 화면 그림이 같이 가요.</p></div>' +
-    '<div class="sec">내가 보낸 것</div>' + (list.length ? list.map(function (f) { return '<div class="card"><div class="tiny muted">' + esc(String(f.at).slice(5, 16).replace("T", " ")) + ((f.reads || []).length ? " · 읽음" : "") + '</div><div style="white-space:pre-wrap">' + esc(f.text) + "</div></div>"; }).join("") : '<div class="empty">아직 없어요</div>') +
+    '<div class="sec">내가 보낸 것</div>' + (list.length ? list.map(function (f) { return '<div class="card"><div class="tiny muted">' + esc(mdhm(f.at)) + ((f.reads || []).length ? " · 읽음" : "") + '</div><div style="white-space:pre-wrap">' + esc(f.text) + "</div></div>"; }).join("") : '<div class="empty">아직 없어요</div>') +
     '<div class="card"><button class="btn ghost wide" type="button" id="fbOut">로그아웃</button></div>';
   $("fbNew").addEventListener("click", function () { fbFrom = "fb"; openFeedback(); });
   $("fbOut").addEventListener("click", function () { signOut(); drawLogin("로그아웃했어요."); });
 };
 
 boot();
+
+// (12-02) 앱으로 설치할 수 있게 — 서비스 워커(sw.js, 아무것도 저장하지 않음). 파일로 열었을 때(file://)는 안 함.
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  navigator.serviceWorker.register("sw.js").catch(function () {});
+}
 </script>
 </body>
 </html>
