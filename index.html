@@ -1,0 +1,1075 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#2f5d9e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="코라이스 업무폰">
+<title>코라이스 업무폰</title>
+<!--
+  ═══════════════════════════════════════════════════════════════
+  코라이스 업무폰 — 휴대폰 웹 앱 (베타, 2026-11-30 · 지시서 2026-11-30-휴대폰앱-베타)
+  · 폰 크롬 · 사파리에서 열고 "홈 화면에 추가". 설치형 아님.
+  · 장부(login.html)와 **같은 서버 · 같은 계정 · 같은 권한**. 이 파일에는 서버 주소 · 열쇠 · 진짜 이름 · 전화 · 계좌가 없어요
+    (서버 주소 · 공개 키는 폰에서 처음 한 번 대표님이 넣어요 — 장부와 같은 원칙).
+  · 기능마다 스위치(장부 환경설정 → 회사 공통 → 업무폰). 꺼진 기능은 안 보여요. 서버 9-업무폰.sql · 6-배송담당.sql 이 있어야 해요.
+  · 바로 장부에 들어가는 것은 "배송 완료"(ship_done)뿐. 수금 · 문자 · 은행 · 영업 기록은 받은 정보함 → 사람이 [승인](장부 F5).
+  · GPS 위치를 모으지 않아요. 고객 전화번호를 폰에 저장하지 않아요(볼 때만 서버에서).
+  ═══════════════════════════════════════════════════════════════
+-->
+<style>
+:root {
+  --bg: #f3f5f9; --card: #fff; --ink: #1d2533; --muted: #6b7586; --line: #dfe4ec;
+  --pri: #2f5d9e; --pri-bg: #e8f0fb; --ok: #1f8a4c; --ok-bg: #e5f5ec; --bad: #c2372b; --bad-bg: #fbe9e7; --warn: #a86400; --warn-bg: #fff4dc;
+  --r: 14px; --tap: 52px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --bg: #12161d; --card: #1c222c; --ink: #e8ecf2; --muted: #9aa4b4; --line: #2c3442; --pri: #7aa7e6; --pri-bg: #1f2b3d; --ok: #59c287; --ok-bg: #173225; --bad: #f0796d; --bad-bg: #3a1f1c; --warn: #f0b456; --warn-bg: #3a2d14; }
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.45 "Pretendard", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif; }
+body { padding-bottom: calc(76px + env(safe-area-inset-bottom)); min-height: 100vh; }
+button, input, select, textarea { font: inherit; color: inherit; }
+.hidden { display: none !important; }
+header.top { position: sticky; top: 0; z-index: 20; background: var(--pri); color: #fff; display: flex; align-items: center; gap: 8px; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; }
+header.top h1 { font-size: 18px; margin: 0; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+header.top .who { font-size: 13px; opacity: .9; }
+.fbbtn { border: 0; border-radius: 999px; background: rgba(255,255,255,.2); color: #fff; padding: 8px 14px; font-weight: 700; font-size: 15px; min-height: 40px; }
+main { padding: 12px; max-width: 720px; margin: 0 auto; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 14px; margin-bottom: 10px; }
+.row { display: flex; align-items: center; gap: 8px; }
+.wrap { flex-wrap: wrap; }
+.grow { flex: 1; min-width: 0; }
+.muted { color: var(--muted); }
+.small { font-size: 14px; } .tiny { font-size: 12px; }
+.num { font-variant-numeric: tabular-nums; }
+.sec { font-size: 14px; font-weight: 800; color: var(--muted); margin: 16px 4px 6px; }
+.btn { border: 0; border-radius: 12px; min-height: var(--tap); padding: 0 16px; font-weight: 800; background: var(--pri); color: #fff; display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; }
+.btn.sec2 { background: var(--pri-bg); color: var(--pri); }
+.btn.ok { background: var(--ok); } .btn.bad { background: var(--bad); } .btn.ghost { background: transparent; color: var(--pri); border: 1px solid var(--line); }
+.btn.wide { width: 100%; }
+.btn:disabled { opacity: .45; }
+.input { width: 100%; min-height: var(--tap); border: 1px solid var(--line); border-radius: 12px; padding: 0 12px; background: var(--card); }
+textarea.input { padding: 10px 12px; min-height: 110px; resize: vertical; }
+.field { margin-bottom: 12px; } .field label { display: block; font-weight: 700; margin-bottom: 4px; font-size: 15px; }
+.pill { display: inline-block; border-radius: 999px; padding: 2px 10px; font-size: 13px; font-weight: 700; background: var(--pri-bg); color: var(--pri); }
+.pill.ok { background: var(--ok-bg); color: var(--ok); } .pill.bad { background: var(--bad-bg); color: var(--bad); } .pill.warn { background: var(--warn-bg); color: var(--warn); }
+.empty { text-align: center; color: var(--muted); padding: 30px 10px; }
+.msg { min-height: 22px; font-size: 15px; margin: 6px 2px; } .msg.err { color: var(--bad); }
+nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: var(--card); border-top: 1px solid var(--line); display: flex; padding-bottom: env(safe-area-inset-bottom); }
+nav.tabs button { flex: 1; border: 0; background: none; min-height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 13px; color: var(--muted); font-weight: 600; position: relative; }
+nav.tabs button .ti { font-size: 22px; line-height: 1.1; }
+nav.tabs button[aria-current="page"] { color: var(--pri); font-weight: 800; }
+nav.tabs .badge { position: absolute; top: 6px; right: calc(50% - 22px); background: var(--bad); color: #fff; border-radius: 999px; font-size: 11px; min-width: 18px; padding: 0 5px; }
+/* 오늘 배송 */
+.stop { display: grid; grid-template-columns: 40px 1fr; gap: 10px; }
+.stop .no { width: 40px; height: 40px; border-radius: 50%; background: var(--pri-bg); color: var(--pri); display: grid; place-items: center; font-weight: 800; font-size: 18px; }
+.stop.done .no { background: var(--ok-bg); color: var(--ok); }
+.stop.done { opacity: .82; }
+.stop { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }   /* 길게 누를 때 글자 고르기 · 돋보기가 뜨지 않게 */
+.chip, header.top .fbbtn, #shReload, #ibReload { min-height: 48px !important; }
+.stop .name { font-size: 19px; font-weight: 800; }
+.stop .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.stop .acts .full { grid-column: 1 / -1; }
+.tag { display: inline-block; font-size: 12px; border-radius: 6px; padding: 1px 6px; background: var(--warn-bg); color: var(--warn); font-weight: 700; margin-left: 6px; vertical-align: middle; }
+.memo { background: var(--warn-bg); border-radius: 10px; padding: 6px 10px; font-size: 14px; margin-top: 6px; }
+.chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
+.chip { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 6px 12px; white-space: nowrap; min-height: 40px; }
+.chip[aria-pressed="true"] { background: var(--pri); color: #fff; border-color: var(--pri); }
+.tog { display: flex; align-items: center; gap: 10px; padding: 10px 4px; font-weight: 700; }
+.tog input { width: 24px; height: 24px; }
+/* 아래에서 올라오는 창 */
+.sheet-bg { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.4); display: flex; align-items: flex-end; justify-content: center; }
+.sheet { background: var(--card); width: 100%; max-width: 720px; border-radius: 18px 18px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); max-height: 92vh; overflow: auto; }
+.sheet h2 { margin: 0 0 10px; font-size: 20px; }
+.toast { position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: #222; color: #fff; padding: 10px 16px; border-radius: 12px; z-index: 60; font-size: 15px; max-width: 90vw; }
+.stat { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.stat .card { margin: 0; }
+.stat .v { font-size: 22px; font-weight: 800; }
+.list-row { display: flex; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.list-row:last-child { border-bottom: 0; }
+.seg { display: flex; gap: 6px; } .seg button { flex: 1; }
+img.shot { max-width: 100%; border-radius: 10px; border: 1px solid var(--line); }
+</style>
+</head>
+<body>
+<header class="top" id="topBar"><h1 id="topTitle">코라이스 업무폰</h1><span class="who" id="topWho"></span><button type="button" class="fbbtn hidden" id="fbBtn">💬 피드백</button></header>
+<main id="main"></main>
+<nav class="tabs hidden" id="tabs"></nav>
+<div id="sheetRoot"></div>
+<script>
+"use strict";
+// ─────────────────────────────────────────────
+// 0. 작은 도우미
+// ─────────────────────────────────────────────
+const $ = function (id) { return document.getElementById(id); };
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+function won(n) { return Math.round(Number(n) || 0).toLocaleString("ko-KR"); }
+function num(v) { const n = Number(String(v == null ? "" : v).replace(/[^\d.-]/g, "")); return isFinite(n) ? n : 0; }
+function pad(n) { return ("0" + n).slice(-2); }
+function ymd(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+function todayStr() { return ymd(new Date()); }
+function hm(iso) { if (!iso) return ""; const m = String(iso).match(/T(\d{2}:\d{2})/); if (m) return m[1]; const d = new Date(iso); return isNaN(d) ? "" : pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+// (18-077) 서버 시각(UTC ISO)을 이 폰의 시각으로
+function hmLocal(iso) { const d = new Date(iso); return isNaN(d) ? "" : pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+function loadLocal(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
+function saveLocal(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+function toast(text) {
+  const t = document.createElement("div");
+  t.className = "toast"; t.textContent = text; document.body.appendChild(t);
+  setTimeout(function () { t.remove(); }, 2600);
+}
+// 장부와 같은 sha256 (거래처 지문 · 순서 기억 열쇠가 장부와 똑같아야 해서 그대로 옮겼어요)
+function sha256(text) {
+  const ascii = unescape(encodeURIComponent(text));
+  const rot = function (v, n) { return (v >>> n) | (v << (32 - n)); };
+  const maxWord = Math.pow(2, 32), k = [], h0 = [], isComposite = {};
+  for (let cand = 2, cnt = 0; cnt < 64; cand++) {
+    if (isComposite[cand]) continue;
+    for (let i = 0; i < 313; i += cand) isComposite[i] = cand;
+    h0[cnt] = (Math.pow(cand, 0.5) * maxWord) | 0;
+    k[cnt++] = (Math.pow(cand, 1 / 3) * maxWord) | 0;
+  }
+  let msg = ascii + "\x80";
+  while (msg.length % 64 - 56) msg += "\x00";
+  const words = [];
+  for (let i = 0; i < msg.length; i++) words[i >> 2] |= msg.charCodeAt(i) << ((3 - i) % 4) * 8;
+  const bitLen = ascii.length * 8;
+  words[words.length] = (bitLen / maxWord) | 0;
+  words[words.length] = bitLen;
+  let hash = h0.slice(0, 8);
+  for (let j = 0; j < words.length;) {
+    const w = words.slice(j, j += 16), old = hash;
+    hash = hash.slice(0, 8);
+    for (let i = 0; i < 64; i++) {
+      const w15 = w[i - 15], w2 = w[i - 2], a = hash[0], e = hash[4];
+      const t1 = hash[7] + (rot(e, 6) ^ rot(e, 11) ^ rot(e, 25)) + ((e & hash[5]) ^ ((~e) & hash[6])) + k[i] +
+        (w[i] = (i < 16) ? w[i] : (w[i - 16] + (rot(w15, 7) ^ rot(w15, 18) ^ (w15 >>> 3)) + w[i - 7] + (rot(w2, 17) ^ rot(w2, 19) ^ (w2 >>> 10))) | 0);
+      const t2 = (rot(a, 2) ^ rot(a, 13) ^ rot(a, 22)) + ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
+      hash = [(t1 + t2) | 0].concat(hash);
+      hash[4] = (hash[4] + t1) | 0;
+    }
+    for (let i = 0; i < 8; i++) hash[i] = (hash[i] + old[i]) | 0;
+  }
+  let out = "";
+  for (let i = 0; i < 8; i++) for (let j = 3; j + 1; j--) { const b = (hash[i] >> (j * 8)) & 255; out += (b < 16 ? "0" : "") + b.toString(16); }
+  return out;
+}
+
+// ─────────────────────────────────────────────
+// 1. 서버 연결 (장부의 6차 데이터 서버와 같은 규칙)
+//  · 서버 주소 · 공개 키: 이 폰에만(korice-phone.conn.v1), 처음 한 번 대표님이 넣어요
+//  · 로그인 = 장부 아이디 → "아이디@korice.invalid", 비밀번호 앞에 "korice-pw:" (장부 SRV_PW_HEAD 와 같아야 해요 — 바꾸면 로그인 못 함)
+//  · "이 폰에서 로그인 유지"를 켜면 새로 고침 열쇠(refresh token)만 이 폰에 남겨요(비밀번호는 안 남김)
+// ─────────────────────────────────────────────
+const CONN_KEY = "korice-phone.conn.v1", SESS_KEY = "korice-phone.sess.v1", PREF_KEY = "korice-phone.pref.v1";
+const SRV_MAIL = "korice.invalid", SRV_PW_HEAD = "korice-pw:";
+let conn = loadLocal(CONN_KEY, null);
+let sess = null;          // { access, refresh, exp, uid }
+let me = null;            // 서버 staff 줄 { uid, login_id, name, role, info, active }
+let pref = loadLocal(PREF_KEY, {}) || {};
+function savePref() { saveLocal(PREF_KEY, pref); }
+function srvEmail(id) {
+  const s = String(id).trim().toLowerCase();
+  if (/^[a-z0-9._-]+$/.test(s)) return s + "@" + SRV_MAIL;
+  const hex = Array.prototype.map.call(unescape(encodeURIComponent(s)), function (c) { return ("0" + c.charCodeAt(0).toString(16)).slice(-2); }).join("");
+  return "u" + hex + "@" + SRV_MAIL;
+}
+function errText(status, raw) {
+  const r = String(raw || "");
+  if (/Invalid login credentials/i.test(r)) return "아이디 또는 비밀번호가 틀렸어요.";
+  if (status === 401 || /row-level security|permission denied|42501/i.test(r)) return "권한이 없어서 서버가 받지 않았어요.";
+  if (status === 404) return "서버에 이 기능이 아직 없어요. (서버 9번을 실행했는지 대표님께 물어봐 주세요)";
+  return "서버 오류 (" + status + ") " + r.slice(0, 120);
+}
+let refreshing = null;
+function refresh() {
+  if (!sess || !sess.refresh) return Promise.resolve();
+  if (refreshing) return refreshing;
+  const s0 = sess;
+  refreshing = api("/auth/v1/token?grant_type=refresh_token", { method: "POST", noAuth: true, body: { refresh_token: s0.refresh } })
+    .then(function (d) { if (sess === s0) takeSession(d); })
+    .finally(function () { refreshing = null; });
+  return refreshing;
+}
+async function api(path, opt) {
+  opt = opt || {};
+  if (!conn || !conn.url) throw new Error("서버 주소가 없어요.");
+  if (sess && !opt.noAuth && Date.now() > sess.exp - 60000) await refresh();
+  const headers = Object.assign({ apikey: conn.key, "Content-Type": "application/json" }, opt.headers || {});
+  headers.Authorization = "Bearer " + (sess && !opt.noAuth ? sess.access : conn.key);
+  let res;
+  try { res = await fetch(conn.url.replace(/\/+$/, "") + path, { method: opt.method || "GET", headers: headers, body: opt.body === undefined ? undefined : JSON.stringify(opt.body) }); }
+  catch (e) { const er = new Error("서버에 연결하지 못했어요. 인터넷을 확인해 주세요."); er.offline = true; throw er; }
+  const text = await res.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch (e) { data = text; }
+  if (!res.ok) {
+    const raw = data && typeof data === "object" ? (data.msg || data.message || data.error_description || data.error || "") : String(text || "");
+    const er = new Error(errText(res.status, raw + (data && data.code ? " " + data.code : "")));
+    er.status = res.status; er.code = data && data.code;
+    throw er;
+  }
+  return data;
+}
+function rpc(name, args) { return api("/rest/v1/rpc/" + name, { method: "POST", body: args || {} }); }
+function takeSession(d) {
+  sess = { access: d.access_token, refresh: d.refresh_token, exp: Date.now() + (Number(d.expires_in) || 3600) * 1000, uid: d.user && d.user.id };
+  if (pref.keep) saveLocal(SESS_KEY, { url: conn.url, refresh: sess.refresh, uid: sess.uid });
+}
+async function signIn(id, pw) {
+  const d = await api("/auth/v1/token?grant_type=password", { method: "POST", noAuth: true, body: { email: srvEmail(id), password: SRV_PW_HEAD + String(pw == null ? "" : pw) } });
+  takeSession(d);
+}
+function signOut() {
+  if (sess) api("/auth/v1/logout", { method: "POST" }).catch(function () {});
+  sess = null; me = null;
+  try { localStorage.removeItem(SESS_KEY); } catch (e) { /* 그대로 */ }
+}
+// meta 한 칸 읽기 (settings · routeMemo · custShip · geoCache · bossTodo · feedback …)
+async function metaGet(key) {
+  const rows = await api("/rest/v1/meta?select=value,updated_at&key=eq." + encodeURIComponent(key));
+  return rows && rows[0] ? rows[0].value : null;
+}
+async function metaPut(key, value) {
+  await api("/rest/v1/meta?on_conflict=key", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: [{ key: key, value: value }] });
+}
+
+// ─────────────────────────────────────────────
+// 2. 권한 · 기능 스위치
+//  · 역할: 관리자 = 대표 / 책임자 · 중간관리자 = 팀장 / 일반사원 = 배송 직원 (재고조회전용은 들어오지 못해요)
+//  · 기능 스위치 = 장부 환경설정 → 회사 공통 → 업무폰(settings.phone): { 기능: { on, staff, mgr, boss } } — 기본은 모두 꺼짐
+// ─────────────────────────────────────────────
+let settings = {};
+const PH_FEATS = ["ship", "photo", "collect", "sms", "memo", "boss", "bank"];
+function roleKey() { if (!me) return ""; return me.role === "관리자" ? "boss" : (me.role === "책임자" || me.role === "중간관리자") ? "mgr" : "staff"; }
+function canAll() { return me && (me.role === "관리자" || me.role === "책임자" || me.role === "중간관리자"); }
+function feat(name) {
+  const p = settings && settings.phone && settings.phone[name];
+  return !!(p && p.on && p[roleKey()]);
+}
+function myBooks() {
+  if (!me) return [];
+  if (me.role === "관리자") return null;   // 모두
+  const b = me.info && Array.isArray(me.info.books) && me.info.books.length ? me.info.books : [""];
+  return b;
+}
+function bookOk(b) { const m = myBooks(); return m === null || m.indexOf(b || "") !== -1; }
+function myBook() { const m = myBooks(); if (m === null) return pref.book != null ? pref.book : ""; return pref.book != null && m.indexOf(pref.book) !== -1 ? pref.book : m[0]; }
+let branches = [];
+function bookName(code) { if (!code) return "본점"; const b = branches.find(function (x) { return x.code === code; }); return b ? (b.name || b.corp || code) : code; }
+</script>
+<script>
+"use strict";
+// ─────────────────────────────────────────────
+// 3. 화면 틀 — 탭 · 아래에서 올라오는 창
+// ─────────────────────────────────────────────
+const PAGES = {};
+let page = "";
+function tabsFor() {
+  const r = roleKey(), t = [];
+  if (r === "boss") {
+    if (feat("boss")) t.push(["boss", "📊", "대표 화면"]);
+    if (feat("collect") || feat("sms") || feat("bank") || feat("memo")) t.push(["inbox", "📥", "받은 정보함"]);
+    if (feat("bank")) t.push(["house", "📒", "가계부"]);
+    if (feat("ship")) t.push(["ship", "🚚", "오늘 배송"]);
+  } else if (r === "mgr") {
+    if (feat("collect") || feat("sms") || feat("memo")) t.push(["inbox", "📥", "받은 정보함"]);
+    if (feat("ship")) t.push(["ship", "🚚", "오늘 배송"]);
+    if (feat("memo")) t.push(["cust", "👥", "거래처"]);
+  } else if (feat("ship")) t.push(["ship", "🚚", "오늘 배송"]);
+  t.push(["fb", "💬", "피드백"]);
+  return t;
+}
+function drawTabs() {
+  const t = tabsFor();
+  $("tabs").innerHTML = t.map(function (x) { return '<button type="button" data-page="' + x[0] + '"' + (x[0] === page ? ' aria-current="page"' : "") + '><span class="ti">' + x[1] + "</span>" + x[2] + (x[0] === "inbox" && inboxWait ? '<span class="badge">' + inboxWait + "</span>" : "") + "</button>"; }).join("");
+  $("tabs").classList.toggle("hidden", !me);
+}
+$("tabs").addEventListener("click", function (e) { const b = e.target.closest("button[data-page]"); if (b) go(b.dataset.page); });
+async function go(p) {
+  page = p;
+  drawTabs();
+  $("fbBtn").classList.toggle("hidden", !me || p === "fb");
+  window.scrollTo(0, 0);
+  const f = PAGES[p];
+  if (!f) { $("main").innerHTML = '<div class="empty">준비 중이에요.</div>'; return; }
+  try { await f(); } catch (e) { $("main").innerHTML = '<div class="card"><b>불러오지 못했어요.</b><div class="msg err">' + esc(e.message) + '</div><button class="btn wide" type="button" onclick="go(page)">다시</button></div>'; }
+}
+function openSheet(html) {
+  $("sheetRoot").innerHTML = '<div class="sheet-bg" id="sheetBg"><div class="sheet" role="dialog" aria-modal="true">' + html + "</div></div>";
+  $("sheetBg").addEventListener("click", function (e) { if (e.target.id === "sheetBg") closeSheet(); });
+  history.pushState({ sheet: 1 }, "");   // 폰 뒤로 = 창 닫기
+}
+function closeSheet() { if ($("sheetBg")) { $("sheetRoot").innerHTML = ""; if (history.state && history.state.sheet) history.back(); } }
+window.addEventListener("popstate", function () { if ($("sheetBg")) $("sheetRoot").innerHTML = ""; });
+
+// ─────────────────────────────────────────────
+// 4. 처음 · 로그인
+// ─────────────────────────────────────────────
+function drawConnect() {
+  $("topTitle").textContent = "코라이스 업무폰 — 처음 설정";
+  $("main").innerHTML = '<div class="card"><p>이 폰에서 처음 써요. <b>대표님</b>이 서버 주소와 공개 키(장부 환경설정 → 데이터 서버에 있는 것)를 넣어 주세요. 이 폰에만 남아요.</p>' +
+    '<div class="field"><label for="cUrl">서버 주소</label><input class="input" id="cUrl" inputmode="url" autocomplete="off" placeholder="https://…supabase.co"></div>' +
+    '<div class="field"><label for="cKey">공개 키 (publishable)</label><input class="input" id="cKey" autocomplete="off"></div>' +
+    '<button class="btn wide" type="button" id="cSave">저장</button><div class="msg" id="cMsg"></div></div>';
+  $("cSave").addEventListener("click", function () {
+    const url = $("cUrl").value.trim(), key = $("cKey").value.trim();
+    if (!/^https:\/\/[^\s]+$/.test(url) || key.length < 20) { $("cMsg").textContent = "주소(https://…)와 키를 확인해 주세요."; $("cMsg").className = "msg err"; return; }
+    if (/service_role|sb_secret/i.test(key)) { $("cMsg").textContent = "비밀 키(service_role · secret)는 넣으면 안 돼요. 공개 키를 넣어 주세요."; $("cMsg").className = "msg err"; return; }
+    conn = { url: url, key: key }; saveLocal(CONN_KEY, conn); drawLogin();
+  });
+}
+function drawLogin(msg) {
+  $("topTitle").textContent = "코라이스 업무폰";
+  $("topWho").textContent = "";
+  $("tabs").classList.add("hidden"); $("fbBtn").classList.add("hidden");
+  $("main").innerHTML = '<div class="card"><h2 style="margin-top:0">로그인</h2><p class="small muted">장부와 같은 아이디 · 비밀번호예요.</p>' +
+    '<div class="field"><label for="lId">아이디</label><input class="input" id="lId" autocomplete="username" autocapitalize="off" value="' + esc(pref.lastId || "") + '"></div>' +
+    '<div class="field"><label for="lPw">비밀번호</label><input class="input" id="lPw" type="password" autocomplete="current-password"></div>' +
+    '<label class="tog"><input type="checkbox" id="lKeep"' + (pref.keep ? " checked" : "") + '> 이 폰에서 로그인 유지 (내 폰일 때만)</label>' +
+    '<button class="btn wide" type="button" id="lGo">들어가기</button><div class="msg err" id="lMsg">' + esc(msg || "") + "</div>" +
+    '<p class="tiny muted" style="margin-top:14px">서버를 바꾸려면 <a href="#" id="lConn">서버 주소 다시 넣기</a></p></div>';
+  const goLogin = async function () {
+    const id = $("lId").value.trim(), pw = $("lPw").value;
+    if (!id) { $("lMsg").textContent = "아이디를 넣어 주세요."; return; }
+    pref.keep = $("lKeep").checked; pref.lastId = id; savePref();
+    $("lGo").disabled = true; $("lMsg").textContent = "";
+    try { await signIn(id, pw); await afterLogin(); }
+    catch (e) { sess = null; $("lMsg").textContent = e.message; }
+    finally { if ($("lGo")) $("lGo").disabled = false; }
+  };
+  $("lGo").addEventListener("click", goLogin);
+  $("lPw").addEventListener("keydown", function (e) { if (e.key === "Enter") goLogin(); });
+  $("lConn").addEventListener("click", function (e) { e.preventDefault(); try { localStorage.removeItem(CONN_KEY); localStorage.removeItem(SESS_KEY); } catch (x) { /* 그대로 */ } conn = null; drawConnect(); });
+}
+async function afterLogin() {
+  const w = await rpc("whoami");
+  if (!w || !w.uid) { signOut(); drawLogin("서버 계정은 있지만 사원으로 등록되지 않았어요. 대표님께 부탁해 주세요."); return; }
+  if (!w.active) { signOut(); drawLogin("사용이 멈춘 아이디예요."); return; }
+  if (w.role === "재고조회전용") { signOut(); drawLogin("이 아이디는 업무폰을 쓸 수 없어요(재고 조회 전용)."); return; }
+  me = w;
+  try { settings = (await metaGet("settings")) || {}; } catch (e) { settings = {}; }
+  try { branches = (await metaGet("branches")) || []; } catch (e) { branches = []; }
+  $("topWho").textContent = me.name + " · " + (roleKey() === "boss" ? "대표" : roleKey() === "mgr" ? "팀장" : "배송");
+  $("topTitle").textContent = "코라이스 업무폰";
+  const t = tabsFor();
+  refreshInboxCount();
+  go(t[0][0]);
+}
+async function boot() {
+  if (!conn || !conn.url) { drawConnect(); return; }
+  const kept = loadLocal(SESS_KEY, null);
+  if (kept && kept.url === conn.url && kept.refresh) {
+    try { sess = { access: "", refresh: kept.refresh, exp: 0, uid: kept.uid }; await refresh(); await afterLogin(); return; }
+    catch (e) { sess = null; try { localStorage.removeItem(SESS_KEY); } catch (x) { /* 그대로 */ } }
+  }
+  drawLogin();
+}
+
+// ─────────────────────────────────────────────
+// 5. 오늘 배송 (A-2) — 그날 내 담당 출고 전표를 일괄인쇄 순서(장부마다 기억한 순서, 장부 18-035)대로
+//  · 서버가 주는 전표 = 6번 규칙: 내가 넣은 것 + 내가 배송 담당(shipUid)인 출고 전표. 팀장 이상은 그 장부 전부
+//  · 같은 거래처 전표 여러 장 = 한 곳
+//  · [완료] = ship_done(서버 9번) — 시간이 전표에 남고 장부 상차목록 · 전표관리에 ✓ 시각
+//  · 길게 누르기 = 완료 취소 (확인 한 번)
+// ─────────────────────────────────────────────
+let shipData = null;   // { stops: [...], who: [...], loadedAt }
+let shipWho = "";      // 팀장: 담당 거르기 (""= 전체)
+let inboxWait = 0;
+function rmCust(book, name) { return sha256((book || "") + "|" + String(name || "").trim()).slice(0, 16); }
+function custKeyOf(book, name) { return book ? book + "|" + name : name; }
+function geoKey(addr) { return sha256(String(addr || "").replace(/\s+/g, " ").trim()).slice(0, 16); }
+async function loadShip() {
+  const day = todayStr();
+  const rows = await api("/rest/v1/slips?select=id,kind,date,data,staff_id&kind=eq." + encodeURIComponent("매출") + "&date=eq." + day + "&deleted=eq.false&order=id");
+  const book = myBook();
+  let list = (rows || []).map(function (r) { return Object.assign({}, r.data, { id: r.id, kind: r.kind, date: r.date }); })
+    .filter(function (s) { return bookOk(s.book || "") && !(s.link && s.link.from); });
+  if (!canAll()) list = list.filter(function (s) { return s.shipUid === sess.uid || s.shipBy === me.login_id; });
+  // (장부 18-077) 팀장이 일괄인쇄에서 [📱 배송 앱으로 보내기]로 "확정"한 목록만, 보낸 순서 그대로 — meta shipSend["장부|날짜"] = { at, ids, n, rev }
+  //  보내지 않은 장부의 전표는 안 보여요(순서를 정하는 도중에 폰에 뜨지 않게)
+  //  장부 환경설정 → 업무폰 "보낸 목록만"을 끄면(sent === false) 예전처럼 저절로
+  const sentMode = !(settings.phone && settings.phone.ship && settings.phone.ship.sent === false);
+  let sent = {}, sendErr = false;
+  try { sent = (await metaGet("shipSend")) || {}; } catch (e) { sent = {}; sendErr = true; }
+  const sendOf = function (b) { const e = sent[(b || "") + "|" + day]; return e && !e.gone && Array.isArray(e.ids) ? e : null; };
+  const sendRank = {}, sendAt = {};
+  if (sentMode) list = list.filter(function (s) {
+    const e = sendOf(s.book);
+    if (!e) return false;
+    const i = e.ids.map(String).indexOf(String(s.id));
+    if (i === -1) return false;
+    sendRank[String(s.id)] = Array.isArray(e.ord) && e.ord[i] !== undefined ? num(e.ord[i]) : i;   // 두 장부를 합쳐 보낸 순서 (Fable 검토)
+    sendAt[String(s.id)] = e.at;
+    return true;
+  });
+  const sendInfo = Object.keys(sent).filter(function (k) { return k.slice(-day.length - 1) === "|" + day && sent[k] && !sent[k].gone && bookOk(k.slice(0, -day.length - 1)); })
+    .map(function (k) { return { key: k, e: sent[k] }; }).sort(function (a, b) { return String(b.e.at).localeCompare(String(a.e.at)); });
+  // 순서: 그날 손으로 정한 순서(shipOrder)가 하나라도 있으면 그것, 아니면 이 장부 일괄인쇄 기억 순서(routeMemo "b:장부")
+  //  (검토 반영) 내 장부 기억에 없는 거래처는 그 전표 장부의 기억 순서로 — 여러 장부를 보는 사람도 장부마다 순서가 맞게
+  let memo = null, rm = {};
+  try { rm = (await metaGet("routeMemo")) || {}; memo = rm["b:" + book] && !rm["b:" + book].gone ? rm["b:" + book] : null; } catch (e) { memo = null; }
+  const rankOf = {};
+  const rankFor = function (b) {
+    if (rankOf[b]) return rankOf[b];
+    const m = rm["b:" + b] && !rm["b:" + b].gone ? rm["b:" + b] : null, r = Object.create(null);
+    if (m && Array.isArray(m.order)) m.order.forEach(function (c, i) { if (!(c in r)) r[c] = i; });
+    return (rankOf[b] = r);
+  };
+  const rank = rankFor(book);
+  const manual = list.some(function (s) { return num(s.shipOrder) > 0; });
+  list.forEach(function (s, i) { s._i = i; s._c = rmCust(s.book, s.customer); const own = rankFor(s.book || ""); s._r = s._c in rank ? rank[s._c] : s._c in own ? 1e5 + own[s._c] : 1e6; });
+  //  (18-077) 보낸 목록이면 — 같이 보낸 묶음(보낸 때가 같음 · 두 장부 합쳐 보내기 포함)은 보낸 순서 그대로,
+  //  따로 보낸 묶음끼리는 장부 이름 순. 비교 열쇠를 미리 정해 두어 정렬이 엇갈리지 않게 (안티그래비티 검토)
+  const grpBook = {};
+  if (sentMode) list.forEach(function (s) { const a = sendAt[String(s.id)], b = s.book || ""; if (grpBook[a] === undefined || b < grpBook[a]) grpBook[a] = b; });
+  list.sort(function (a, b) {
+    if (sentMode) {
+      const aa = sendAt[String(a.id)], ab = sendAt[String(b.id)], ka = grpBook[aa], kb = grpBook[ab];
+      if (ka !== kb) return ka < kb ? -1 : 1;
+      if (aa !== ab) return aa < ab ? -1 : 1;
+      return sendRank[String(a.id)] - sendRank[String(b.id)] || a._i - b._i;
+    }
+    if (manual) { const x = num(a.shipOrder) || 1e6, y = num(b.shipOrder) || 1e6; if (x !== y) return x - y; }
+    return a._r - b._r || a._i - b._i;
+  });
+  // 같은 거래처 · 같은 담당 = 한 곳 (담당이 다르면 따로 — 팀장이 담당별로 볼 때 빠지지 않게)
+  const stops = [], at = {};
+  list.forEach(function (s) {
+    const k = (s.book || "") + "|" + s.customer + "|" + (s.shipBy || "");
+    if (at[k] === undefined) { at[k] = stops.length; stops.push({ key: k, book: s.book || "", name: s.customer, slips: [], isNew: !!memo && s._r >= 1e6 }); }
+    stops[at[k]].slips.push(s);
+  });
+  // 거래처 주소 · 배송 메모 (서버 거래처 표 — 전화번호는 화면에만, 폰에 저장 안 함)
+  const keys = stops.map(function (st) { return custKeyOf(st.book, st.name); });
+  const custs = {};
+  for (let i = 0; i < keys.length; i += 80) {
+    const part = keys.slice(i, i + 80);
+    const inl = "in.(" + part.map(function (k) { return '"' + String(k).replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"'; }).join(",") + ")";
+    const cr = await api("/rest/v1/customers?select=name,data&deleted=eq.false&name=" + encodeURIComponent(inl));
+    (cr || []).forEach(function (c) { custs[c.name] = c.data || {}; });
+  }
+  let geo = {};
+  try { geo = (await metaGet("geoCache")) || {}; } catch (e) { geo = {}; }
+  let debt = {};
+  try { debt = (await metaGet("phoneDebt")) || {}; } catch (e) { debt = {}; }
+  stops.forEach(function (st) {
+    st.c = custs[custKeyOf(st.book, st.name)] || {};
+    const g = st.c.addr ? geo[geoKey(st.c.addr)] : null;
+    st.geo = g && g.lat ? g : null;
+    st.done = st.slips.every(function (s) { return s.ship === "완료"; });
+    st.doneAt = st.slips.map(function (s) { return s.shipDoneAt || ""; }).sort().pop() || "";
+    st.who = st.slips[0].shipByName || "";
+    const d = debt[(st.book || "") + "|" + rmCust(st.book, st.name)];
+    st.debt = d && !d.gone ? d : null;
+  });
+  if (sentMode) stops.forEach(function (st) { st.isNew = false; });   // (18-077) 팀장이 보낸 목록이라 "새" 표시는 안 써요
+  //  "새 순서로 바뀌었어요" — 불러올 때 한 번 정해 두고(다시 그려도 그대로), 본 것은 이때 적어요 (Fable 검토)
+  pref.seenSend = pref.seenSend && typeof pref.seenSend === "object" ? pref.seenSend : {};
+  let changed = false;
+  //  내 화면에 보이는 그 묶음의 전표 순서가 바뀌었을 때만 (다른 기사님 것만 바뀌었으면 안 떠요 · 다른 컴퓨터가 처음 보낸 것도 잡혀요 — 안티그래비티 검토)
+  sendInfo.forEach(function (x) {
+    const sig = list.filter(function (s) { return (s.book || "") + "|" + day === x.key; }).map(function (s) { return String(s.id); }).join(",");
+    const seen = pref.seenSend[x.key];
+    if (seen && seen !== sig && sig) changed = true;
+    pref.seenSend[x.key] = sig;
+  });
+  Object.keys(pref.seenSend).forEach(function (k) { if (k.slice(-10) < day) delete pref.seenSend[k]; });
+  savePref();
+  shipData = { stops: stops, loadedAt: Date.now(), memo: !!memo, sent: sentMode ? sendInfo : null, sendErr: sentMode && sendErr, changed: changed };
+  return shipData;
+}
+// (18-077) "14:05 받음 · 30곳" · 다시 보냈으면 "새 순서로 바뀌었어요"(이 폰에서 한 번 본 뒤에는 안 떠요)
+function shipSentHtml() {
+  if (!shipData || !shipData.sent) return shipData && shipData.memo === false ? '<div class="tiny muted">아직 이 장부의 배송 순서 기억이 없어요 — 입력한 순서예요(팀장이 일괄인쇄에서 F5).</div>' : "";
+  if (shipData.sendErr) return '<div class="small" style="color:var(--warn,#c60);font-weight:800;margin-top:4px">배송 목록을 못 불러왔어요 — 인터넷을 확인하고 [새로]를 눌러 주세요.</div>';
+  const s = shipData.sent;
+  if (!s.length) return "";
+  //  곳 수: 팀장은 보낸 곳 수 그대로, 기사님은 내 목록 수 (Fable 검토)
+  const parts = s.map(function (x) {
+    return (s.length > 1 ? esc(bookName(x.key.split("|")[0])) + " " : "") + esc(hmLocal(x.e.at)) + " 받음" + (canAll() ? " · " + num(x.e.n) + "곳" : "");
+  });
+  return '<div class="small" style="margin-top:4px">📱 ' + parts.join(" · ") + (canAll() ? "" : " · 내 배송 " + shipData.stops.length + "곳") + "</div>" + (shipData.changed ? '<div class="small" style="color:var(--warn,#c60);font-weight:800">새 순서로 바뀌었어요.</div>' : "");
+}
+function stopItems(st) {
+  const m = {};
+  st.slips.forEach(function (s) { (s.items || []).forEach(function (it) { if (!it || !String(it.name || "").trim()) return; const k = it.name + "|" + (it.spec || ""); m[k] = m[k] || { name: it.name, spec: it.spec, unit: it.unit, qty: 0 }; m[k].qty += num(it.qty); }); });
+  return Object.keys(m).map(function (k) { return m[k]; }).filter(function (x) { return x.qty; });
+}
+const MEMO_KEYS = [["shipGate", "출입"], ["shipPlace", "놓는 곳"], ["shipRecv", "받는 분"], ["shipEtc", "특이"]];
+PAGES.ship = async function () {
+  $("main").innerHTML = '<div class="empty">오늘 배송을 불러오는 중이에요…</div>';
+  await loadShip();
+  drawShip();
+};
+function drawShip() {
+  const all = shipData.stops;
+  const whoList = canAll() ? Array.from(new Set(all.map(function (s) { return s.who || "(담당 없음)"; }))) : [];
+  const list = shipWho ? all.filter(function (s) { return (s.who || "(담당 없음)") === shipWho; }) : all;
+  const done = list.filter(function (s) { return s.done; }).length;
+  let h = "";
+  if (whoList.length > 1) h += '<div class="chips">' + ['<button class="chip" data-who="" aria-pressed="' + (!shipWho) + '">전체</button>'].concat(whoList.map(function (w) { return '<button class="chip" data-who="' + esc(w) + '" aria-pressed="' + (shipWho === w) + '">' + esc(w) + "</button>"; })).join("") + "</div>";
+  h += '<div class="card"><div class="row"><b class="grow" style="font-size:20px">오늘 완료 ' + done + " / " + list.length + "곳</b>" +
+    '<button class="btn sec2" type="button" id="shReload" style="min-height:40px">새로</button></div>' +
+    '<label class="tog"><input type="checkbox" id="shNavNext"' + (pref.navNext ? " checked" : "") + "> 완료하면 다음 곳 길안내 켜기</label>" +
+    shipSentHtml() + "</div>";
+  h += list.length ? list.map(function (st, i) {
+    const items = stopItems(st);
+    const memo = MEMO_KEYS.map(function (k) { return st.c[k[0]] ? "<b>" + k[1] + "</b> " + esc(st.c[k[0]]) : ""; }).filter(Boolean);
+    const today = st.slips.map(function (s) { return s.shipMsg; }).filter(Boolean);
+    return '<div class="card stop' + (st.done ? " done" : "") + '" data-stop="' + i + '">' +
+      '<div class="no">' + (st.done ? "✓" : i + 1) + "</div><div>" +
+      '<div class="name">' + esc(st.name) + (st.book !== myBook() ? '<span class="tag">' + esc(bookName(st.book)) + "</span>" : "") + (st.isNew ? '<span class="tag">⚠ 새</span>' : "") + "</div>" +
+      '<div class="small muted">' + esc(st.c.addr || "주소 없음") + (st.c.addr2 ? " " + esc(st.c.addr2) : "") + "</div>" +
+      '<div class="small" style="margin-top:4px">' + (items.length ? items.map(function (x) { return esc(x.name) + (x.spec ? " " + esc(x.spec) : "") + " <b>" + won(x.qty) + "</b>"; }).join(" · ") : '<span class="muted">품목 없음</span>') + "</div>" +
+      (memo.length || today.length ? '<div class="memo">' + memo.join(" · ") + (today.length ? (memo.length ? "<br>" : "") + "<b>오늘 ★</b> " + esc(today.join(" / ")) : "") + "</div>" : "") +
+      (canAll() && st.who ? '<div class="tiny muted" style="margin-top:4px">담당 ' + esc(st.who) + "</div>" : "") +
+      (st.done ? '<div class="small" style="color:var(--ok);font-weight:800;margin-top:6px">완료 ' + esc(hm(st.doneAt)) + ' <span class="tiny muted">(길게 누르면 완료 취소)</span></div>' : "") +
+      '<div class="acts">' +
+        '<button class="btn sec2" type="button" data-act="nav" data-i="' + i + '">🧭 길안내</button>' +
+        (feat("collect") ? '<button class="btn sec2" type="button" data-act="collect" data-i="' + i + '">💵 수금</button>' : '<span></span>') +
+        (feat("photo") ? '<button class="btn sec2" type="button" data-act="photo" data-i="' + i + '">📷 사진</button>' : "") +
+        (st.done ? "" : '<button class="btn ok' + (feat("photo") ? "" : " full") + '" type="button" data-act="done" data-i="' + i + '">✓ 완료</button>') +
+      "</div></div></div>";
+  }).join("") : '<div class="empty">' + (shipData.sendErr ? "배송 목록을 못 불러왔어요.<br><span class=small>인터넷을 확인하고 [새로]를 눌러 주세요.</span>" : !shipData.sent || shipData.sent.length ? "오늘 배송이 없어요." + (canAll() ? "" : "<br><span class=small>(팀장이 보낸 목록에 내 담당 전표가 없어요)</span>") : "아직 오늘 배송 목록을 받지 않았어요.<br><span class=small>팀장이 장부 일괄인쇄 창에서 [📱 배송 앱으로 보내기]를 누르면 떠요.</span>") + "</div>";
+  $("main").innerHTML = h;
+  $("shReload").addEventListener("click", function () { go("ship"); });
+  $("shNavNext").addEventListener("change", function () { pref.navNext = this.checked; savePref(); });
+  document.querySelectorAll(".chip[data-who]").forEach(function (b) { b.addEventListener("click", function () { shipWho = b.dataset.who; drawShip(); }); });
+  // 길게 누르기 = 완료 취소
+  //  (검토 반영) 장갑 · 차 안 흔들림으로 조금 밀려도(12px 안) 계속 누르는 것으로 봐요. 단추 위에서 누른 것은 빼요
+  document.querySelectorAll(".stop.done").forEach(function (el) {
+    let t = null, x0 = 0, y0 = 0;
+    const start = function (e) {
+      if (e.target.closest("button,a")) return;
+      const p = e.touches ? e.touches[0] : e; x0 = p.clientX; y0 = p.clientY;
+      t = setTimeout(function () { t = null; askUndo(list[Number(el.dataset.stop)]); }, 700);
+    };
+    const stop = function () { if (t) { clearTimeout(t); t = null; } };
+    const move = function (e) { const p = e.touches ? e.touches[0] : e; if (t && (Math.abs(p.clientX - x0) > 12 || Math.abs(p.clientY - y0) > 12)) stop(); };
+    el.addEventListener("touchstart", start, { passive: true }); el.addEventListener("touchend", stop); el.addEventListener("touchmove", move, { passive: true });
+    el.addEventListener("mousedown", start); el.addEventListener("mouseup", stop); el.addEventListener("mouseleave", stop);
+    el.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+  });
+  $("main").querySelectorAll("button[data-act]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      const st = list[Number(b.dataset.i)], act = b.dataset.act;
+      if (act === "nav") openNav(st);
+      else if (act === "done") doneStop(st);
+      else if (act === "collect") openCollect(st);
+      else if (act === "photo") pickPhoto(st);
+    });
+  });
+}
+// 길안내 — 위치를 알면 카카오맵 길찾기(앱이 있으면 앱), 모르면 주소로 찾기. 카카오내비를 바로 켜려면 카카오 개발자 앱 키가 있어야 해서(SDK) 베타는 카카오맵
+function openNav(st) {
+  if (!st) return;
+  const name = st.name || "배송지";
+  if (st.geo) {
+    const web = "https://map.kakao.com/link/to/" + encodeURIComponent(name) + "," + st.geo.lat + "," + st.geo.lng;
+    const app = "kakaomap://route?ep=" + st.geo.lat + "," + st.geo.lng + "&by=CAR";
+    let left = false;
+    const onHide = function () { if (document.hidden) left = true; };
+    document.addEventListener("visibilitychange", onHide);
+    location.href = app;
+    setTimeout(function () { document.removeEventListener("visibilitychange", onHide); if (!left) location.href = web; }, 1500);
+  } else if (st.c && st.c.addr) location.href = "https://map.kakao.com/link/search/" + encodeURIComponent(st.c.addr);
+  else toast("이 거래처는 주소가 없어요.");
+}
+async function doneStop(st) {
+  if (!st || st.busy) return;
+  st.busy = true;
+  const ids = st.slips.filter(function (s) { return s.ship !== "완료"; }).map(function (s) { return s.id; });
+  let err = null;
+  try { await Promise.all(ids.map(function (id) { return rpc("ship_done", { p_id: id, p_done: true }); })); }
+  catch (e) { err = e; }
+  finally { st.busy = false; }
+  //  성공이든 일부 실패든 서버의 지금 상태로 다시 그려요 (검토 반영)
+  try { await loadShip(); } catch (e) { /* 아래 그리기는 예전 목록으로 */ }
+  drawShip();
+  if (err) { toast("완료를 다 못 넣었어요 — " + err.message); return; }
+  //  잘못 눌렀을 때를 위해 5초 동안 [되돌리기] (검토 반영 — 장갑 낀 손 실수)
+  undoToast("✓ " + st.name + " 완료", function () { undoDone(st.name, ids); });
+  //  다음 곳 길안내: 폰은 사람이 누른 순간에만 다른 앱을 열어 줘서, 자동으로 열지 않고 큰 단추로 물어요 (검토 반영)
+  if (pref.navNext) {
+    const next = shipData.stops.find(function (x) { return !x.done && (!shipWho || (x.who || "(담당 없음)") === shipWho); });
+    if (next) {
+      openSheet('<h2>다음 곳</h2><p style="font-size:20px"><b>' + esc(next.name) + '</b><br><span class="small muted">' + esc(next.c.addr || "") + "</span></p>" +
+        '<button class="btn wide" type="button" id="nxGo" style="min-height:64px;font-size:20px">🧭 길안내 켜기</button><button class="btn ghost wide" type="button" id="nxNo" style="margin-top:8px">나중에</button>');
+      $("nxGo").addEventListener("click", function () { closeSheet(); openNav(next); });
+      $("nxNo").addEventListener("click", closeSheet);
+    }
+  }
+}
+async function undoDone(name, ids) {
+  try { await Promise.all(ids.map(function (id) { return rpc("ship_done", { p_id: id, p_done: false }); })); toast(name + " 완료를 되돌렸어요"); }
+  catch (e) { toast(e.message); }
+  try { await loadShip(); drawShip(); } catch (e) { /* 그대로 */ }
+}
+function undoToast(text, fn) {
+  const t = document.createElement("div");
+  t.className = "toast"; t.style.display = "flex"; t.style.gap = "12px"; t.style.alignItems = "center";
+  t.innerHTML = "<span>" + esc(text) + '</span><button type="button" style="border:0;border-radius:8px;padding:8px 12px;font-weight:800;background:#fff;color:#222;min-height:40px">되돌리기</button>';
+  document.body.appendChild(t);
+  const gone = setTimeout(function () { t.remove(); }, 5000);
+  t.querySelector("button").addEventListener("click", function () { clearTimeout(gone); t.remove(); fn(); });
+}
+function askUndo(st) {
+  if (!st) return;
+  openSheet("<h2>완료를 취소할까요?</h2><p>" + esc(st.name) + " — 완료 " + esc(hm(st.doneAt)) + "</p>" +
+    '<div class="seg"><button class="btn ghost" type="button" id="unNo">아니요</button><button class="btn bad" type="button" id="unYes">완료 취소</button></div>');
+  $("unNo").addEventListener("click", closeSheet);
+  $("unYes").addEventListener("click", async function () {
+    this.disabled = true;
+    try { for (const s of st.slips) if (s.ship === "완료") await rpc("ship_done", { p_id: s.id, p_done: false }); closeSheet(); toast("완료를 취소했어요"); await loadShip(); drawShip(); }
+    catch (e) { toast(e.message); this.disabled = false; }
+  });
+}
+// 배송완료 사진 — 폰에서 줄여서(긴 변 1280px · 약 150KB) 서버 phone_photos 에. 장부 전표 오른쪽 클릭 → 배송 사진 보기
+function pickPhoto(st) {
+  const inp = document.createElement("input");
+  inp.type = "file"; inp.accept = "image/*"; inp.capture = "environment";
+  inp.addEventListener("change", async function () {
+    const f = inp.files && inp.files[0];
+    if (!f) return;
+    try {
+      toast("사진을 줄이는 중이에요…");
+      const p = await shrinkPhoto(f, 1280, 150);
+      await api("/rest/v1/phone_photos", { method: "POST", headers: { Prefer: "return=minimal" }, body: [{ slip_id: st.slips[0].id, book: st.book || "", data: p.data, w: p.w, h: p.h, kb: p.kb, by_uid: sess.uid, by_name: me.name }] });
+      toast("📷 사진을 남겼어요 (" + p.kb + "KB)");
+    } catch (e) { toast(e.message); }
+  });
+  inp.click();
+}
+function shrinkPhoto(file, maxSide, targetKb) {
+  //  (검토 반영) 큰 사진은 먼저 작게 읽어서(createImageBitmap 의 resize) 폰 메모리가 넘치지 않게 — 안 되는 브라우저는 예전 길
+  if (typeof createImageBitmap === "function") {
+    return createImageBitmap(file, { imageOrientation: "from-image" }).then(function (bm0) {
+      const r = Math.min(1, maxSide / Math.max(bm0.width, bm0.height));
+      const w = Math.round(bm0.width * r), h = Math.round(bm0.height * r);
+      const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+      cv.getContext("2d").drawImage(bm0, 0, 0, w, h);
+      if (bm0.close) bm0.close();
+      let q = 0.72, data = cv.toDataURL("image/jpeg", q), tries = 0;
+      while (data.length * 0.75 / 1024 > targetKb && q > 0.3 && tries++ < 5) { q -= 0.08; data = cv.toDataURL("image/jpeg", q); }
+      if (data.length > 440000) throw new Error("사진이 너무 커서 줄이지 못했어요.");
+      return { data: data, w: w, h: h, kb: Math.round(data.length * 0.75 / 1024) };
+    }).catch(function () { return shrinkPhotoOld(file, maxSide, targetKb); });
+  }
+  return shrinkPhotoOld(file, maxSide, targetKb);
+}
+function shrinkPhotoOld(file, maxSide, targetKb) {
+  return new Promise(function (resolve, reject) {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = function () {
+      URL.revokeObjectURL(url);
+      const r = Math.min(1, maxSide / Math.max(img.width, img.height));
+      const w = Math.round(img.width * r), h = Math.round(img.height * r);
+      const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+      cv.getContext("2d").drawImage(img, 0, 0, w, h);
+      let q = 0.72, data = cv.toDataURL("image/jpeg", q);
+      while (data.length * 0.75 / 1024 > targetKb && q > 0.3) { q -= 0.08; data = cv.toDataURL("image/jpeg", q); }
+      if (data.length > 440000) { reject(new Error("사진이 너무 커서 줄이지 못했어요.")); return; }
+      resolve({ data: data, w: w, h: h, kb: Math.round(data.length * 0.75 / 1024) });
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); reject(new Error("사진을 읽지 못했어요.")); };
+    img.src = url;
+  });
+}
+
+// ─────────────────────────────────────────────
+// 6. 현장 수금 (A-3) — 금액 + 현금/이체 → 받은 정보함 "수금 대기" → 팀장이 장부에서 F5 승인(입금 전표)
+//  · 지금 미수 = 장부가 계산해 올려 둔 값(meta phoneDebt — 오늘 배송 거래처만, 지문 열쇠). 장부와 계산을 따로 하지 않아요
+// ─────────────────────────────────────────────
+function openCollect(st) {
+  let pay = "현금";
+  const cid = "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);   // 이 수금 한 번의 번호 — 응답이 끊겨 다시 눌러도 장부가 같은 수금으로 알아봐요
+  const d = st.debt;
+  openSheet("<h2>💵 " + esc(st.name) + " 수금</h2>" +
+    '<div class="card" style="background:var(--pri-bg)">' + (d ? '지금 미수 <b class="num" style="font-size:20px">' + won(d.recv) + '원</b><div class="tiny muted">' + esc(String(d.at || "").slice(5, 16).replace("T", " ")) + " 장부 기준</div>" : '<span class="muted small">지금 미수를 아직 못 받았어요 — 장부에서 확인</span>') + "</div>" +
+    '<div class="field"><label for="coAmt">받은 금액(원)</label><input class="input num" id="coAmt" inputmode="numeric" autocomplete="off" placeholder="0" style="font-size:22px;font-weight:800"></div>' +
+    '<div class="field"><label>어떻게 받았나요</label><div class="seg"><button class="btn" type="button" data-pay="현금">현금</button><button class="btn ghost" type="button" data-pay="이체">계좌이체</button></div></div>' +
+    '<div class="field"><label for="coMemo">메모 (선택)</label><input class="input" id="coMemo" maxlength="80" placeholder="예: 사장님께 직접"></div>' +
+    '<button class="btn ok wide" type="button" id="coSave">수금 대기로 보내기</button><div class="msg err" id="coMsg"></div>' +
+    '<p class="tiny muted">바로 장부에 들어가지 않아요. 팀장이 확인(승인)하면 입금 전표가 돼요.</p>');
+  $("sheetRoot").querySelectorAll("button[data-pay]").forEach(function (b) {
+    b.addEventListener("click", function () { pay = b.dataset.pay; $("sheetRoot").querySelectorAll("button[data-pay]").forEach(function (x) { x.className = "btn" + (x === b ? "" : " ghost"); }); });
+  });
+  //  보내기 단추에 거래처 · 금액 · 방법을 한 줄로 — 누르기 전에 눈으로 확인 (검토 반영)
+  const label = function () { const v = num($("coAmt").value); $("coSave").textContent = v ? "보내기 — " + won(v) + "원 · " + pay : "수금 대기로 보내기"; };
+  $("coAmt").addEventListener("input", function () { const v = num(this.value); this.value = v ? won(v) : ""; label(); });
+  $("sheetRoot").querySelectorAll("button[data-pay]").forEach(function (b) { b.addEventListener("click", label); });
+  $("coSave").addEventListener("click", async function () {
+    const amt = num($("coAmt").value);
+    if (!(amt > 0)) { $("coMsg").textContent = "받은 금액을 넣어 주세요."; return; }
+    if (amt > 50000000) { $("coMsg").textContent = "금액이 너무 커요. 다시 봐 주세요."; return; }
+    this.disabled = true;
+    try {
+      await api("/rest/v1/phone_inbox", { method: "POST", headers: { Prefer: "return=minimal" }, body: [{ src: "app", kind: "collect", book: st.book || "", by_uid: sess.uid, by_name: me.name,
+        data: { cid: cid, cust: st.name, amount: amt, pay: pay, memo: $("coMemo").value.trim(), slips: st.slips.map(function (s) { return s.id; }), debtSeen: d ? d.recv : null, at: new Date().toISOString() } }] });
+      closeSheet(); toast("💵 " + won(amt) + "원 수금 대기로 보냈어요"); refreshInboxCount();
+    } catch (e) { $("coMsg").textContent = e.message; this.disabled = false; }
+  });
+}
+</script>
+<script>
+"use strict";
+// ─────────────────────────────────────────────
+// 7. 받은 정보함 (폰) — 팀장: 수금 대기 · 문자 주문 · 영업 기록 / 대표: + 은행 문자
+//  · 승인(전표 만들기)은 장부의 받은 정보함에서 F5 (번호 · 권한 · 마감일 검사가 장부에 있어서)
+//  · 폰에서 하는 것: 보기 · 반려 · 영업 기록 확인 / 대표: 은행 출금 → 가계부 승인 · [자동승인] · 입금 상대 이름 기억
+// ─────────────────────────────────────────────
+const KIND_TXT = { collect: "💵 현장 수금", sms: "💬 문자 주문", bank: "🏦 은행 문자", memo: "📝 영업 기록" };
+async function refreshInboxCount() {
+  if (!me || roleKey() === "staff") { inboxWait = 0; return; }
+  try { const r = await api("/rest/v1/phone_inbox?select=id&status=eq.wait&limit=200"); inboxWait = (r || []).length; } catch (e) { inboxWait = 0; }
+  drawTabs();
+}
+let inboxRows = [];
+let hhRules = {}, bankNames = {};
+async function bossStoreGet(key) { const r = await api("/rest/v1/boss_store?select=value&key=eq." + encodeURIComponent(key)); return r && r[0] ? r[0].value : null; }
+async function bossStorePut(key, value) { await api("/rest/v1/boss_store?on_conflict=key", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: [{ key: key, value: value }] }); }
+const HH_CATS = ["인건비", "매입대금", "카드값", "고정 지출", "기타"];
+function hhGuess(who) {
+  const w = String(who || "");
+  if (hhRules[w] && hhRules[w].cat) return hhRules[w].cat;
+  if (/카드/.test(w)) return "카드값";
+  if (/급여|월급|상여/.test(w)) return "인건비";
+  if (/관리비|월세|임대|통신|전기|가스|수도|보험/.test(w)) return "고정 지출";
+  return "기타";
+}
+async function hhApprove(row, cat, quiet) {
+  const p = (row.data && row.data.parsed) || {};
+  const id = "b" + row.id;
+  await api("/rest/v1/household?on_conflict=id", { method: "POST", headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
+    body: [{ id: id, data: { date: p.date || todayStr(), io: "출금", amount: p.amount || 0, cat: cat, memo: p.who || "", bank: p.bank || "", acct: p.acct || "", from: row.id, by: me.name, at: new Date().toISOString() } }] });
+  await api("/rest/v1/phone_inbox?id=eq." + row.id + "&status=eq.wait", { method: "PATCH", headers: { Prefer: "return=minimal" }, body: { status: "ok", done_at: new Date().toISOString(), done_by: me.name + (quiet ? " (자동승인)" : ""), note: "가계부 " + cat } });
+}
+PAGES.inbox = async function () {
+  $("main").innerHTML = '<div class="empty">불러오는 중이에요…</div>';
+  inboxRows = (await api("/rest/v1/phone_inbox?select=id,src,kind,book,status,raw,data,at,by_name,note&status=eq.wait&order=at.desc&limit=200")) || [];
+  if (roleKey() === "boss" && feat("bank")) {
+    try { hhRules = (await bossStoreGet("hhRules")) || {}; bankNames = (await bossStoreGet("bankNames")) || {}; } catch (e) { hhRules = {}; bankNames = {}; }
+    //  자동승인: 그 상대의 출금은 묻지 않고 가계부로 (대표가 [자동승인]을 눌러 둔 상대만)
+    let auto = 0;
+    for (const r of inboxRows.slice()) {
+      const p = r.kind === "bank" && r.data && r.data.parsed;
+      if (p && p.ok && p.io === "출금" && hhRules[p.who] && hhRules[p.who].auto) { try { await hhApprove(r, hhRules[p.who].cat, true); auto++; inboxRows = inboxRows.filter(function (x) { return x !== r; }); } catch (e) { /* 다음에 */ } }
+    }
+    if (auto) toast("자동승인 " + auto + "건을 가계부에 넣었어요");
+  }
+  inboxWait = inboxRows.length; drawTabs();
+  drawInbox();
+};
+function drawInbox() {
+  const h = inboxRows.length ? inboxRows.map(function (r, i) {
+    const d = r.data || {}, p = d.parsed || {};
+    let body = "";
+    if (r.kind === "collect") body = "<b>" + esc(d.cust) + '</b> <b class="num">' + won(d.amount) + "원</b> " + esc(d.pay || "") + (d.memo ? '<div class="small muted">' + esc(d.memo) + "</div>" : "");
+    else if (r.kind === "memo") body = "<b>" + esc(d.cust) + "</b><div>" + esc(d.text) + "</div>";
+    else if (r.kind === "sms") body = '<div style="white-space:pre-wrap">' + esc(r.raw || "") + "</div>";
+    else if (r.kind === "bank") body = p.ok ? '<b class="num">' + esc(p.bank) + " " + esc(p.io) + " " + won(p.amount) + "원</b> · " + esc(p.who || "") + (p.balance != null ? '<div class="tiny muted">잔액 ' + won(p.balance) + "원 · " + esc(p.date) + " " + esc(p.time) + "</div>" : "") +
+      (p.io === "입금" && bankNames[p.who] ? '<div class="small">→ 거래처 <b>' + esc(bankNames[p.who].cust) + "</b> 수금(장부에서 승인)</div>" : "") : '<div class="small muted">읽지 못한 문자예요 — 원문:</div><div style="white-space:pre-wrap">' + esc(r.raw || "") + "</div>";
+    let acts = '<button class="btn ghost" type="button" data-act="no" data-i="' + i + '">반려</button>';
+    if (r.kind === "memo") acts += '<button class="btn ok" type="button" data-act="seen" data-i="' + i + '">확인</button>';
+    else if (r.kind === "bank" && p.ok && p.io === "출금") acts += '<button class="btn ok" type="button" data-act="hh" data-i="' + i + '">가계부로</button>';
+    else if (r.kind === "bank" && p.ok && p.io === "입금") acts += '<button class="btn sec2" type="button" data-act="who" data-i="' + i + '">누군지 고르기</button>';
+    else acts += '<span class="small muted" style="align-self:center">장부 받은 정보함에서 F5 승인</span>';
+    return '<div class="card"><div class="row"><span class="pill">' + KIND_TXT[r.kind] + '</span><span class="grow"></span><span class="tiny muted">' + esc(String(r.at || "").slice(5, 16).replace("T", " ")) + "</span></div>" +
+      '<div style="margin:8px 0">' + body + '</div><div class="tiny muted">' + esc(r.by_name || "") + (r.book ? " · " + esc(bookName(r.book)) : "") + '</div><div class="seg" style="margin-top:8px">' + acts + "</div></div>";
+  }).join("") : '<div class="empty">기다리는 것이 없어요.</div>';
+  $("main").innerHTML = '<div class="row" style="margin-bottom:8px"><b class="grow">받은 정보함 ' + inboxRows.length + "건</b><button class=\"btn sec2\" type=\"button\" id=\"ibReload\" style=\"min-height:40px\">새로</button></div>" + h;
+  $("ibReload").addEventListener("click", function () { go("inbox"); });
+  $("main").querySelectorAll("button[data-act]").forEach(function (b) {
+    b.addEventListener("click", function () { inboxAct(inboxRows[Number(b.dataset.i)], b.dataset.act); });
+  });
+}
+function inboxAct(r, act) {
+  if (!r) return;
+  const p = (r.data && r.data.parsed) || {};
+  if (act === "no") {
+    openSheet("<h2>반려할까요?</h2><div class=\"field\"><label for=\"rjNote\">사유 (선택)</label><input class=\"input\" id=\"rjNote\" maxlength=\"80\"></div><div class=\"seg\"><button class=\"btn ghost\" type=\"button\" id=\"rjNo\">취소</button><button class=\"btn bad\" type=\"button\" id=\"rjYes\">반려</button></div>");
+    $("rjNo").addEventListener("click", closeSheet);
+    $("rjYes").addEventListener("click", async function () {
+      this.disabled = true;
+      try { await api("/rest/v1/phone_inbox?id=eq." + r.id + "&status=eq.wait", { method: "PATCH", headers: { Prefer: "return=minimal" }, body: { status: "no", done_at: new Date().toISOString(), done_by: me.name, note: $("rjNote").value.trim() } }); closeSheet(); go("inbox"); }
+      catch (e) { toast(e.message); this.disabled = false; }
+    });
+  } else if (act === "seen") {
+    api("/rest/v1/phone_inbox?id=eq." + r.id + "&status=eq.wait", { method: "PATCH", headers: { Prefer: "return=minimal" }, body: { status: "ok", done_at: new Date().toISOString(), done_by: me.name } }).then(function () { go("inbox"); }, function (e) { toast(e.message); });
+  } else if (act === "hh") {
+    let cat = hhGuess(p.who);
+    openSheet("<h2>가계부로 — " + won(p.amount) + "원</h2><p>" + esc(p.bank) + " 출금 · " + esc(p.who || "") + '</p><div class="chips" style="flex-wrap:wrap">' + HH_CATS.map(function (c) { return '<button class="chip" type="button" data-cat="' + c + '" aria-pressed="' + (c === cat) + '">' + c + "</button>"; }).join("") + "</div>" +
+      '<label class="tog"><input type="checkbox" id="hhAuto"> 다음부터 "' + esc(p.who || "") + '" 출금은 이 갈래로 바로(자동승인)</label>' +
+      '<button class="btn ok wide" type="button" id="hhGo">승인</button>');
+    $("sheetRoot").querySelectorAll(".chip[data-cat]").forEach(function (b) { b.addEventListener("click", function () { cat = b.dataset.cat; $("sheetRoot").querySelectorAll(".chip[data-cat]").forEach(function (x) { x.setAttribute("aria-pressed", x === b); }); }); });
+    $("hhGo").addEventListener("click", async function () {
+      this.disabled = true;
+      try {
+        if (p.who) { hhRules[p.who] = { cat: cat, auto: $("hhAuto").checked, at: new Date().toISOString() }; await bossStorePut("hhRules", hhRules); }
+        await hhApprove(r, cat, false); closeSheet(); toast("가계부에 넣었어요"); go("inbox");
+      } catch (e) { toast(e.message); this.disabled = false; }
+    });
+  } else if (act === "who") pickCustFor(p.who);
+}
+// 은행 입금 상대 이름 → 거래처 (한 번 고르면 기억 — boss_store bankNames)
+async function pickCustFor(who) {
+  openSheet('<h2>"' + esc(who || "") + '" 는 누구인가요?</h2><input class="input" id="pkQ" placeholder="거래처 이름 찾기"><div id="pkList" style="margin-top:8px"></div>');
+  let all = [];
+  try { all = (await api("/rest/v1/customers?select=name&deleted=eq.false&limit=2000")) || []; } catch (e) { all = []; }
+  const draw = function () {
+    const q = $("pkQ").value.trim();
+    const l = all.map(function (c) { const i = c.name.indexOf("|"); return { key: c.name, book: i === -1 ? "" : c.name.slice(0, i), name: i === -1 ? c.name : c.name.slice(i + 1) }; })
+      .filter(function (c) { return !q || c.name.indexOf(q) !== -1; }).slice(0, 40);
+    $("pkList").innerHTML = l.map(function (c, i) { return '<div class="list-row" data-i="' + i + '"><span class="grow">' + esc(c.name) + '</span><span class="tiny muted">' + esc(bookName(c.book)) + "</span></div>"; }).join("") || '<div class="empty">없어요</div>';
+    $("pkList").querySelectorAll(".list-row").forEach(function (el) {
+      el.addEventListener("click", async function () {
+        const c = l[Number(el.dataset.i)];
+        bankNames[who] = { cust: c.name, book: c.book, at: new Date().toISOString() };
+        try { await bossStorePut("bankNames", bankNames); closeSheet(); toast("기억했어요 — 장부 받은 정보함에서 F5 면 " + c.name + " 수금"); go("inbox"); } catch (e) { toast(e.message); }
+      });
+    });
+  };
+  $("pkQ").addEventListener("input", draw);
+  draw();
+}
+
+// ─────────────────────────────────────────────
+// 8. 거래처 (팀장) — 찾기 · 주소 · 전화 · 영업 기록 한 줄(키보드 마이크로 말해도 돼요) → 받은 정보함
+// ─────────────────────────────────────────────
+let custAll = null;
+PAGES.cust = async function () {
+  $("main").innerHTML = '<input class="input" id="cuQ" placeholder="거래처 찾기" autocomplete="off"><div id="cuList" style="margin-top:8px"><div class="empty">불러오는 중이에요…</div></div>';
+  if (!custAll) {
+    const rows = (await api("/rest/v1/customers?select=name,data&deleted=eq.false&limit=3000")) || [];
+    custAll = rows.map(function (c) { const i = c.name.indexOf("|"); return { book: i === -1 ? "" : c.name.slice(0, i), name: i === -1 ? c.name : c.name.slice(i + 1), d: c.data || {} }; })
+      .filter(function (c) { return c.book === myBook(); });
+  }
+  const draw = function () {
+    const q = $("cuQ").value.trim();
+    const l = custAll.filter(function (c) { return !q || c.name.indexOf(q) !== -1 || String(c.d.addr || "").indexOf(q) !== -1; }).slice(0, 60);
+    $("cuList").innerHTML = l.map(function (c, i) { return '<div class="card list-row" data-i="' + i + '" style="display:block"><b>' + esc(c.name) + '</b><div class="small muted">' + esc(c.d.addr || "") + "</div></div>"; }).join("") || '<div class="empty">없어요</div>';
+    $("cuList").querySelectorAll("[data-i]").forEach(function (el) { el.addEventListener("click", function () { custSheet(l[Number(el.dataset.i)]); }); });
+  };
+  $("cuQ").addEventListener("input", draw);
+  draw();
+};
+function custSheet(c) {
+  const tel = String(c.d.mobile || c.d.tel || "").replace(/[^\d+]/g, "");
+  openSheet("<h2>" + esc(c.name) + '</h2><div class="small muted">' + esc(c.d.addr || "") + "</div>" +
+    '<div class="seg" style="margin:10px 0">' + (tel ? '<a class="btn sec2" href="tel:' + esc(tel) + '">📞 전화</a>' : "") + (c.d.addr ? '<a class="btn sec2" href="https://map.kakao.com/link/search/' + encodeURIComponent(c.d.addr) + '" target="_blank" rel="noopener">🗺️ 지도</a>' : "") + "</div>" +
+    (feat("memo") ? '<div class="field"><label for="mmTxt">영업 기록 한 줄</label><textarea class="input" id="mmTxt" maxlength="300" placeholder="키보드의 🎤 를 눌러 말해도 돼요"></textarea></div><button class="btn wide" type="button" id="mmGo">보내기</button><div class="msg err" id="mmMsg"></div>' : ""));
+  if ($("mmGo")) $("mmGo").addEventListener("click", async function () {
+    const t = $("mmTxt").value.trim();
+    if (!t) { $("mmMsg").textContent = "내용을 넣어 주세요."; return; }
+    this.disabled = true;
+    try { await api("/rest/v1/phone_inbox", { method: "POST", headers: { Prefer: "return=minimal" }, body: [{ src: "app", kind: "memo", book: c.book, by_uid: sess.uid, by_name: me.name, data: { cust: c.name, text: t } }] }); closeSheet(); toast("영업 기록을 보냈어요"); refreshInboxCount(); }
+    catch (e) { $("mmMsg").textContent = e.message; this.disabled = false; }
+  });
+}
+
+// ─────────────────────────────────────────────
+// 9. 대표 화면 (C-1) — 숫자는 대표님 장부가 올려 둔 요약(boss_store bossSnap, 기준 시각 표시), 할 일 · 살 것은 장부와 같은 자료(meta bossTodo)
+//  · 반복 할 일의 다음 회차 만들기는 장부 규칙이 길어서 폰에서는 반복 없는 것만 끝내요(반복은 "장부에서")
+// ─────────────────────────────────────────────
+PAGES.boss = async function () {
+  $("main").innerHTML = '<div class="empty">불러오는 중이에요…</div>';
+  let snap = null, todo = {}, fbs = [];
+  try { snap = await bossStoreGet("bossSnap"); } catch (e) { snap = null; }
+  try { todo = (await metaGet("bossTodo")) || {}; } catch (e) { todo = {}; }
+  try { fbs = (await metaGet("feedback")) || []; } catch (e) { fbs = []; }
+  const unread = (Array.isArray(fbs) ? fbs : []).filter(function (f) { return f && !f.deleted && !(f.reads || []).some(function (r) { return r.byId === me.login_id; }) && f.byId !== me.login_id; }).length;
+  let h = "";
+  if (snap && snap.books) {
+    h += '<div class="tiny muted" style="margin:0 4px 6px">장부 기준 ' + esc(String(snap.at || "").slice(5, 16).replace("T", " ")) + " · 대표님 장부가 열려 있을 때 새로 올라와요</div>";
+    h += '<div class="stat">' + [["오늘 출고", snap.out, "건"], ["오늘 매출", snap.amt, "원"], ["미수 합계", snap.recv, "원"], ["확인 대기", snap.wait, "건"], ["안 읽은 피드백", unread, "건"]].map(function (x) {
+      return '<div class="card"><div class="small muted">' + x[0] + '</div><div class="v num">' + won(x[1]) + '<span class="small">' + x[2] + "</span></div></div>";
+    }).join("") + "</div>";
+    h += '<div class="sec">지점별</div><div class="card">' + snap.books.map(function (b) { return '<div class="list-row"><b class="grow">' + esc(b.name) + '</b><span class="small num">출고 ' + won(b.out) + "건 · " + won(b.amt) + "원 · 미수 " + won(b.recv) + "원</span></div>"; }).join("") + "</div>";
+    if (Array.isArray(snap.fix) && snap.fix.length) h += '<div class="sec">손봐야 할 것</div><div class="card">' + snap.fix.map(function (t) { return '<div class="list-row small">⚠ ' + esc(t) + "</div>"; }).join("") + "</div>";
+  } else h += '<div class="card small muted">숫자 요약이 아직 없어요 — 대표님 장부에서 대표 화면을 한 번 열면 올라와요. (안 읽은 피드백 ' + unread + "건)</div>";
+  const items = Object.keys(todo).map(function (k) { return todo[k]; }).filter(function (t) { return t && !t.gone && !t.done && (t.kind === "todo" || t.kind === "buy"); })
+    .sort(function (a, b) { return String(a.due || "9999").localeCompare(String(b.due || "9999")); });
+  const sec = function (title, list) {
+    return '<div class="sec">' + title + '</div><div class="card">' + (list.length ? list.map(function (t) {
+      return '<div class="list-row"><button class="btn ' + (t.rep ? "ghost" : "ok") + '" type="button" style="min-height:40px;padding:0 12px" data-done="' + esc(t.id) + '"' + (t.rep ? " disabled" : "") + ">" + (t.rep ? "🔁" : "✓") + '</button><span class="grow">' + esc(t.text) + (t.due ? ' <span class="tiny muted">' + esc(t.due.slice(5)) + "</span>" : "") + (t.rep ? ' <span class="tiny muted">반복 — 장부에서</span>' : "") + "</span></div>";
+    }).join("") : '<div class="small muted">없어요</div>') + "</div>";
+  };
+  h += sec("할 일", items.filter(function (t) { return t.kind === "todo" && t.cat !== "법인"; }));
+  h += sec("법인 업무", items.filter(function (t) { return t.kind === "todo" && t.cat === "법인"; }));
+  h += sec("사야 할 것", items.filter(function (t) { return t.kind === "buy"; }));
+  h += '<div class="card"><div class="seg"><button class="btn sec2" type="button" data-add="todo">＋ 할 일</button><button class="btn sec2" type="button" data-add="buy">＋ 살 것</button></div></div>';
+  $("main").innerHTML = h;
+  $("main").querySelectorAll("[data-done]").forEach(function (b) { b.addEventListener("click", function () { bossTodoPut(b.dataset.done, { done: new Date().toISOString(), doneBy: me.login_id, doneName: me.name }); }); });
+  $("main").querySelectorAll("[data-add]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      openSheet("<h2>" + (b.dataset.add === "buy" ? "살 것" : "할 일") + ' 더하기</h2><textarea class="input" id="tdTxt" maxlength="200"></textarea><div class="field" style="margin-top:8px"><label for="tdDue">기한 (선택)</label><input class="input" id="tdDue" type="date"></div><button class="btn wide" type="button" id="tdGo">넣기</button>');
+      $("tdGo").addEventListener("click", function () {
+        const t = $("tdTxt").value.trim();
+        if (!t) return;
+        const id = "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        bossTodoPut(id, { id: id, kind: b.dataset.add, text: t, due: $("tdDue").value || "", slot: "today", by: me.name + " (폰)", made: new Date().toISOString() }, true);
+        closeSheet();
+      });
+    });
+  });
+};
+// 할 일 한 개 바꾸기 — 서버의 최신을 받아 그 한 개만 바꿔 올려요(장부와 같은 "열쇠마다 늦은 at" 합치기)
+async function bossTodoPut(id, patch, isNew) {
+  try {
+    const cur = (await metaGet("bossTodo")) || {};
+    const old = cur[id];
+    if (!isNew && (!old || old.gone)) { toast("그 사이 장부에서 바뀌었어요"); go("boss"); return; }
+    cur[id] = Object.assign({}, old || {}, patch, { at: new Date().toISOString() });
+    await metaPut("bossTodo", cur);
+    toast(isNew ? "넣었어요" : "끝냈어요");
+    go("boss");
+  } catch (e) { toast(e.message); }
+}
+
+// ─────────────────────────────────────────────
+// 10. 가계부 (C-2, 대표만) — 이번 달 갈래별 합계 · 목록 · 현금 지출 넣기 · 고정 지출(고칠 때까지 매달)
+// ─────────────────────────────────────────────
+let hhMonth = todayStr().slice(0, 7);
+PAGES.house = async function () {
+  $("main").innerHTML = '<div class="empty">불러오는 중이에요…</div>';
+  const rows = ((await api("/rest/v1/household?select=id,data&deleted=eq.false&order=id.desc&limit=3000")) || []).filter(function (r) { return r.data && String(r.data.date || "").slice(0, 7) === hhMonth; });
+  let fixed = [];
+  try { fixed = (await bossStoreGet("hhFixed")) || []; } catch (e) { fixed = []; }
+  const all = rows.map(function (r) { return Object.assign({ id: r.id }, r.data); }).concat(fixed.filter(function (f) { return !f.gone; }).map(function (f) { return { id: "fx-" + f.id, date: hhMonth + "-" + pad(f.day || 1), io: "출금", amount: f.amount, cat: f.cat || "고정 지출", memo: f.name + " (고정)", fixed: true }; }));
+  const tot = {}; let outSum = 0, inSum = 0;
+  all.forEach(function (x) { if (x.io === "입금") inSum += num(x.amount); else { outSum += num(x.amount); tot[x.cat || "기타"] = (tot[x.cat || "기타"] || 0) + num(x.amount); } });
+  let h = '<div class="row" style="margin-bottom:8px"><button class="btn ghost" type="button" id="hmPrev" style="min-height:40px">◀</button><b class="grow" style="text-align:center;font-size:19px">' + hhMonth.replace("-", "년 ") + '월</b><button class="btn ghost" type="button" id="hmNext" style="min-height:40px">▶</button></div>';
+  h += '<div class="stat"><div class="card"><div class="small muted">나간 돈</div><div class="v num">' + won(outSum) + '</div></div><div class="card"><div class="small muted">들어온 돈</div><div class="v num">' + won(inSum) + "</div></div></div>";
+  h += '<div class="sec">갈래별</div><div class="card">' + (Object.keys(tot).length ? Object.keys(tot).sort(function (a, b) { return tot[b] - tot[a]; }).map(function (c) { return '<div class="list-row"><span class="grow">' + esc(c) + '</span><b class="num">' + won(tot[c]) + "원</b></div>"; }).join("") : '<div class="small muted">없어요</div>') + "</div>";
+  h += '<div class="card"><div class="seg"><button class="btn sec2" type="button" id="hhCash">＋ 현금 지출</button><button class="btn sec2" type="button" id="hhFix">고정 지출</button></div></div>';
+  h += '<div class="sec">목록</div><div class="card">' + (all.length ? all.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); }).map(function (x) {
+    return '<div class="list-row"><span class="tiny muted" style="width:44px">' + esc(String(x.date).slice(5)) + '</span><span class="grow small">' + esc(x.memo || "") + ' <span class="pill' + (x.io === "입금" ? " ok" : "") + '">' + esc(x.cat || x.io) + '</span></span><b class="num small">' + (x.io === "입금" ? "+" : "−") + won(x.amount) + "</b></div>";
+  }).join("") : '<div class="small muted">없어요</div>') + "</div>";
+  $("main").innerHTML = h;
+  const mv = function (d) { const t = new Date(hhMonth + "-01T00:00:00"); t.setMonth(t.getMonth() + d); hhMonth = ymd(t).slice(0, 7); go("house"); };
+  $("hmPrev").addEventListener("click", function () { mv(-1); }); $("hmNext").addEventListener("click", function () { mv(1); });
+  $("hhCash").addEventListener("click", function () {
+    let cat = "기타";
+    openSheet('<h2>현금 지출</h2><div class="field"><label for="hcAmt">금액(원)</label><input class="input num" id="hcAmt" inputmode="numeric"></div><div class="field"><label for="hcMemo">어디에</label><input class="input" id="hcMemo" maxlength="60"></div><div class="field"><label for="hcDate">날짜</label><input class="input" id="hcDate" type="date" value="' + todayStr() + '"></div><div class="chips" style="flex-wrap:wrap">' + HH_CATS.map(function (c) { return '<button class="chip" type="button" data-cat="' + c + '" aria-pressed="' + (c === cat) + '">' + c + "</button>"; }).join("") + '</div><button class="btn wide" type="button" id="hcGo" style="margin-top:10px">넣기</button>');
+    $("sheetRoot").querySelectorAll(".chip[data-cat]").forEach(function (b) { b.addEventListener("click", function () { cat = b.dataset.cat; $("sheetRoot").querySelectorAll(".chip[data-cat]").forEach(function (x) { x.setAttribute("aria-pressed", x === b); }); }); });
+    $("hcGo").addEventListener("click", async function () {
+      const a = num($("hcAmt").value);
+      if (!(a > 0)) return;
+      this.disabled = true;
+      try { await api("/rest/v1/household", { method: "POST", headers: { Prefer: "return=minimal" }, body: [{ id: "c" + Date.now().toString(36), data: { date: $("hcDate").value || todayStr(), io: "출금", amount: a, cat: cat, memo: $("hcMemo").value.trim(), pay: "현금", by: me.name, at: new Date().toISOString() } }] }); closeSheet(); go("house"); }
+      catch (e) { toast(e.message); this.disabled = false; }
+    });
+  });
+  $("hhFix").addEventListener("click", function () { fixedSheet(fixed); });
+};
+function fixedSheet(fixed) {
+  const live = fixed.filter(function (f) { return !f.gone; });
+  openSheet('<h2>고정 지출 (고칠 때까지 매달)</h2><div class="card">' + (live.length ? live.map(function (f) { return '<div class="list-row"><span class="grow">' + esc(f.name) + ' <span class="tiny muted">매달 ' + esc(f.day || 1) + '일</span></span><b class="num">' + won(f.amount) + '</b><button class="btn ghost" type="button" style="min-height:36px" data-del="' + esc(f.id) + '">빼기</button></div>'; }).join("") : '<div class="small muted">없어요</div>') + "</div>" +
+    '<div class="field"><label for="fxName">이름</label><input class="input" id="fxName" maxlength="30" placeholder="예: 사무실 월세"></div><div class="row"><div class="field grow"><label for="fxAmt">금액</label><input class="input num" id="fxAmt" inputmode="numeric"></div><div class="field" style="width:90px"><label for="fxDay">날</label><input class="input num" id="fxDay" inputmode="numeric" value="1"></div></div><button class="btn wide" type="button" id="fxGo">더하기</button>');
+  const save = async function (list) { try { await bossStorePut("hhFixed", list); closeSheet(); go("house"); } catch (e) { toast(e.message); } };
+  $("sheetRoot").querySelectorAll("[data-del]").forEach(function (b) { b.addEventListener("click", function () { save(fixed.map(function (f) { return f.id === b.dataset.del ? Object.assign({}, f, { gone: true, at: new Date().toISOString() }) : f; })); }); });
+  $("fxGo").addEventListener("click", function () {
+    const n = $("fxName").value.trim(), a = num($("fxAmt").value), d = Math.min(28, Math.max(1, num($("fxDay").value) || 1));
+    if (!n || !(a > 0)) return;
+    save(fixed.concat([{ id: "f" + Date.now().toString(36), name: n, amount: a, day: d, cat: "고정 지출", at: new Date().toISOString() }]));
+  });
+}
+
+// ─────────────────────────────────────────────
+// 11. 피드백 (A-1) — 지금 화면 그림 + 글(키보드 🎤 로 말해도 됨) + 사진 → 장부 F7 피드백과 같은 곳(meta feedback · fbimg:글번호), 📱 표시
+// ─────────────────────────────────────────────
+let fbShot = null, fbPhoto = null, fbFrom = "";
+async function grabScreen() {
+  // 지금 화면(#main)을 그림으로 — 이 페이지의 글꼴 · 색 규칙을 그대로 SVG 안에 넣어 그려요(되지 않는 폰이면 그림 없이)
+  //  (검토 반영) 맨 위가 아니라 **지금 보고 있는 부분**(스크롤한 자리)을 찍어요. 사파리처럼 빈 그림이 나오면 그림 없이 보내요
+  try {
+    const src = $("main"), w = Math.min(document.documentElement.clientWidth, 720), h = Math.min(window.innerHeight, 1600);
+    const off = Math.max(0, window.scrollY - src.offsetTop);
+    const css = Array.prototype.map.call(document.querySelectorAll("style"), function (s) { return s.textContent; }).join("\n");
+    const clone = src.cloneNode(true);
+    clone.querySelectorAll("input,textarea").forEach(function (x) { x.setAttribute("value", x.value || ""); });
+    clone.style.marginTop = (-off) + "px";
+    const xhtml = new XMLSerializer().serializeToString(clone);
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" style="background:' + getComputedStyle(document.body).backgroundColor + ';width:' + w + "px;height:" + h + 'px;overflow:hidden"><style>' + css.replace(/[<>&]/g, function (c) { return c === "<" ? "&lt;" : c === ">" ? "&gt;" : "&amp;"; }) + "</style>" + xhtml + "</div></foreignObject></svg>";
+    const img = new Image();
+    await new Promise(function (res, rej) { img.onload = res; img.onerror = rej; img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg); });
+    const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+    const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0);
+    //  빈 그림인지 — 몇 군데 점을 보고 모두 같은 색이면 실패로
+    const px = g.getImageData(0, 0, w, h).data, step = Math.max(4, Math.floor(px.length / 4 / 400)) * 4;
+    let diff = 0;
+    for (let i = step; i < px.length; i += step) if (px[i] !== px[0] || px[i + 1] !== px[1] || px[i + 2] !== px[2]) { diff++; if (diff > 20) break; }
+    return diff > 20 ? cv : null;
+  } catch (e) { return null; }
+}
+async function openFeedback() {
+  fbFrom = page; fbPhoto = null; fbShot = null;
+  const cv = await grabScreen();
+  if (cv) { try { fbShot = cv; cv.toDataURL("image/jpeg", 0.5); } catch (e) { fbShot = null; } }
+  openSheet('<h2>💬 피드백</h2><p class="small muted">불편한 것 · 고쳐 줬으면 하는 것. 대표님 장부의 피드백(F7)으로 가요.</p>' +
+    '<textarea class="input" id="fbTxt" maxlength="1000" placeholder="키보드의 🎤 를 눌러 말해도 돼요"></textarea>' +
+    '<label class="tog"><input type="checkbox" id="fbWithShot"' + (fbShot ? " checked" : " disabled") + "> 지금 화면 같이 보내기" + (fbShot ? "" : " (이 폰에서는 화면 그림이 안 돼요)") + "</label>" +
+    '<button class="btn sec2 wide" type="button" id="fbPhotoBtn">📷 사진 붙이기 (선택)</button><div id="fbPhotoBox" class="small muted" style="margin:6px 0"></div>' +
+    '<button class="btn wide" type="button" id="fbGo">보내기</button><div class="msg err" id="fbMsg"></div>');
+  $("fbPhotoBtn").addEventListener("click", function () {
+    const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*";
+    inp.addEventListener("change", async function () { const f = inp.files && inp.files[0]; if (!f) return; try { fbPhoto = await shrinkPhoto(f, 1000, 120); $("fbPhotoBox").textContent = "사진 붙임 (" + fbPhoto.kb + "KB)"; } catch (e) { $("fbPhotoBox").textContent = e.message; } });
+    inp.click();
+  });
+  $("fbGo").addEventListener("click", function () { sendFeedback(this); });
+}
+async function joinShot() {
+  // 화면 그림(위) + 붙인 사진(아래)을 한 장으로 — 장부 피드백은 그림 한 장만 붙어서
+  const parts = [];
+  if (fbShot && $("fbWithShot").checked) parts.push(fbShot);
+  if (fbPhoto) { const im = new Image(); await new Promise(function (r) { im.onload = r; im.src = fbPhoto.data; }); parts.push(im); }
+  if (!parts.length) return null;
+  const W = Math.max.apply(null, parts.map(function (p) { return p.width; })), H = parts.reduce(function (s, p) { return s + p.height + 8; }, 0);
+  const cv = document.createElement("canvas"); cv.width = W; cv.height = Math.min(H, 4000);
+  const g = cv.getContext("2d"); g.fillStyle = "#ddd"; g.fillRect(0, 0, W, cv.height);
+  let y = 0; parts.forEach(function (p) { g.drawImage(p, 0, y); y += p.height + 8; });
+  let q = 0.7, data = cv.toDataURL("image/jpeg", q);
+  while (data.length > 600000 && q > 0.3) { q -= 0.1; data = cv.toDataURL("image/jpeg", q); }
+  return { data: data, w: cv.width, h: cv.height, kb: Math.round(data.length * 0.75 / 1024) };
+}
+async function sendFeedback(btn) {
+  const text = $("fbTxt").value.trim();
+  if (!text) { $("fbMsg").textContent = "내용을 넣어 주세요."; return; }
+  btn.disabled = true;
+  try {
+    const id = "f" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), now = new Date().toISOString();
+    let shot = null;
+    try { shot = await joinShot(); } catch (e) { shot = null; }
+    const f = { id: id, at: now, by: me.name, byId: me.login_id, role: me.role, branch: myBook(), text: "📱 " + text, slip: null, reads: [], from: "phone", page: fbFrom };
+    if (shot) {
+      await metaPut("fbimg:" + id, { id: id, data: shot.data, w: shot.w, h: shot.h, at: now, byId: me.login_id });
+      f.shot = { id: id, w: shot.w, h: shot.h, what: "업무폰 화면", kb: shot.kb };
+    }
+    const cur = await metaGet("feedback");
+    const list = Array.isArray(cur) ? cur : [];
+    list.push(f);
+    await metaPut("feedback", list);
+    closeSheet(); toast("피드백을 보냈어요. 고마워요!");
+    if (page === "fb") go("fb");
+  } catch (e) { $("fbMsg").textContent = e.message; btn.disabled = false; }
+}
+$("fbBtn").addEventListener("click", openFeedback);
+PAGES.fb = async function () {
+  let list = [];
+  try { list = ((await metaGet("feedback")) || []).filter(function (f) { return f && f.byId === me.login_id && !f.deleted; }).slice(-20).reverse(); } catch (e) { list = []; }
+  $("main").innerHTML = '<div class="card"><button class="btn wide" type="button" id="fbNew">💬 피드백 쓰기</button><p class="small muted">어느 화면에서나 위쪽 [💬 피드백]을 누르면 그 화면 그림이 같이 가요.</p></div>' +
+    '<div class="sec">내가 보낸 것</div>' + (list.length ? list.map(function (f) { return '<div class="card"><div class="tiny muted">' + esc(String(f.at).slice(5, 16).replace("T", " ")) + ((f.reads || []).length ? " · 읽음" : "") + '</div><div style="white-space:pre-wrap">' + esc(f.text) + "</div></div>"; }).join("") : '<div class="empty">아직 없어요</div>') +
+    '<div class="card"><button class="btn ghost wide" type="button" id="fbOut">로그아웃</button></div>';
+  $("fbNew").addEventListener("click", function () { fbFrom = "fb"; openFeedback(); });
+  $("fbOut").addEventListener("click", function () { signOut(); drawLogin("로그아웃했어요."); });
+};
+
+boot();
+</script>
+</body>
+</html>
