@@ -846,7 +846,7 @@ let prodAll = null;
 async function loadProds() {
   if (prodAll) return prodAll;
   const rows = (await api("/rest/v1/products?select=code,data&deleted=eq.false&limit=5000")) || [];
-  prodAll = rows.map(function (r) { const d = r.data || {}; return { code: r.code, name: String(d.name || ""), spec: String(d.spec || ""), unit: String(d.unit || ""), sale: d.sale, regBook: String(d.regBook || "") }; })
+  prodAll = rows.map(function (r) { const d = r.data || {}; return { code: r.code, name: String(d.name || ""), spec: String(d.spec || ""), unit: String(d.unit || ""), sale: d.sale, regBook: String(d.regBook || ""), price: d.price, retail: d.retail, priceA: d.priceA, priceB: d.priceB, priceC: d.priceC, priceD: d.priceD, priceE: d.priceE }; })
     .filter(function (p) { return p.name && p.sale !== "판매중지" && !/^삭제/.test(p.name); });
   return prodAll;
 }
@@ -912,7 +912,7 @@ async function openSaleDraft(c) {
 "use strict";
 // ─────────────────────────────────────────────
 // 7. 받은 정보함 (폰) — 팀장: 수금 대기 · 문자 주문 · 영업 기록 / 대표: + 은행 문자
-//  · 승인(전표 만들기)은 장부의 받은 정보함에서 F5 (번호 · 권한 · 마감일 검사가 장부에 있어서)
+//  · (장부 18-118) 문자 주문 · 은행 입금(수금 초안)은 폰에서 [승인] = 바로 전표(아래 7-2). 그 밖(현장 수금 · 매출 초안 · 반품)은 장부 받은 정보함 F5 또는 장부가 켜질 때
 //  · 폰에서 하는 것: 보기 · 반려 · 영업 기록 확인 / 대표: 은행 출금 → 가계부 승인 · [자동승인] · 입금 상대 이름 기억
 // ─────────────────────────────────────────────
 const KIND_TXT = { collect: "💵 현장 수금", sms: "💬 문자 주문", bank: "🏦 은행 문자", memo: "📝 영업 기록", sale: "🧾 매출 초안", return: "↩ 반품" };
@@ -979,11 +979,13 @@ function smsDraftHtml(r) {
   //  (장부 18-107) it.g = 장부가 '그 거래처가 최근에 산 품목'으로 짐작한 줄 · dr.miss = 못 읽은 품목 말의 수
   const its = (dr.items || []).map(function (it) { return "<div>" + esc(it.name) + (it.spec ? " " + esc(it.spec) : "") + ' <b class="num">' + esc(String(it.qty)) + "</b>" + (Number(it.price) > 0 ? " × " + won(it.price) : "") + (it.g ? ' <b style="color:#c62828">(짐작)</b>' : "") + "</div>"; }).join("") +
     ((dr.items || []).some(function (it) { return it.g; }) ? '<div style="color:#c62828">⚠ (짐작) = 이 거래처가 최근에 산 품목으로 맞춘 것 — 문자와 견줘 보세요</div>' : "") +
+    (dr.weak ? '<div style="color:#c62828">⚠ 일부 품목의 지난 가격을 다 못 읽었어요 — 단가를 봐 주세요</div>' : "") +
     ((dr.items || []).length && Number(dr.miss) > 0 ? '<div style="color:#c62828">⚠ 못 읽은 품목 말이 ' + Number(dr.miss) + "개 있어요 — 승인해도 장부에서 한 번 더 확인해요</div>" : "");
-  const who = dr.cust || (dr.cands > 1 ? "이 번호 거래처가 " + dr.cands + "곳 — 장부에서 골라요" : "거래처를 모르는 번호 — 장부에서 넣어요");
+  const fix = r.kind === "sms" && typeof smsCanEdit === "function" && smsCanEdit(r);   // (장부 18-118) 팀장 · 대표는 폰에서 거래처를 고를 수 있어요
+  const who = dr.cust || (dr.cands > 1 ? "이 번호 거래처가 " + dr.cands + "곳 — " + (fix ? "아래 단추에서 골라요" : "장부에서 골라요") : "거래처를 모르는 번호 — " + (fix ? "아래 단추에서 골라요" : "장부에서 넣어요"));
   const tot = (dr.items || []).reduce(function (a, it) { return a + (Number(it.qty) || 0) * (Number(it.price) || 0); }, 0);
   return '<div class="small" style="margin-top:6px;padding:6px 8px;border-radius:8px;background:#eef5ff">→ <b>' + esc(who) + "</b> · " + esc(String(dr.date || "").slice(5)) + (r.kind === "return" ? " 반품" : " 배송") +
-    (its || "<div>품목을 못 읽었어요 — 장부에서 넣어요</div>") + (dr.memo ? '<div class="muted">' + esc(dr.memo) + "</div>" : "") +
+    (its || "<div>품목을 못 읽었어요 — " + (fix ? "아래 단추에서 넣어요" : "장부에서 넣어요") + "</div>") + (dr.memo ? '<div class="muted">' + esc(dr.memo) + "</div>" : "") +
     (tot > 0 ? '<div><b class="num">합계 ' + won(r.kind === "sms" ? dr.total : tot) + "원</b>" + (r.kind === "sms" ? "" : ' <span class="tiny muted">(단가는 장부가 다시 셈해요)</span>') + "</div>" : '<div class="tiny muted">단가는 장부가 지금 가격으로 넣어요</div>') + "</div>";
 }
 async function smsApprove(r, draft) {
@@ -995,10 +997,11 @@ async function smsApprove(r, draft) {
     draft.guess = 0;
   }
   const data = Object.assign({}, r.data || {}, { approve: { by: me.name, uid: sess.uid, at: new Date().toISOString(), draft: draft } });
+  if (!data.draft) data.draft = draft;   // (장부 18-118) 초안 없이 폰에서 직접 채운 줄
   //  아직 기다리고 · 초안이 있고 · 아무도 승인 안 한 줄만 (두 폰이 늦게 눌러도 먼저 한 승인을 덮지 않게 — 코덱스 검토)
-  const got = await api("/rest/v1/phone_inbox?id=eq." + r.id + "&status=eq.wait&data->draft=not.is.null&data->approve=is.null", { method: "PATCH", headers: { Prefer: "return=representation" }, body: { data: data } });
+  const got = await api("/rest/v1/phone_inbox?id=eq." + r.id + "&status=eq.wait&data->approve=is.null", { method: "PATCH", headers: { Prefer: "return=representation" }, body: { data: data } });
   if (Array.isArray(got) && !got.length) { toast("그 사이 다른 폰 · 장부에서 처리했어요"); go("inbox"); return; }
-  toast("승인했어요 — 장부가 전표로 넣어요");
+  toast("승인 표시를 했어요 — 장부 컴퓨터가 켜지면 전표로 넣어요");
   go("inbox");
 }
 function drawInbox() {
@@ -1010,25 +1013,31 @@ function drawInbox() {
     else if (r.kind === "sms") body = '<div style="white-space:pre-wrap">' + esc(r.raw || "") + "</div>" + smsDraftHtml(r);
     else if (r.kind === "sale" || r.kind === "return") body = smsDraftHtml(r);   // (장부 18-095)
     //  (장부 18-102) 업무폰에 온 은행 입금 문자 = 수금 초안 — 전표는 장부 받은 정보함에서 F5(거래처는 장부가 입금자 이름으로 찾아요)
-    else if (r.kind === "bank" && r.src !== "boss") body = p.ok ? '<b class="num">' + esc(p.bank) + " " + esc(p.io) + " " + won(p.amount) + "원</b> · 입금자 <b>" + esc(p.who || "(이름 없음)") + '</b><div class="tiny muted">' + esc(p.date || "") + " " + esc(p.time || "") + (p.acct ? " · 계좌 끝 " + esc(p.acct) : "") + "</div>"
+    else if (r.kind === "bank" && r.src !== "boss") body = p.ok ? '<b class="num">' + esc(p.bank) + " " + esc(p.io) + " " + won(p.amount) + "원</b> · 입금자 <b>" + esc(p.who || "(이름 없음)") + '</b><div class="tiny muted">' + esc(p.date || "") + " " + esc(p.time || "") + (p.acct ? " · 계좌 끝 " + esc(p.acct) : "") + "</div>" +
+        //  (장부 18-118) 서버가 입금자 이름으로 맞춘 거래처 · 받은 통장 — 미수는 그린 뒤 채워요(inboxBalFill)
+        (p.io !== "입금" ? "" : d.bdraft ? '<div class="small" style="margin-top:4px">→ ' + (d.bdraft.cust ? "거래처 <b>" + esc(d.bdraft.cust) + '</b><span class="muted" id="ibBal' + i + '"></span>' : '<b style="color:#c62828">거래처 확인 필요</b>' + (Array.isArray(d.bdraft.cands) && d.bdraft.cands.length ? " (후보 " + d.bdraft.cands.length + "곳)" : "")) + (d.bdraft.accName ? " · " + esc(d.bdraft.accName) : "") + "</div>"
+          : '<div class="small muted" style="margin-top:4px">→ 거래처는 [수금 저장]에서 골라요</div>')
       : '<div class="small muted">읽지 못한 문자예요 — 원문:</div><div style="white-space:pre-wrap">' + esc(r.raw || "") + "</div>";
     else if (r.kind === "bank") body = p.ok ? '<b class="num">' + esc(p.bank) + " " + esc(p.io) + " " + won(p.amount) + "원</b> · " + esc(p.who || "") + (p.balance != null ? '<div class="tiny muted">잔액 ' + won(p.balance) + "원 · " + esc(p.date) + " " + esc(p.time) + "</div>" : "") +
       (p.io === "입금" && bankNames[p.who] ? '<div class="small">→ 거래처 <b>' + esc(bankNames[p.who].cust) + "</b> 수금(장부에서 승인)</div>" : "") : '<div class="small muted">읽지 못한 문자예요 — 원문:</div><div style="white-space:pre-wrap">' + esc(r.raw || "") + "</div>";
     let acts = '<button class="btn ghost" type="button" data-act="no" data-i="' + i + '">반려</button>';
     if (r.kind === "memo") acts += '<button class="btn ok" type="button" data-act="seen" data-i="' + i + '">확인</button>';
-    else if (r.kind === "bank" && r.src !== "boss") acts += '<span class="small muted" style="align-self:center">' + (p.ok && p.io === "입금" ? "장부 받은 정보함에서 거래처를 확인하고 F5" : "장부에서 원문을 보고 처리해요") + "</span>";
+    else if (r.kind === "bank" && r.src !== "boss") acts += bankCanOk(r) ? '<button class="btn ok" type="button" data-act="bankok" data-i="' + i + '">수금 저장</button>'   // (장부 18-118) 팀장 · 대표만
+      : '<span class="small muted" style="align-self:center">' + (p.ok && p.io === "입금" ? "팀장 · 대표가 승인해요(장부 받은 정보함 F5 도 돼요)" : "장부에서 원문을 보고 처리해요") + "</span>";
     else if (r.kind === "bank" && p.ok && p.io === "출금") acts += '<button class="btn ok" type="button" data-act="hh" data-i="' + i + '">가계부로</button>';
     else if (r.kind === "bank" && p.ok && p.io === "입금") acts += '<button class="btn sec2" type="button" data-act="who" data-i="' + i + '">누군지 고르기</button>';
     else if (r.kind === "sale" || r.kind === "return") acts += d.approve ? '<span class="small" style="align-self:center">✓ ' + (r.kind === "sale" ? "팀장이 넣음" : "승인함") + " — 장부가 켜져 있으면 저절로 " + (r.kind === "sale" ? "매출" : "반입") + " 전표가 돼요</span>"
       : smsCanOk(r) ? '<button class="btn sec2" type="button" data-act="smsedit" data-i="' + i + '">수정</button><button class="btn ok" type="button" data-act="smsok" data-i="' + i + '">승인</button>' : '<span class="small muted" style="align-self:center">장부 받은 정보함에서 F5 승인</span>';
-    else if (r.kind === "sms" && smsCanOk(r)) acts += '<button class="btn sec2" type="button" data-act="smsedit" data-i="' + i + '">수정</button><button class="btn ok" type="button" data-act="smsok" data-i="' + i + '">승인</button>';
+    else if (r.kind === "sms" && smsCanOk(r)) acts += '<button class="btn sec2" type="button" data-act="ordedit" data-i="' + i + '">수정</button><button class="btn ok" type="button" data-act="ordok" data-i="' + i + '">승인</button>';   // (장부 18-118) 확인 화면 → 바로 전표
+    else if (r.kind === "sms" && smsCanEdit(r)) acts += '<button class="btn sec2" type="button" data-act="ordedit" data-i="' + i + '">' + (d.draft ? "고쳐서 넣기" : "직접 넣기") + "</button>";   // 거래처 · 품목을 못 읽은 문자도 폰에서 채워 넣을 수 있어요
     else if (r.kind === "sms" && d.approve) acts += '<span class="small" style="align-self:center">✓ 승인함 — 장부가 켜져 있으면 저절로 전표가 돼요</span>';
-    else acts += '<span class="small muted" style="align-self:center">' + (r.kind === "sms" && !d.draft && !d.needBook && !d.bookErr ? "장부가 초안을 만들면 여기서 승인해요(장부가 켜져 있을 때)" : "장부 받은 정보함에서 F5 승인") + "</span>";
+    else acts += '<span class="small muted" style="align-self:center">' + (r.kind === "sms" && !d.draft && !d.needBook && !d.bookErr ? "초안을 만드는 중이에요 — [새로]를 눌러 보세요" : "장부 받은 정보함에서 F5 승인") + "</span>";
     return '<div class="card"><div class="row"><span class="pill">' + (r.kind === "bank" && r.src !== "boss" ? "💰 수금 초안" : KIND_TXT[r.kind]) + '</span><span class="grow"></span><span class="tiny muted">' + esc(mdhm(r.at || "")) + "</span></div>" +
       '<div style="margin:8px 0">' + body + '</div><div class="tiny muted">' + ((r.kind === "sms" || (r.kind === "bank" && r.src !== "boss")) && r.data && r.data.phone != null ? esc(inboxWhere(r)) : esc(r.by_name || "") + (r.book ? " · " + esc(bookName(r.book)) : "")) + '</div><div class="seg" style="margin-top:8px">' + acts + "</div></div>";
   }).join("") : '<div class="empty">기다리는 것이 없어요.</div>';
   $("main").innerHTML = '<div class="row" style="margin-bottom:8px"><b class="grow">받은 정보함 ' + inboxRows.length + "건</b><button class=\"btn sec2\" type=\"button\" id=\"ibReload\" style=\"min-height:40px\">새로</button></div>" + h;
   $("ibReload").addEventListener("click", function () { go("inbox"); });
+  inboxBalFill();   // (장부 18-118) 수금 초안 카드의 '지금 미수'
   $("main").querySelectorAll("button[data-act]").forEach(function (b) {
     b.addEventListener("click", function () { inboxAct(inboxRows[Number(b.dataset.i)], b.dataset.act); });
   });
@@ -1044,6 +1053,9 @@ function inboxAct(r, act) {
       try { await api("/rest/v1/phone_inbox?id=eq." + r.id + "&status=eq.wait", { method: "PATCH", headers: { Prefer: "return=minimal" }, body: { status: "no", done_at: new Date().toISOString(), done_by: me.name, note: $("rjNote").value.trim() } }); closeSheet(); go("inbox"); }
       catch (e) { toast(e.message); this.disabled = false; }
     });
+  } else if (act === "ordok") { openDraftEdit(r, true);
+  } else if (act === "ordedit") { openDraftEdit(r, false);
+  } else if (act === "bankok") { openBankOk(r);
   } else if (act === "smsok") {
     if (!smsCanOk(r)) return;
     const dr = r.data.draft;
@@ -1108,6 +1120,500 @@ async function pickCustFor(who) {
   };
   $("pkQ").addEventListener("input", draw);
   draw();
+}
+
+// ─────────────────────────────────────────────
+// 7-2. 폰에서 승인 = 바로 전표 저장 (장부 18-118 · 2026-12-04)
+//  · 문자 주문: [승인] → "이대로 저장할까요?"(거래처 · 날짜 · 품목별 수량 × 단가 · 합계 · 저장 뒤 미수) → [저장] = 매출 전표가 서버 장부에 바로 들어가요(컴퓨터가 꺼져 있어도).
+//    [수정] = 품목 · 수량 · 단가 · 거래처 · 배송일을 고친 뒤 같은 확인 화면으로.
+//  · 은행 입금(💰 수금 초안): [수금 저장] → 거래처 · 받은 통장 · 금액 · 날짜를 보고 [저장] = 수금 전표(통장).
+//  · 장부 F5 와 같은 번호표(smsok:줄 · bankok:줄)를 써서 폰과 컴퓨터가 같이 눌러도 한 번만 들어가요. 같은 줄로 만든 전표가 이미 있으면 표시만 승인으로.
+//  · 폰에서 바로 저장하지 않는 것(승인 표시만 → 장부가 켜지면 들어감): 결제방법이 외상이 아닌 거래처 · 지점과 연결된 거래처 · 마감된 날짜 · 스위치를 끈 때.
+//  · 금액 계산은 장부와 같은 규칙(pLine · pCalc · pDebt = 장부 calcLine · calcSlip · debtDelta). 재고 · 출고 원가는 장부 컴퓨터가 다음에 켜질 때 마저 적어요(전표의 phoneNew 표시).
+// ─────────────────────────────────────────────
+const P_GRADE = { "소매가": "retail", "A단가": "priceA", "B단가": "priceB", "C단가": "priceC", "D단가": "priceD", "E단가": "priceE" };
+function pNum(v) { const n = Number(String(v == null ? "" : v).replace(/,/g, "")); return isFinite(n) ? n : 0; }
+function pRound(n) { const r = settings && settings.roundMode === "버림" ? (n < 0 ? -1 : 1) * Math.floor(Math.abs(n) + 1e-6) : n < 0 ? -Math.round(-n) : Math.round(n); return r || 0; }
+function pLine(it, tax) {
+  const amount = pRound(pNum(it.qty) * pNum(it.price));
+  if (tax === "별도") return { supply: amount, tax: pRound(amount * 0.1) };
+  if (tax === "포함") { const supply = pRound(amount / 1.1); return { supply: supply, tax: amount - supply }; }
+  return { supply: amount, tax: 0 };
+}
+function pIsMoney(k) { return k === "입금" || k === "출금" || k === "수금" || k === "지급"; }
+function pCalc(s) {
+  if (pIsMoney(s.kind)) { const m = pLine({ qty: 1, price: s.amount }, s.taxMode), sum = m.supply + m.tax; return { total: sum, discount: pNum(s.discount), unpaid: s.payMethod === "외상" ? sum : 0 }; }
+  let supply = 0, tax = 0;
+  (s.items || []).forEach(function (it) { if (!String(it.name || "").trim()) return; const l = pLine(it, s.taxMode); supply += l.supply; tax += l.tax; });
+  const gross = supply + tax, discount = s.discountType === "퍼센트" ? pRound(gross * pNum(s.discountValue) / 100) : pNum(s.discountValue), total = gross - discount;
+  return { total: total, discount: discount, unpaid: total - pNum(s.payAmount) };
+}
+function pDebt(s) {   // 전표 하나가 외상을 얼마나 바꾸나 (받을 돈 recv · 줄 돈 pay)
+  const c = pCalc(s);
+  if (s.kind === "매출") return { recv: c.unpaid, pay: 0 };
+  if (s.kind === "반입") return { recv: -c.unpaid, pay: 0 };
+  if (s.kind === "수금") return { recv: -(c.total + c.discount), pay: 0 };
+  if (s.kind === "입금") return { recv: c.unpaid - (s.account === "미수금" ? c.total : 0), pay: 0 };
+  if (s.kind === "매입") return { recv: 0, pay: c.unpaid };
+  if (s.kind === "반출") return { recv: 0, pay: -c.unpaid };
+  if (s.kind === "지급") return { recv: 0, pay: -(c.total + c.discount) };
+  if (s.kind === "출금") return { recv: 0, pay: c.unpaid - (s.account === "미지급금" ? c.total : 0) };
+  return { recv: 0, pay: 0 };
+}
+function pEnc(s) { return encodeURIComponent(String(s == null ? "" : s)); }
+function pBookQ(book) { return book ? "&data->>book=eq." + pEnc(book) : "&or=(" + pEnc("data->>book.is.null,data->>book.eq.") + ")"; }
+async function pCust(book, name) {
+  const rows = (await api("/rest/v1/customers?select=data&deleted=eq.false&data->>name=eq." + pEnc(name) + pBookQ(book) + "&limit=2")) || [];
+  return rows[0] ? rows[0].data : null;
+}
+const pNameCache = {};
+async function pCustNames(book) {
+  const k = book || "";
+  if (pNameCache[k]) return pNameCache[k];
+  const out = [];
+  for (let off = 0; off < 10000; off += 1000) {
+    const rows = (await api("/rest/v1/customers?select=n:data->>name&deleted=eq.false" + pBookQ(book) + "&order=name&limit=1000&offset=" + off)) || [];
+    rows.forEach(function (x) { if (x.n) out.push(x.n); });
+    if (rows.length < 1000) break;
+  }
+  return (pNameCache[k] = out);
+}
+async function pCustSlips(book, name) {
+  const out = [];
+  for (let off = 0; off < 6000; off += 1000) {
+    const rows = (await api("/rest/v1/slips?select=id,data&deleted=eq.false&data->>customer=eq." + pEnc(name) + pBookQ(book) + "&order=date.desc,id.desc&limit=1000&offset=" + off)) || [];
+    rows.forEach(function (x) { if (x.data) out.push(x.data); });
+    if (rows.length < 1000) break;
+  }
+  return out;
+}
+function pBalance(c, list) {   // 받을 돈 − 줄 돈 (− 면 선입금)
+  let recv = 0, pay = 0;
+  if (c && pNum(c.openBal)) { if (c.openType === "외상미수") recv += pNum(c.openBal); else if (c.openType === "외상미지급") pay += pNum(c.openBal); }
+  (list || []).forEach(function (s) { const d = pDebt(s); recv += d.recv; pay += d.pay; });
+  return recv - pay;
+}
+function pHist(list) {   // 이 거래처가 산 품목: 관리코드 → 가장 최근 { name, spec, unit, price, key }
+  const h = {};
+  (list || []).forEach(function (s) {
+    if (s.kind !== "매출") return;
+    const key = String(s.date || "") + "|" + String(s.createdAt || "");
+    (s.items || []).forEach(function (it) {
+      const code = String(it.code || "").trim();
+      if (!code || !(pNum(it.qty) > 0) || !(pNum(it.price) > 0)) return;
+      if (!h[code] || key >= h[code].key) h[code] = { code: code, name: it.name, spec: it.spec || "", unit: it.unit || "", price: pNum(it.price), key: key };
+    });
+  });
+  return h;
+}
+function pGradePrice(p, c) {
+  let v = pNum(p.price);
+  if (c && P_GRADE[c.grade] && pNum(p[P_GRADE[c.grade]]) > 0) v = pNum(p[P_GRADE[c.grade]]);
+  if (c && pNum(c.discount) > 0) v = Math.round(v * (100 - pNum(c.discount)) / 100 / 10) * 10;
+  return v;
+}
+function pPrice(p, c, hist) { const h = hist && hist[p.code]; return h ? h.price : pGradePrice(p, c); }   // 이 거래처 지난 가격 → 없으면 등급가
+function pDirectOn() { const p = settings && settings.phone && settings.phone.direct; return !(p && p.on === false); }
+function pLocked(d) { const f = (settings && settings.features) || {}; return f.lock !== false && !!(settings && settings.lockDate) && !!d && d <= settings.lockDate; }
+function pNewId() { return Date.now() * 100 + Math.floor(Math.random() * 100); }
+//  폰에서 바로 저장하지 않는 까닭("" = 바로 저장해도 됨)
+function pDirectWhy(c, date) {
+  if (!pDirectOn()) return "환경설정에서 '폰 승인 = 바로 전표'를 꺼 두었어요";
+  if (!c) return "거래처를 장부에서 못 찾았어요";
+  if (c.linkBook || c.headLink) return "지점과 연결된 거래처예요";
+  const m = c.payMethod === "월결제" ? "외상" : String(c.payMethod || "");
+  if (m && m !== "외상") return "이 거래처는 결제방법이 " + m + "(이)라 받은 돈 · 계좌를 장부에서 정해요";
+  if (pLocked(date)) return "마감된 날짜예요";
+  return "";
+}
+async function pSaveSlip(book, s) {   // 전표번호(그날 번호표) 받고 서버 장부에 넣기
+  const n = await rpc("next_number", { p_key: "slip:" + (book ? book + ":" : "") + s.date.replace(/-/g, ""), p_min: 1 });
+  if (!(Number(n) >= 1)) throw new Error("전표번호를 받지 못했어요.");
+  s.no = s.date.replace(/-/g, "") + "-" + String(Number(n)).padStart(3, "0");
+  await api("/rest/v1/slips", { method: "POST", headers: { Prefer: "return=minimal" }, body: [{ id: s.id, kind: s.kind, date: s.date, staff_id: sess.uid, data: s, deleted: false }] });
+  return s;
+}
+function pSlipBase(book) {
+  const now = new Date().toISOString();
+  const s = { id: pNewId(), no: "", staff: me.name, staffId: me.login_id, staffUid: sess.uid, createdAt: now, updatedAt: now, phoneBy: me.name };
+  if (book) s.book = book;
+  return s;
+}
+function sheetSet(html) { const el = $("sheetBg") && $("sheetBg").querySelector(".sheet"); if (el) { el.innerHTML = html; el.scrollTop = 0; } else openSheet(html); }
+function pMinus(n) { return n < 0 ? "선입금 " + won(-n) : won(n); }
+
+// ── 문자 주문: 확인 · 고치기 ──
+function smsCanEdit(r) { const d = r.data || {}; return r.kind === "sms" && canAll() && !d.approve && !d.needBook && !d.bookErr; }
+let de = null;   // 지금 보는 초안 { r, cust, date, items, miss, c, hist, bal, prods, edited, d0 }
+async function deLoadCust() {
+  de.c = null; de.hist = {}; de.bal = null;
+  if (!de.cust) return;
+  de.c = await pCust(de.r.book || "", de.cust);
+  if (!de.c) return;
+  const list = await pCustSlips(de.r.book || "", de.cust);
+  de.hist = pHist(list);
+  de.bal = pBalance(de.c, list);
+}
+async function openDraftEdit(r, toConfirm) {
+  if (!smsCanEdit(r)) return;
+  const d0 = (r.data && r.data.draft) || {};
+  de = { r: r, cust: d0.cust || "", date: /^\d{4}-\d{2}-\d{2}$/.test(String(d0.date || "")) ? d0.date : todayStr(), items: (d0.items || []).map(function (it) { return Object.assign({}, it); }),
+    miss: Number(d0.miss) || 0, weak: !!d0.weak, c: null, hist: {}, bal: null, prods: [], edited: false, d0: d0 };   // weak = 서버가 일부 품목의 지난 가격을 다 못 읽음(단가 확인)
+  openSheet('<div class="empty">불러오는 중이에요…</div>');
+  try {
+    await deLoadCust();
+    const book = r.book || "";
+    de.prods = (await loadProds()).filter(function (p) { return !p.regBook || p.regBook === book; });
+  } catch (e) { sheetSet('<h2>불러오지 못했어요</h2><div class="msg err">' + esc(e.message) + '</div><button class="btn wide" type="button" id="deX">닫기</button>'); $("deX").addEventListener("click", closeSheet); return; }
+  if (toConfirm && de.cust && de.c && de.items.length) deConfirm(); else deDraw();
+}
+function deKeep() {   // 화면의 수량 · 단가 · 날짜를 de 에
+  de.items.forEach(function (it, k) {
+    const q = $("deq" + k), p = $("dep" + k);
+    if (q && String(q.value) !== String(it.qty)) { it.qty = q.value; de.edited = true; }
+    if (p && pNum(p.value) !== pNum(it.price)) { it.price = pNum(p.value); de.edited = true; }
+  });
+  const d = $("deDate"); if (d && /^\d{4}-\d{2}-\d{2}$/.test(d.value) && d.value !== de.date) { de.date = d.value; de.edited = true; }
+}
+function deTotalOf(items) {
+  const tax = (de.c && de.c.taxMode) || "없음";
+  return pCalc({ kind: "매출", taxMode: tax, discountType: "퍼센트", discountValue: 0, payAmount: 0, items: items.map(function (it) { return { name: it.name, qty: pNum(it.qty), price: pNum(it.price) }; }) }).total;
+}
+function deTotal() { return deTotalOf(de.items); }
+function deLive() {   // 치는 동안 줄 금액 · 합계만 다시
+  const now = de.items.map(function (it, k) { const q = $("deq" + k), p = $("dep" + k); return { name: it.name, qty: q ? q.value : it.qty, price: p ? p.value : it.price }; });
+  now.forEach(function (it, k) { const l = $("del" + k); if (l) l.textContent = "= " + won(pRound(pNum(it.qty) * pNum(it.price))); });
+  if ($("deTot")) $("deTot").textContent = won(deTotalOf(now));
+}
+function deDraw() {
+  const r = de.r, tmr = ymd(new Date(Date.now() + 864e5)), td = todayStr();
+  const rows = de.items.length ? de.items.map(function (it, k) {
+    return '<div class="card" style="padding:8px;margin:6px 0"><div class="row"><span class="grow small"><b>' + esc(it.name) + "</b>" + (it.spec ? " " + esc(it.spec) : "") + (it.g ? ' <b style="color:#c62828">(짐작)</b>' : "") + '</span><button class="btn ghost" type="button" data-rm="' + k + '" style="min-height:36px" aria-label="이 품목 빼기">✕</button></div>' +
+      '<div class="row" style="gap:6px;margin-top:4px"><input class="input num" id="deq' + k + '" inputmode="decimal" autocomplete="off" style="width:84px" value="' + esc(String(it.qty)) + '" aria-label="수량"><span>×</span><input class="input num" id="dep' + k + '" inputmode="numeric" autocomplete="off" style="flex:1;min-width:0" value="' + esc(String(pNum(it.price))) + '" aria-label="단가"><span class="num small" id="del' + k + '" style="min-width:84px;text-align:right"></span></div></div>';
+  }).join("") : '<div class="small muted">품목이 없어요 — 아래에서 골라 넣어요</div>';
+  const used = {}; de.items.forEach(function (it) { used[it.code] = 1; });
+  const hl = Object.keys(de.hist).map(function (k) { return de.hist[k]; }).filter(function (h) { return !used[h.code]; }).sort(function (a, b) { return a.key < b.key ? 1 : -1; }).slice(0, 14);
+  sheetSet("<h2>주문 확인 · 고치기</h2>" +
+    (r.raw ? '<div class="small" style="white-space:pre-wrap;padding:6px 8px;border-radius:8px;background:#f4f5f7">' + esc(r.raw) + "</div>" : "") +
+    '<div class="sec">거래처</div><div class="row"><b class="grow">' + (de.cust ? esc(de.cust) : '<span style="color:#c62828">거래처를 골라 주세요</span>') + "</b>" +
+      (de.bal != null ? '<span class="small muted">미수 ' + pMinus(de.bal) + "</span>" : "") + '<button class="btn sec2" type="button" id="deCu" style="min-height:40px">' + (de.cust ? "바꾸기" : "고르기") + '</button></div><div id="deCuBox"></div>' +
+    '<div class="sec">배송일</div><div class="row" style="gap:6px"><button class="btn' + (de.date === td ? "" : " ghost") + '" type="button" data-day="' + td + '" style="min-height:40px">오늘</button><button class="btn' + (de.date === tmr ? "" : " ghost") + '" type="button" data-day="' + tmr + '" style="min-height:40px">내일</button><input class="input" type="date" id="deDate" value="' + esc(de.date) + '" style="flex:1;min-width:0"></div>' +
+    '<div class="sec">품목 (수량 × 단가)</div><div id="deItems">' + rows + "</div>" +
+    '<div class="sec">품목 더하기</div>' + (hl.length ? '<div class="tiny muted">이 거래처가 사던 품목</div><div class="chips" style="flex-wrap:wrap">' + hl.map(function (h) { return '<button class="chip" type="button" data-hc="' + esc(h.code) + '">' + esc(h.name) + "</button>"; }).join("") + "</div>" : "") +
+    '<input class="input" id="deQ" placeholder="품목 이름으로 찾기" autocomplete="off" style="margin-top:6px"><div id="deHits" style="margin-top:6px"></div>' +
+    '<div class="card" style="margin-top:10px"><div class="row"><span class="grow">합계</span><b class="num"><span id="deTot"></span>원</b></div></div>' +
+    '<div class="seg" style="margin-top:8px"><button class="btn ghost" type="button" id="deBack">닫기</button><button class="btn ok" type="button" id="deNext">다음 — 확인</button></div><div class="msg err" id="deMsg"></div>');
+  deLive();
+  const root = $("sheetBg");
+  root.querySelectorAll("#deItems input").forEach(function (el) { el.addEventListener("input", deLive); });
+  root.querySelectorAll("[data-rm]").forEach(function (b) { b.addEventListener("click", function () { deKeep(); de.items.splice(Number(b.dataset.rm), 1); de.edited = true; deDraw(); }); });
+  root.querySelectorAll("[data-day]").forEach(function (b) { b.addEventListener("click", function () { deKeep(); if (de.date !== b.dataset.day) { de.date = b.dataset.day; de.edited = true; } deDraw(); }); });
+  const addProd = function (p) {
+    deKeep();
+    if (de.items.some(function (it) { return it.code === p.code; })) { toast("이미 들어 있는 품목이에요 — 수량을 고쳐요"); return; }
+    de.items.push({ name: p.name, spec: p.spec || "", code: p.code, unit: p.unit || "", qty: 1, price: pPrice(p, de.c, de.hist) });
+    de.edited = true; deDraw();
+  };
+  root.querySelectorAll("[data-hc]").forEach(function (b) { b.addEventListener("click", function () { const h = de.hist[b.dataset.hc]; const p = de.prods.find(function (x) { return x.code === h.code; }); if (!p) { toast("지금은 팔지 않는 품목이에요"); return; } addProd(p); }); });
+  const hits = function () {
+    const q = $("deQ").value.trim();
+    const l = q ? de.prods.filter(function (p) { return p.name.indexOf(q) !== -1 || p.spec.indexOf(q) !== -1; }).slice(0, 20) : [];
+    $("deHits").innerHTML = l.map(function (p, k) { return '<div class="card list-row small" data-h="' + k + '" style="display:block;padding:8px">' + esc(p.name) + (p.spec ? ' <span class="muted">' + esc(p.spec) + "</span>" : "") + ' <span class="num muted">' + won(pPrice(p, de.c, de.hist)) + "</span></div>"; }).join("") || (q ? '<div class="small muted">찾는 품목이 없어요</div>' : "");
+    $("deHits").querySelectorAll("[data-h]").forEach(function (el) { el.addEventListener("click", function () { addProd(l[Number(el.dataset.h)]); }); });
+  };
+  $("deQ").addEventListener("input", hits);
+  $("deBack").addEventListener("click", closeSheet);
+  $("deCu").addEventListener("click", async function () {
+    deKeep();
+    let names = [];
+    $("deCuBox").innerHTML = '<div class="small muted">거래처를 불러오는 중이에요…</div>';
+    try { names = await pCustNames(r.book || ""); } catch (e) { $("deCuBox").innerHTML = '<div class="msg err">' + esc(e.message) + "</div>"; return; }
+    $("deCuBox").innerHTML = '<input class="input" id="deCuQ" placeholder="거래처 이름 찾기" autocomplete="off" style="margin-top:6px"><div id="deCuList" style="margin-top:6px"></div>';
+    const draw = function () {
+      const q = $("deCuQ").value.trim();
+      const l = names.filter(function (n) { return !q || n.indexOf(q) !== -1; }).slice(0, 30);
+      $("deCuList").innerHTML = l.map(function (n, k) { return '<div class="list-row" data-c="' + k + '"><span class="grow">' + esc(n) + "</span></div>"; }).join("") || '<div class="small muted">없어요</div>';
+      $("deCuList").querySelectorAll("[data-c]").forEach(function (el) {
+        el.addEventListener("click", async function () {
+          const name = l[Number(el.dataset.c)];
+          if (name === de.cust) { $("deCuBox").innerHTML = ""; return; }
+          $("deCuBox").innerHTML = '<div class="small muted">그 거래처 가격을 불러오는 중이에요…</div>';
+          const old = de.cust;
+          de.cust = name;
+          try { await deLoadCust(); if (!de.c) throw new Error("그 거래처를 장부에서 못 찾았어요."); }
+          catch (e) { de.cust = old; try { await deLoadCust(); } catch (e2) { /* 그대로 */ } toast(e.message); deDraw(); return; }
+          //  거래처가 바뀌면 단가도 그 거래처 값으로(지난 가격 → 등급가)
+          let ch = 0;
+          de.items.forEach(function (it) { const p = de.prods.find(function (x) { return x.code === it.code; }); if (!p) return; const v = pPrice(p, de.c, de.hist); if (v !== pNum(it.price)) { it.price = v; ch++; } });
+          de.edited = true;
+          deDraw();
+          toast(name + " — 단가 " + (ch ? ch + "개를 이 거래처 값으로 바꿨어요" : "그대로예요"));
+        });
+      });
+    };
+    $("deCuQ").addEventListener("input", draw);
+    draw();
+    $("deCuQ").focus();
+  });
+  $("deNext").addEventListener("click", function () {
+    deKeep();
+    const say = function (t) { $("deMsg").textContent = t; };
+    if (!de.cust || !de.c) { say("거래처를 골라 주세요."); return; }
+    if (!de.items.length) { say("품목을 하나 이상 넣어 주세요."); return; }
+    for (const it of de.items) {
+      const q = Number(String(it.qty).replace(/[,\s]/g, ""));
+      if (!isFinite(q) || String(it.qty).trim() === "" || q <= 0) { say(it.name + " 수량을 0 보다 큰 숫자로 적어 주세요(빼려면 ✕)."); return; }
+      if (!(pNum(it.price) > 0)) { say(it.name + " 단가를 적어 주세요."); return; }
+      it.qty = q;
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(de.date)) { say("배송일을 골라 주세요."); return; }
+    deConfirm();
+  });
+}
+function deDraft(seen) {   // 지금 화면의 초안 (seen = 짐작을 사람이 봤음)
+  const items = de.items.map(function (it) { const o = { name: it.name, spec: it.spec || "", code: it.code || "", unit: it.unit || "", qty: pNum(it.qty), price: pNum(it.price) }; if (it.g && !seen) o.g = 1; return o; });
+  const gN = de.items.filter(function (it) { return it.g; }).length;
+  const dr = { cust: de.cust, cands: 1, items: items, skipped: 0, date: de.date, total: deTotal(), at: new Date().toISOString(), by: de.d0.by || me.name, v: 2,
+    guess: seen ? 0 : gN, seen: Number(de.d0.seen) || items.length, miss: de.miss };
+  if (seen && gN) dr.guessOk = gN;
+  if (de.d0.srv) dr.srv = 1;
+  if (de.weak && !seen) dr.weak = 1;
+  if (de.edited) dr.edited = me.name;
+  return dr;
+}
+function deConfirm() {
+  const r = de.r, total = deTotal(), why = pDirectWhy(de.c, de.date);
+  const gN = de.items.filter(function (it) { return it.g; }).length, need = gN > 0 || de.miss > 0 || de.weak;
+  const lim = pNum(de.c && de.c.creditLimit), after = de.bal == null || why ? null : de.bal + total;   // 바로 저장이 아니면 결제방법은 장부에서 정해요 — 미수를 미리 더해 보이지 않아요
+  sheetSet("<h2>이대로 저장할까요?</h2>" +
+    '<div class="card"><div><b>' + esc(de.cust) + "</b> · " + esc(de.date.slice(5)) + " 배송</div>" +
+      de.items.map(function (it) { return '<div class="row small" style="margin-top:4px"><span class="grow">' + esc(it.name) + (it.spec ? " " + esc(it.spec) : "") + (it.g ? ' <b style="color:#c62828">(짐작)</b>' : "") + '</span><span class="num">' + esc(String(it.qty)) + " × " + won(it.price) + " = <b>" + won(pRound(pNum(it.qty) * pNum(it.price))) + "</b></span></div>"; }).join("") + "</div>" +
+    '<div class="card"><div class="row"><span class="grow">합계</span><b class="num">' + won(total) + "원</b></div>" +
+      '<div class="row small"><span class="grow">지금 미수</span><span class="num">' + (de.bal == null ? "—" : pMinus(de.bal) + "원") + "</span></div>" +
+      '<div class="row"><span class="grow">저장 뒤 미수</span><b class="num">' + (why ? "— (장부에서 정해요)" : after == null ? "—" : pMinus(after) + "원") + "</b></div>" +
+      (lim > 0 && after != null && after > lim ? '<div class="small" style="color:#c62828">⚠ 여신한도 ' + won(lim) + "원을 " + won(after - lim) + "원 넘어요</div>" : "") + "</div>" +
+    (need ? '<label class="tog" style="color:#c62828"><input type="checkbox" id="dcSeen"> 문자와 견줘 봤어요' + (gN ? " · 짐작 " + gN + "개" : "") + (de.miss ? " · 못 읽은 말 " + de.miss + "개" : "") + (de.weak ? " · 단가 확인(지난 가격을 다 못 읽음)" : "") + "</label>" : "") +
+    (why ? '<p class="small" style="color:#c62828">이 주문은 폰에서 바로 저장하지 않고 승인 표시만 해요 — 장부 컴퓨터가 켜지면 전표가 돼요.<br>까닭: ' + esc(why) + "</p>" : '<p class="small muted">저장하면 매출 전표(외상)가 바로 장부에 들어가요. 컴퓨터가 꺼져 있어도 돼요.</p>') +
+    '<div class="seg"><button class="btn ghost" type="button" id="dcBack">돌아가기</button><button class="btn ok" type="button" id="dcGo">' + (why ? "승인" : "저장") + '</button></div><div class="msg err" id="dcMsg"></div>');
+  $("dcBack").addEventListener("click", deDraw);
+  let force = false;
+  $("dcGo").addEventListener("click", async function () {
+    const btn = this, say = function (t) { $("dcMsg").textContent = t; };
+    if (need && !$("dcSeen").checked) { say((de.weak && !gN && !de.miss ? "단가를 한 번 봐 주세요" : "짐작한 품목 · 못 읽은 말이 있어요") + " — 문자와 견줘 보고 체크해 주세요."); return; }
+    const dr = deDraft(need);
+    btn.disabled = true;
+    try {
+      if (why) { closeSheet(); await smsApprove(r, dr); return; }
+      const res = await deSave(r, de.c, dr, force);
+      if (res === "ask") { force = true; say("다른 곳(장부 · 다른 폰)에서 이 문자를 넣는 중일 수 있어요. 잠깐 뒤 [새로]를 눌러 보고, 그대로 남아 있으면 [저장]을 한 번 더 눌러 주세요."); btn.disabled = false; return; }
+      closeSheet(); go("inbox");
+    } catch (e) { say(e.message); btn.disabled = false; }
+  });
+}
+//  바로 저장: 번호표 → 그 줄이 아직 기다리나 → 이미 만든 전표가 있나 → 전표 넣기 → 그 줄 승인 표시. "ask" = 다른 곳이 먼저 잡음(한 번 더 누르면 진행)
+const tkMine = {};   // 이 폰이 이번에 잡은 번호표 — 저장이 한 번 실패한 뒤 다시 누를 때 '다른 곳이 넣는 중'으로 안 보이게
+async function deSave(r, c, dr, force) {
+  const n = await rpc("next_number", { p_key: "smsok:" + r.id, p_min: 1 });
+  if (Number(n) === 1) tkMine["smsok:" + r.id] = true;
+  if (Number(n) !== 1 && !force && !tkMine["smsok:" + r.id]) return "ask";
+  const cur = (await api("/rest/v1/phone_inbox?select=id,status,data&id=eq." + r.id)) || [];
+  if (!cur[0] || cur[0].status !== "wait") { toast("그 사이 다른 폰 · 장부에서 처리했어요"); return "gone"; }
+  if (cur[0].data && cur[0].data.approve) { toast("이미 승인 표시가 있어요 — 장부가 전표로 넣어요"); return "gone"; }
+  const mark = async function (no, id) {
+    const data = Object.assign({}, cur[0].data || {}, { approve: { by: me.name, uid: sess.uid, at: new Date().toISOString(), draft: dr, slip: no, direct: 1 } });
+    if (!data.draft) data.draft = dr;
+    await api("/rest/v1/phone_inbox?id=eq." + r.id + "&status=eq.wait", { method: "PATCH", headers: { Prefer: "return=minimal" }, body: { status: "ok", done_at: new Date().toISOString(), done_by: me.name + " (폰)", slip_id: id, note: "전표 " + no, data: data } });
+  };
+  const made = (await api("/rest/v1/slips?select=id,no:data->>no&deleted=eq.false&data->>smsId=eq.pi" + r.id + "&limit=1")) || [];
+  if (made[0]) { await mark(made[0].no, made[0].id); toast("이 문자로 만든 전표(" + made[0].no + ")가 이미 있어요 — 표시만 승인으로 바꿨어요"); return "made"; }
+  const s = Object.assign(pSlipBase(r.book || ""), { kind: "매출", date: dr.date, customer: c.name, statement: true, taxInvoice: false, taxMode: c.taxMode || "없음", discountType: "퍼센트", discountValue: 0, fee: 0, channel: "미분류",
+    payMethod: "외상", bankId: "", payAmount: 0, payMemo: "", memo: "", items: dr.items.map(function (it) { return { name: it.name, spec: it.spec || "", code: it.code || "", unit: it.unit || "", qty: pNum(it.qty), price: pNum(it.price) }; }),
+    smsId: "pi" + r.id, stockApplied: false, phoneNew: 1 });
+  await pSaveSlip(r.book || "", s);
+  const dupe = await pDupYield("data->>smsId=eq.pi" + r.id, s, false);
+  if (dupe) {
+    try { await mark(dupe.no, dupe.id); } catch (e) {}
+    toast(dupe.stuck ? "⚠ 같은 문자로 전표가 두 장 생겼어요(" + dupe.no + " · " + s.no + ") — 장부에서 한 장을 지워 주세요" : "다른 곳에서 같은 문자를 먼저 넣었어요(전표 " + dupe.no + ") — 이 폰이 넣은 것은 지웠어요");
+    return "made";
+  }
+  try { await mark(s.no, s.id); } catch (e) { toast("전표 " + s.no + " 는 저장됐어요. 받은 정보함 표시는 [새로] 뒤 [승인]을 한 번 더 누르면 정리돼요."); return "saved"; }
+  toast("매출 전표 " + s.no + " 저장했어요 · " + c.name + " " + won(pCalc(s).total) + "원");
+  return "saved";
+}
+
+// ── 은행 입금(💰 수금 초안): 확인 → 수금 전표 ──
+let bk = null;
+//  (코덱스 검토) 폰에서 수금 저장 = 돈 전표를 쓸 수 있는 사람(서버 can_money 와 같은 규칙) · 스위치가 켜져 있을 때 · 한 지점 폰의 줄만.
+//   두 지점 폰의 은행 줄(data.books 둘 이상)은 어느 지점 돈인지 서버가 못 정해요 → 장부에서 지점을 골라 넣어요.
+function canMoney() { return !!me && (me.role === "관리자" || me.role === "책임자" || (me.role !== "재고조회전용" && !!(me.info && me.info.allowMoney))); }
+function bankCanOk(r) {
+  const d = r.data || {}, p = d.parsed || {};
+  return r.kind === "bank" && r.src !== "boss" && canAll() && canMoney() && pDirectOn() && !!p.ok && p.io === "입금" && pNum(p.amount) > 0 && !d.bookErr && !(Array.isArray(d.books) && d.books.length > 1);
+}
+//  (코덱스 검토) 넣은 뒤 한 번 더 봐요 — 같은 문자 · 같은 입금으로 만든 전표가 또 있으면(두 곳이 같은 순간에 넣음) 한 장만 남겨요:
+//   장부가 만든 전표가 있으면 폰 것이 물러나고, 폰끼리면 먼저 넣은(번호가 작은) 것이 남아요. 물러나는 쪽이 자기가 넣은 전표를 지워요.
+//   돌려주는 값: 남는 전표({ id, no }) = 내 것을 지웠음 / null = 내 것이 남음 / { stuck: true, no } = 두 장인데 내 것을 못 지움(장부에서 한 장 지워야 함)
+//   (코덱스 2차) 지우는 것은 **내용이 같고(거래처 · 날짜 · 수금이면 금액) 장부가 아직 손대지 않은(phoneNew 그대로 · 수금은 방금 넣은 그대로) 내 전표**만 — 조건을 붙여 지우고,
+//   다시 못 읽었거나 내용이 다르거나 0건이 지워졌으면 '두 장'으로 알려요(사람이 장부에서 한 장을 지움).
+async function pDupYield(q, my, money) {
+  let l = [];
+  try { l = (await api("/rest/v1/slips?select=id,date,no:data->>no,pb:data->>phoneBy,cu:data->>customer,am:data->>amount&deleted=eq.false&" + q + "&order=id.asc&limit=5")) || []; }
+  catch (e) { return null; }   // 다시 못 읽음 — 내 전표는 그대로 둬요(지우지 않아요)
+  const others = l.filter(function (x) { return String(x.id) !== String(my.id); });
+  if (!others.length) return null;
+  const keep = others.find(function (x) { return !x.pb; }) || (String(l[0].id) !== String(my.id) ? l[0] : null);
+  if (!keep) return null;   // 내가 먼저 — 다른 폰이 자기 것을 지워요
+  const same = String(keep.cu || "") === String(my.customer || "") && String(keep.date || "") === String(my.date || "") && (!money || Math.round(pNum(keep.am)) === Math.round(pNum(my.amount)));
+  if (!same) return { stuck: true, no: keep.no, id: keep.id };
+  try {
+    const got = await api("/rest/v1/slips?id=eq." + my.id + "&deleted=eq.false" + (money ? "" : "&data->>phoneNew=eq.1"), { method: "PATCH", headers: { Prefer: "return=representation" }, body: { deleted: true } });
+    if (!got || !got.length) return { stuck: true, no: keep.no, id: keep.id };
+  } catch (e) { return { stuck: true, no: keep.no, id: keep.id }; }
+  return keep;
+}
+async function bkLoadCust() {
+  bk.c = null; bk.bal = null;
+  if (!bk.cust) return;
+  bk.c = await pCust(bk.r.book || "", bk.cust);
+  if (bk.c) bk.bal = pBalance(bk.c, await pCustSlips(bk.r.book || "", bk.cust));
+}
+async function openBankOk(r) {
+  if (!bankCanOk(r)) return;
+  const p = r.data.parsed, bd = r.data.bdraft || {}, td = todayStr();
+  let day = /^\d{4}-\d{2}-\d{2}$/.test(String(bd.date || p.date || "")) ? (bd.date || p.date) : td;
+  if (day > td || pLocked(day)) day = td;
+  bk = { r: r, p: p, cust: bd.cust || "", cands: Array.isArray(bd.cands) ? bd.cands : [], date: day, amount: Math.round(pNum(p.amount)), acc: bd.acc || "", accs: [], c: null, bal: null, dup: "", dupNo: "", force: false };
+  openSheet('<div class="empty">불러오는 중이에요…</div>');
+  try {
+    bk.accs = ((await metaGet("bankAccounts")) || []).filter(function (a) { return a && a.type === "통장" && a.state !== "해지"; });
+    if (bk.acc && !bk.accs.some(function (a) { return a.code === bk.acc; })) bk.acc = "";
+    if (bk.acc) {   // 서버가 골라 둔 통장도 지금 통장 번호와 문자의 계좌 끝자리가 맞을 때만 (코덱스 2차 — 그 사이 통장 번호를 바꿨을 수 있어요)
+      const a0 = bk.accs.find(function (a) { return a.code === bk.acc; }), a4x = String(p.acct || "").replace(/\D/g, "").slice(-4);
+      if (a4x && String((a0 && a0.number) || "").replace(/\D/g, "").slice(-4) !== a4x) bk.acc = "";
+    }
+    //  통장이 하나뿐이어도, 문자의 계좌 끝자리와 다르면(또는 서버가 못 맞췄다고 했으면) 저절로 고르지 않아요 — 사람이 골라요 (코덱스 검토)
+    if (!bk.acc && bk.accs.length === 1 && !bd.accWhy) {
+      const a4 = String(p.acct || "").replace(/\D/g, "").slice(-4), n4 = String(bk.accs[0].number || "").replace(/\D/g, "").slice(-4);
+      if (!a4 || a4 === n4) bk.acc = bk.accs[0].code;
+    }
+    await bkLoadCust();
+    if (bk.cust && !bk.c) bk.cust = "";
+  } catch (e) { sheetSet('<h2>불러오지 못했어요</h2><div class="msg err">' + esc(e.message) + '</div><button class="btn wide" type="button" id="bkX">닫기</button>'); $("bkX").addEventListener("click", closeSheet); return; }
+  bkDraw();
+}
+function bkKeep() {
+  if ($("bkAmt")) bk.amount = Math.round(pNum($("bkAmt").value));
+  if ($("bkDate") && /^\d{4}-\d{2}-\d{2}$/.test($("bkDate").value)) bk.date = $("bkDate").value;
+  if ($("bkAcc")) bk.acc = $("bkAcc").value;
+}
+function bkDraw() {
+  const p = bk.p, after = bk.bal == null ? null : bk.bal - bk.amount;
+  const accTail = function (a) { return String(a.org || "") + " …" + String(a.number || "").replace(/\D/g, "").slice(-4); };
+  sheetSet("<h2>💰 수금 저장</h2>" +
+    '<div class="card"><b class="num">' + esc(p.bank || "") + " 입금 " + won(p.amount) + "원</b> · 입금자 <b>" + esc(p.who || "(이름 없음)") + '</b><div class="tiny muted">' + esc(p.date || "") + " " + esc(p.time || "") + (p.acct ? " · 계좌 끝 " + esc(p.acct) : "") + "</div></div>" +
+    '<div class="sec">거래처</div><div class="row"><b class="grow">' + (bk.cust ? esc(bk.cust) : '<span style="color:#c62828">거래처 확인 필요</span>') + '</b><button class="btn sec2" type="button" id="bkCu" style="min-height:40px">' + (bk.cust ? "바꾸기" : "찾기") + "</button></div>" +
+    (bk.cands.length > 1 || (!bk.cust && bk.cands.length) ? '<div class="tiny muted">입금자 이름과 맞는 거래처</div><div class="chips" style="flex-wrap:wrap">' + bk.cands.map(function (n, k) { return '<button class="chip" type="button" data-cd="' + k + '" aria-pressed="' + (n === bk.cust) + '">' + esc(n) + "</button>"; }).join("") + "</div>" : "") +
+    '<div id="bkCuBox"></div>' +
+    '<div class="sec">받은 통장</div>' + (bk.accs.length ? '<select class="input" id="bkAcc"><option value="">— 통장을 골라 주세요 —</option>' + bk.accs.map(function (a) { return '<option value="' + esc(a.code) + '"' + (a.code === bk.acc ? " selected" : "") + ">" + esc(accTail(a)) + "</option>"; }).join("") + "</select>" : '<div class="small muted">등록한 통장이 없어요 — 계좌 없이 저장돼요</div>') +
+    '<div class="sec">금액 · 날짜</div><div class="row" style="gap:6px"><input class="input num" id="bkAmt" inputmode="numeric" autocomplete="off" value="' + bk.amount + '" style="flex:1;min-width:0" aria-label="금액"><input class="input" type="date" id="bkDate" value="' + esc(bk.date) + '" style="flex:1;min-width:0" aria-label="날짜"></div>' +
+    '<div class="card" style="margin-top:10px"><div class="row small"><span class="grow">지금 미수</span><span class="num">' + (bk.bal == null ? "—" : pMinus(bk.bal) + "원") + "</span></div>" +
+      '<div class="row"><span class="grow">저장 뒤 미수</span><b class="num" id="bkAfter">' + (after == null ? "—" : pMinus(after) + "원") + "</b></div>" +
+      (after != null && after < 0 ? '<div class="small" style="color:#c62828">미수보다 많이 들어왔어요 — 남는 돈은 선입금으로 잡혀요</div>' : "") + "</div>" +
+    '<p class="small muted">저장하면 수금 전표(통장)가 바로 장부에 들어가요. 컴퓨터가 꺼져 있어도 돼요.</p>' +
+    '<div class="seg"><button class="btn ghost" type="button" id="bkBack">닫기</button><button class="btn ok" type="button" id="bkGo">저장</button></div><div class="msg err" id="bkMsg"></div>');
+  const root = $("sheetBg");
+  const pick = async function (name) {
+    bkKeep();
+    const old = bk.cust;
+    bk.cust = name; bk.dup = ""; bk.force = false;
+    $("bkCuBox").innerHTML = '<div class="small muted">불러오는 중이에요…</div>';
+    try { await bkLoadCust(); if (!bk.c) throw new Error("그 거래처를 장부에서 못 찾았어요."); } catch (e) { bk.cust = old; try { await bkLoadCust(); } catch (e2) { /* 그대로 */ } toast(e.message); }
+    bkDraw();
+  };
+  root.querySelectorAll("[data-cd]").forEach(function (b) { b.addEventListener("click", function () { pick(bk.cands[Number(b.dataset.cd)]); }); });
+  $("bkAmt").addEventListener("input", function () { const a = bk.bal == null ? null : bk.bal - Math.round(pNum(this.value)); $("bkAfter").textContent = a == null ? "—" : pMinus(a) + "원"; });
+  $("bkBack").addEventListener("click", closeSheet);
+  $("bkCu").addEventListener("click", async function () {
+    bkKeep();
+    let names = [];
+    $("bkCuBox").innerHTML = '<div class="small muted">거래처를 불러오는 중이에요…</div>';
+    try { names = await pCustNames(bk.r.book || ""); } catch (e) { $("bkCuBox").innerHTML = '<div class="msg err">' + esc(e.message) + "</div>"; return; }
+    $("bkCuBox").innerHTML = '<input class="input" id="bkCuQ" placeholder="거래처 이름 찾기" autocomplete="off" style="margin-top:6px"><div id="bkCuList" style="margin-top:6px"></div>';
+    const draw = function () {
+      const q = $("bkCuQ").value.trim();
+      const l = names.filter(function (n) { return !q || n.indexOf(q) !== -1; }).slice(0, 30);
+      $("bkCuList").innerHTML = l.map(function (n, k) { return '<div class="list-row" data-c="' + k + '"><span class="grow">' + esc(n) + "</span></div>"; }).join("") || '<div class="small muted">없어요</div>';
+      $("bkCuList").querySelectorAll("[data-c]").forEach(function (el) { el.addEventListener("click", function () { pick(l[Number(el.dataset.c)]); }); });
+    };
+    $("bkCuQ").addEventListener("input", draw);
+    draw();
+    $("bkCuQ").focus();
+  });
+  $("bkGo").addEventListener("click", async function () {
+    const btn = this, say = function (t) { $("bkMsg").textContent = t; };
+    bkKeep();
+    if (!bk.cust || !bk.c) { say("거래처를 골라 주세요."); return; }
+    if (!(bk.amount > 0)) { say("금액을 적어 주세요."); return; }
+    if (bk.accs.length && !bk.acc) { say("받은 통장을 골라 주세요."); return; }
+    if (bk.date > todayStr()) { say("앞날 날짜로는 저장하지 않아요."); return; }
+    if (pLocked(bk.date)) { say("마감된 날짜예요 — 날짜를 바꾸거나 장부에서 넣어 주세요."); return; }
+    btn.disabled = true;
+    try {
+      const res = await bkSave();
+      if (res === "ask") { bk.force = true; say("다른 곳(장부 · 다른 폰)에서 이 입금을 넣는 중일 수 있어요. 잠깐 뒤 [새로]를 눌러 보고, 그대로 남아 있으면 [저장]을 한 번 더 눌러 주세요."); btn.disabled = false; return; }
+      if (res === "dup") { say("이미 있어요 — " + bk.cust + " · " + bk.date + " · " + won(bk.amount) + "원 수금 전표(" + bk.dupNo + "). 그래도 저장하려면 [저장]을 한 번 더 눌러 주세요."); btn.disabled = false; return; }
+      closeSheet(); go("inbox");
+    } catch (e) { say(e.message); btn.disabled = false; }
+  });
+}
+async function bkSave() {
+  const r = bk.r, book = r.book || "";
+  const n = await rpc("next_number", { p_key: "bankok:" + r.id, p_min: 1 });
+  if (Number(n) === 1) tkMine["bankok:" + r.id] = true;
+  if (Number(n) !== 1 && !bk.force && !tkMine["bankok:" + r.id]) return "ask";
+  const cur = (await api("/rest/v1/phone_inbox?select=id,status,data&id=eq." + r.id)) || [];
+  if (!cur[0] || cur[0].status !== "wait") { toast("그 사이 다른 폰 · 장부에서 처리했어요"); return "gone"; }
+  const mark = async function (no, id) {
+    await api("/rest/v1/phone_inbox?id=eq." + r.id + "&status=eq.wait", { method: "PATCH", headers: { Prefer: "return=minimal" }, body: { status: "ok", done_at: new Date().toISOString(), done_by: me.name + " (폰)", slip_id: id, note: "수금 전표 " + no } });
+  };
+  const made = (await api("/rest/v1/slips?select=id,no:data->>no&deleted=eq.false&data->>inboxId=eq." + r.id + "&limit=1")) || [];
+  if (made[0]) { await mark(made[0].no, made[0].id); toast("이 입금으로 만든 전표(" + made[0].no + ")가 이미 있어요 — 표시만 승인으로 바꿨어요"); return "made"; }
+  //  같은 거래처 · 같은 날 · 같은 금액 수금이 이미 있으면 한 번 물어요
+  const key = bk.cust + "|" + bk.date + "|" + bk.amount;
+  if (bk.dup !== key) {
+    const same = (await api("/rest/v1/slips?select=id,data&deleted=eq.false&kind=eq." + pEnc("수금") + "&date=eq." + bk.date + "&data->>customer=eq." + pEnc(bk.cust) + pBookQ(book) + "&limit=50")) || [];
+    const hit = same.find(function (x) { return x.data && Math.round(pNum(x.data.amount)) === bk.amount; });
+    if (hit) { bk.dup = key; bk.dupNo = hit.data.no || ""; return "dup"; }
+  }
+  const a = bk.accs.find(function (x) { return x.code === bk.acc; }) || null;
+  const s = Object.assign(pSlipBase(book), { kind: "수금", date: bk.date, customer: bk.cust, account: "외상매출금", amount: bk.amount, discount: 0, note: "입금 · " + (bk.p.bank || "") + " " + (bk.p.who || ""), taxMode: "없음",
+    payMethod: "통장", bankId: a ? a.code : "", payMemo: a ? String(a.org || "") + (a.number ? " [" + a.number + "]" : "") : "", settle: [], taxInvoice: false, memo: "", items: [], inboxId: r.id, stockApplied: true });
+  await pSaveSlip(book, s);
+  const dupe = await pDupYield("data->>inboxId=eq." + r.id, s, true);
+  if (dupe) {
+    try { await mark(dupe.no, dupe.id); } catch (e) {}
+    toast(dupe.stuck ? "⚠ 같은 입금으로 전표가 두 장 생겼어요(" + dupe.no + " · " + s.no + ") — 장부에서 한 장을 지워 주세요" : "다른 곳에서 같은 입금을 먼저 넣었어요(전표 " + dupe.no + ") — 이 폰이 넣은 것은 지웠어요");
+    return "made";
+  }
+  try { await mark(s.no, s.id); } catch (e) { toast("수금 전표 " + s.no + " 는 저장됐어요. 받은 정보함 표시는 [새로] 뒤 한 번 더 누르면 정리돼요."); return "saved"; }
+  toast("수금 전표 " + s.no + " 저장했어요 · " + bk.cust + " " + won(bk.amount) + "원");
+  return "saved";
+}
+//  카드의 '지금 미수' — 거래처가 정해진 수금 초안 몇 장만(화면을 그린 뒤 채워요)
+async function inboxBalFill() {
+  let n = 0;
+  for (let i = 0; i < inboxRows.length && n < 6; i++) {
+    const r = inboxRows[i], bd = r.data && r.data.bdraft;
+    if (!$("ibBal" + i) || !bd || !bd.cust) continue;
+    n++;
+    try {
+      const c = await pCust(r.book || "", bd.cust);
+      if (!c) continue;
+      const b = pBalance(c, await pCustSlips(r.book || "", bd.cust));
+      const el = $("ibBal" + i);
+      if (el && inboxRows[i] === r) el.textContent = " · 지금 미수 " + pMinus(b) + "원";
+    } catch (e) { /* 미수는 확인 화면에서 다시 */ }
+  }
 }
 
 // ─────────────────────────────────────────────
