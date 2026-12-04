@@ -444,7 +444,8 @@ async function loadShip() {
   const rankFor = function (b) {
     if (rankOf[b]) return rankOf[b];
     const m = rm["b:" + b] && !rm["b:" + b].gone ? rm["b:" + b] : null, r = Object.create(null);
-    if (m && Array.isArray(m.order)) m.order.forEach(function (c, i) { if (!(c in r)) r[c] = i; });
+    //  (장부 18-104) 📌 꽂힌 식당만 순서를 기억해요 — 안 꽂힌 식당은 기억 순서가 없어요(pin 칸이 아예 없는 옛 기억은 예전처럼 전부)
+    if (m && Array.isArray(m.order)) m.order.forEach(function (c, i) { if ((!m.pin || m.pin[c]) && !(c in r)) r[c] = i; });
     return (rankOf[b] = r);
   };
   const rank = rankFor(book);
@@ -948,7 +949,7 @@ PAGES.inbox = async function () {
     //  자동승인: 그 상대의 출금은 묻지 않고 가계부로 (대표가 [자동승인]을 눌러 둔 상대만)
     let auto = 0;
     for (const r of inboxRows.slice()) {
-      const p = r.kind === "bank" && r.data && r.data.parsed;
+      const p = r.kind === "bank" && r.src === "boss" && r.data && r.data.parsed;   // 대표 폰 은행 문자만(업무폰 입금 문자는 장부에서)
       if (p && p.ok && p.io === "출금" && hhRules[p.who] && hhRules[p.who].auto) { try { await hhApprove(r, hhRules[p.who].cat, true); auto++; inboxRows = inboxRows.filter(function (x) { return x !== r; }); } catch (e) { /* 다음에 */ } }
     }
     if (auto) toast("자동승인 " + auto + "건을 가계부에 넣었어요");
@@ -959,7 +960,7 @@ PAGES.inbox = async function () {
 //  (18-092) 업무폰 문자: 들어온 폰과 들어간 장부 — "코4 업무폰 → 코5" · 지점을 모르면 "지점 확인 필요"
 function inboxWhere(r) {
   const d = r.data || {};
-  if (r.kind !== "sms" || d.phone == null) return r.book ? bookName(r.book) : "";
+  if ((r.kind !== "sms" && !(r.kind === "bank" && r.src !== "boss")) || d.phone == null) return r.book ? bookName(r.book) : "";   // (장부 18-102) 업무폰 은행 입금 문자도 폰 이름으로
   const ph = (d.phoneName ? String(d.phoneName).slice(0, 20) : bookName(d.phoneBook != null ? d.phoneBook : r.book)) + " 업무폰";
   if (d.bookErr) return ph + " · ⚠ " + d.bookErr;
   if (d.needBook) return ph + " → ⚠ 지점 확인 필요(장부에서 승인할 때 골라요)";
@@ -975,7 +976,10 @@ function smsDraftHtml(r) {
   const dr = smsDraftOf(r);
   if (!dr) return "";
   //  (장부 18-095) 매출 초안은 단가를 장부가 정해요 — 단가가 없으면 수량만
-  const its = (dr.items || []).map(function (it) { return "<div>" + esc(it.name) + (it.spec ? " " + esc(it.spec) : "") + ' <b class="num">' + esc(String(it.qty)) + "</b>" + (Number(it.price) > 0 ? " × " + won(it.price) : "") + "</div>"; }).join("");
+  //  (장부 18-107) it.g = 장부가 '그 거래처가 최근에 산 품목'으로 짐작한 줄 · dr.miss = 못 읽은 품목 말의 수
+  const its = (dr.items || []).map(function (it) { return "<div>" + esc(it.name) + (it.spec ? " " + esc(it.spec) : "") + ' <b class="num">' + esc(String(it.qty)) + "</b>" + (Number(it.price) > 0 ? " × " + won(it.price) : "") + (it.g ? ' <b style="color:#c62828">(짐작)</b>' : "") + "</div>"; }).join("") +
+    ((dr.items || []).some(function (it) { return it.g; }) ? '<div style="color:#c62828">⚠ (짐작) = 이 거래처가 최근에 산 품목으로 맞춘 것 — 문자와 견줘 보세요</div>' : "") +
+    ((dr.items || []).length && Number(dr.miss) > 0 ? '<div style="color:#c62828">⚠ 못 읽은 품목 말이 ' + Number(dr.miss) + "개 있어요 — 승인해도 장부에서 한 번 더 확인해요</div>" : "");
   const who = dr.cust || (dr.cands > 1 ? "이 번호 거래처가 " + dr.cands + "곳 — 장부에서 골라요" : "거래처를 모르는 번호 — 장부에서 넣어요");
   const tot = (dr.items || []).reduce(function (a, it) { return a + (Number(it.qty) || 0) * (Number(it.price) || 0); }, 0);
   return '<div class="small" style="margin-top:6px;padding:6px 8px;border-radius:8px;background:#eef5ff">→ <b>' + esc(who) + "</b> · " + esc(String(dr.date || "").slice(5)) + (r.kind === "return" ? " 반품" : " 배송") +
@@ -983,6 +987,13 @@ function smsDraftHtml(r) {
     (tot > 0 ? '<div><b class="num">합계 ' + won(r.kind === "sms" ? dr.total : tot) + "원</b>" + (r.kind === "sms" ? "" : ' <span class="tiny muted">(단가는 장부가 다시 셈해요)</span>') + "</div>" : '<div class="tiny muted">단가는 장부가 지금 가격으로 넣어요</div>') + "</div>";
 }
 async function smsApprove(r, draft) {
+  //  (장부 18-107) 짐작 표시를 보고 승인한 것 = 사람이 확인한 것 → 표시를 떼어 장부가 저절로 넣을 수 있게(못 읽은 말 miss 는 그대로 — 장부에서 확인)
+  if (draft && (draft.guess || (draft.items || []).some(function (it) { return it && it.g; }))) {
+    draft = JSON.parse(JSON.stringify(draft));
+    draft.guessOk = (draft.items || []).filter(function (it) { return it && it.g; }).length;
+    (draft.items || []).forEach(function (it) { if (it) delete it.g; });
+    draft.guess = 0;
+  }
   const data = Object.assign({}, r.data || {}, { approve: { by: me.name, uid: sess.uid, at: new Date().toISOString(), draft: draft } });
   //  아직 기다리고 · 초안이 있고 · 아무도 승인 안 한 줄만 (두 폰이 늦게 눌러도 먼저 한 승인을 덮지 않게 — 코덱스 검토)
   const got = await api("/rest/v1/phone_inbox?id=eq." + r.id + "&status=eq.wait&data->draft=not.is.null&data->approve=is.null", { method: "PATCH", headers: { Prefer: "return=representation" }, body: { data: data } });
@@ -998,10 +1009,14 @@ function drawInbox() {
     else if (r.kind === "memo") body = "<b>" + esc(d.cust) + "</b><div>" + esc(d.text) + "</div>";
     else if (r.kind === "sms") body = '<div style="white-space:pre-wrap">' + esc(r.raw || "") + "</div>" + smsDraftHtml(r);
     else if (r.kind === "sale" || r.kind === "return") body = smsDraftHtml(r);   // (장부 18-095)
+    //  (장부 18-102) 업무폰에 온 은행 입금 문자 = 수금 초안 — 전표는 장부 받은 정보함에서 F5(거래처는 장부가 입금자 이름으로 찾아요)
+    else if (r.kind === "bank" && r.src !== "boss") body = p.ok ? '<b class="num">' + esc(p.bank) + " " + esc(p.io) + " " + won(p.amount) + "원</b> · 입금자 <b>" + esc(p.who || "(이름 없음)") + '</b><div class="tiny muted">' + esc(p.date || "") + " " + esc(p.time || "") + (p.acct ? " · 계좌 끝 " + esc(p.acct) : "") + "</div>"
+      : '<div class="small muted">읽지 못한 문자예요 — 원문:</div><div style="white-space:pre-wrap">' + esc(r.raw || "") + "</div>";
     else if (r.kind === "bank") body = p.ok ? '<b class="num">' + esc(p.bank) + " " + esc(p.io) + " " + won(p.amount) + "원</b> · " + esc(p.who || "") + (p.balance != null ? '<div class="tiny muted">잔액 ' + won(p.balance) + "원 · " + esc(p.date) + " " + esc(p.time) + "</div>" : "") +
       (p.io === "입금" && bankNames[p.who] ? '<div class="small">→ 거래처 <b>' + esc(bankNames[p.who].cust) + "</b> 수금(장부에서 승인)</div>" : "") : '<div class="small muted">읽지 못한 문자예요 — 원문:</div><div style="white-space:pre-wrap">' + esc(r.raw || "") + "</div>";
     let acts = '<button class="btn ghost" type="button" data-act="no" data-i="' + i + '">반려</button>';
     if (r.kind === "memo") acts += '<button class="btn ok" type="button" data-act="seen" data-i="' + i + '">확인</button>';
+    else if (r.kind === "bank" && r.src !== "boss") acts += '<span class="small muted" style="align-self:center">' + (p.ok && p.io === "입금" ? "장부 받은 정보함에서 거래처를 확인하고 F5" : "장부에서 원문을 보고 처리해요") + "</span>";
     else if (r.kind === "bank" && p.ok && p.io === "출금") acts += '<button class="btn ok" type="button" data-act="hh" data-i="' + i + '">가계부로</button>';
     else if (r.kind === "bank" && p.ok && p.io === "입금") acts += '<button class="btn sec2" type="button" data-act="who" data-i="' + i + '">누군지 고르기</button>';
     else if (r.kind === "sale" || r.kind === "return") acts += d.approve ? '<span class="small" style="align-self:center">✓ ' + (r.kind === "sale" ? "팀장이 넣음" : "승인함") + " — 장부가 켜져 있으면 저절로 " + (r.kind === "sale" ? "매출" : "반입") + " 전표가 돼요</span>"
@@ -1009,8 +1024,8 @@ function drawInbox() {
     else if (r.kind === "sms" && smsCanOk(r)) acts += '<button class="btn sec2" type="button" data-act="smsedit" data-i="' + i + '">수정</button><button class="btn ok" type="button" data-act="smsok" data-i="' + i + '">승인</button>';
     else if (r.kind === "sms" && d.approve) acts += '<span class="small" style="align-self:center">✓ 승인함 — 장부가 켜져 있으면 저절로 전표가 돼요</span>';
     else acts += '<span class="small muted" style="align-self:center">' + (r.kind === "sms" && !d.draft && !d.needBook && !d.bookErr ? "장부가 초안을 만들면 여기서 승인해요(장부가 켜져 있을 때)" : "장부 받은 정보함에서 F5 승인") + "</span>";
-    return '<div class="card"><div class="row"><span class="pill">' + KIND_TXT[r.kind] + '</span><span class="grow"></span><span class="tiny muted">' + esc(mdhm(r.at || "")) + "</span></div>" +
-      '<div style="margin:8px 0">' + body + '</div><div class="tiny muted">' + (r.kind === "sms" && r.data && r.data.phone != null ? esc(inboxWhere(r)) : esc(r.by_name || "") + (r.book ? " · " + esc(bookName(r.book)) : "")) + '</div><div class="seg" style="margin-top:8px">' + acts + "</div></div>";
+    return '<div class="card"><div class="row"><span class="pill">' + (r.kind === "bank" && r.src !== "boss" ? "💰 수금 초안" : KIND_TXT[r.kind]) + '</span><span class="grow"></span><span class="tiny muted">' + esc(mdhm(r.at || "")) + "</span></div>" +
+      '<div style="margin:8px 0">' + body + '</div><div class="tiny muted">' + ((r.kind === "sms" || (r.kind === "bank" && r.src !== "boss")) && r.data && r.data.phone != null ? esc(inboxWhere(r)) : esc(r.by_name || "") + (r.book ? " · " + esc(bookName(r.book)) : "")) + '</div><div class="seg" style="margin-top:8px">' + acts + "</div></div>";
   }).join("") : '<div class="empty">기다리는 것이 없어요.</div>';
   $("main").innerHTML = '<div class="row" style="margin-bottom:8px"><b class="grow">받은 정보함 ' + inboxRows.length + "건</b><button class=\"btn sec2\" type=\"button\" id=\"ibReload\" style=\"min-height:40px\">새로</button></div>" + h;
   $("ibReload").addEventListener("click", function () { go("inbox"); });
