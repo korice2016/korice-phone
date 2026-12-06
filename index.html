@@ -985,10 +985,46 @@ function smsDraftHtml(r) {
   const who = dr.cust || (dr.cands > 1 ? "이 번호 거래처가 " + dr.cands + "곳 — " + (fix ? "아래 단추에서 골라요" : "장부에서 골라요") : "거래처를 모르는 번호 — " + (fix ? "아래 단추에서 골라요" : "장부에서 넣어요"));
   const tot = (dr.items || []).reduce(function (a, it) { return a + (Number(it.qty) || 0) * (Number(it.price) || 0); }, 0);
   return '<div class="small" style="margin-top:6px;padding:6px 8px;border-radius:8px;background:#eef5ff">→ <b>' + esc(who) + "</b> · " + esc(String(dr.date || "").slice(5)) + (r.kind === "return" ? " 반품" : " 배송") +
+    (dr.dwhy ? (dr.dchk && !dr.dateOk ? ' <b style="color:#c62828">(⚠ 날짜 확인 — ' + esc(dr.dwhy) + ")</b>" : ' <span class="tiny muted">(' + esc(dr.dwhy) + ")</span>") : "") +   // (장부 18-125) 배송일 까닭
     (its || "<div>품목을 못 읽었어요 — " + (fix ? "아래 단추에서 넣어요" : "장부에서 넣어요") + "</div>") + (dr.memo ? '<div class="muted">' + esc(dr.memo) + "</div>" : "") +
     (tot > 0 ? '<div><b class="num">합계 ' + won(r.kind === "sms" ? dr.total : tot) + "원</b>" + (r.kind === "sms" ? "" : ' <span class="tiny muted">(단가는 장부가 다시 셈해요)</span>') + "</div>" : '<div class="tiny muted">단가는 장부가 지금 가격으로 넣어요</div>') + "</div>";
 }
-async function smsApprove(r, draft) {
+//  (장부 18-125) 같은 날 · 같은 거래처 매출 전표가 이미 있으면 승인 · 저장 전에 한 번 더 묻기 — 손으로 친 전표가 있는데 같은 문자 줄을 또 승인해 두 장 들어가지 않게.
+//   첫 누름 = 있으면 빨간 칸에 그 전표들을 보이고 단추가 [그래도 ○○]로 바뀌어요(돌아가기 · 취소 = 안 함). 한 번 더 누르면 진행하고, 그 전표 id 를 초안 dupOk 에 적어요
+//   (장부가 저절로 넣을 때 · F5 때 같은 전표로 다시 묻지 않게). 이 문자로 이미 만든 전표(smsId 같음)는 빼요 — 그건 "이미 있어요"로 따로.
+async function pDupFind(r, cust, date) {
+  if (!cust || !/^\d{4}-\d{2}-\d{2}$/.test(String(date || ""))) return [];
+  const l = (await api("/rest/v1/slips?select=id,data&deleted=eq.false&kind=eq." + pEnc("매출") + "&date=eq." + date + "&data->>customer=eq." + pEnc(cust) + pBookQ(r.book || "") + "&limit=500")) || [];
+  const out = l.filter(function (x) { return x && x.data && String(x.data.smsId || "") !== "pi" + r.id; });
+  //  (안티그래비티 검토) 아직 전표가 안 된 '승인한 문자'도 — 장부가 꺼진 아침에 같은 거래처 문자 두 통을 차례로 승인할 때
+  const w = (await api("/rest/v1/phone_inbox?select=id,book,data&status=eq.wait&kind=eq.sms&data->approve=not.is.null&id=neq." + r.id + "&data->approve->draft->>cust=eq." + pEnc(cust) + "&data->approve->draft->>date=eq." + date + "&limit=500")) || [];
+  w.forEach(function (x) {
+    const a = x && x.data && x.data.approve && x.data.approve.draft;
+    if (!a || a.cust !== cust || a.date !== date || (x.book || "") !== (r.book || "")) return;
+    if (out.some(function (s) { return String(s.data.smsId || "") === "pi" + x.id; })) return;   // 이미 전표가 된 것
+    out.push({ id: "pi" + x.id, data: { no: "승인한 문자(아직 전표 전)", items: a.items || [], total: a.total, wait: 1 } });
+  });
+  return out;
+}
+async function pDupGate(r, dr, btn, label) {   // true = 그대로 진행 / false = 물어보는 중(단추를 다시 살려 둠)
+  delete dr.dupOk;   // (코덱스 검토) 앞 시도의 동의를 들고 가지 않게 — 이번에 찾은 전표에 동의했을 때만 다시 붙여요
+  const l = await pDupFind(r, dr.cust, dr.date);
+  if (!btn.isConnected) return false;   // (코덱스 검토) 찾는 사이 [취소] · [돌아가기]를 눌렀으면 그만
+  if (!l.length) return true;
+  const ids = l.map(function (x) { return String(x.id); }), key = dr.cust + "|" + dr.date + "|" + ids.slice().sort().join(",");
+  if (btn.dataset.dup === key) { dr.dupOk = { k: dr.cust + "|" + dr.date, ids: ids }; return true; }   // 거래처 · 날짜와 같이 적어요 — 바뀌면 장부가 다시 물어요
+  btn.dataset.dup = key;
+  let box = $("dupBox");
+  if (!box) { const seg = btn.closest(".seg") || btn.parentNode; seg.insertAdjacentHTML("beforebegin", '<div id="dupBox"></div>'); box = $("dupBox"); }
+  box.innerHTML = '<div class="card" style="border:2px solid #c62828;color:#c62828"><b>⚠ 같은 날(' + esc(String(dr.date).slice(5)) + ") " + esc(dr.cust) + " 전표가 이미 " + l.length + "건 있어요</b>" +
+    l.slice(0, 5).map(function (x) { const its = (x.data.items || []).filter(function (it) { return it && it.name; }); return '<div class="small">· ' + esc(x.data.no || "") + " · " + won(x.data.wait ? Number(x.data.total) || 0 : pCalc(x.data).total) + "원" + (its.length ? " · " + esc(its[0].name) + (its.length > 1 ? " 외 " + (its.length - 1) + "건" : "") : "") + (x.data.smsId ? " (문자)" : "") + "</div>"; }).join("") +
+    '<div class="small" style="margin-top:4px">같은 주문이 두 번 들어가는 것일 수 있어요. 하루에 두 번 주문한 것이면 아래 [그래도 ' + esc(label) + '] 단추를 한 번 더 눌러요.</div></div>';
+  btn.textContent = "그래도 " + label;
+  btn.disabled = false;
+  box.scrollIntoView({ block: "nearest" });
+  return false;
+}
+async function smsApprove(r, draft, dateSeen) {   // dateSeen = 배송일을 사람이 봤음(확인 칸 · 날짜를 고름)
   //  (장부 18-107) 짐작 표시를 보고 승인한 것 = 사람이 확인한 것 → 표시를 떼어 장부가 저절로 넣을 수 있게(못 읽은 말 miss 는 그대로 — 장부에서 확인)
   if (draft && (draft.guess || (draft.items || []).some(function (it) { return it && it.g; }))) {
     draft = JSON.parse(JSON.stringify(draft));
@@ -996,6 +1032,9 @@ async function smsApprove(r, draft) {
     (draft.items || []).forEach(function (it) { if (it) delete it.g; });
     draft.guess = 0;
   }
+  //  (장부 18-125) '(날짜 확인)' 표시를 보고 승인한 것 = 사람이 배송일을 본 것
+  //   날짜를 안 보고 승인(수량만 고침 · 확인 칸 안 누름)하면 표시를 남겨요 → 장부가 저절로 넣지 않고 F5 때 전표 창에서 날짜를 봐요
+  if (draft && draft.dchk && dateSeen) { draft = JSON.parse(JSON.stringify(draft)); delete draft.dchk; draft.dateOk = 1; }
   const data = Object.assign({}, r.data || {}, { approve: { by: me.name, uid: sess.uid, at: new Date().toISOString(), draft: draft } });
   if (!data.draft) data.draft = draft;   // (장부 18-118) 초안 없이 폰에서 직접 채운 줄
   //  아직 기다리고 · 초안이 있고 · 아무도 승인 안 한 줄만 (두 폰이 늦게 눌러도 먼저 한 승인을 덮지 않게 — 코덱스 검토)
@@ -1058,14 +1097,15 @@ function inboxAct(r, act) {
   } else if (act === "bankok") { openBankOk(r);
   } else if (act === "smsok") {
     if (!smsCanOk(r)) return;
-    const dr = r.data.draft;
-    openSheet("<h2>이대로 승인할까요?</h2>" + smsDraftHtml(r) + '<p class="small muted">승인하면 장부가 켜져 있을 때 저절로 전표가 돼요(장부에서 따로 F5 안 눌러도 돼요).</p><div class="seg"><button class="btn ghost" type="button" id="soNo">취소</button><button class="btn ok" type="button" id="soYes">승인</button></div>');
+    const dr = JSON.parse(JSON.stringify(r.data.draft));   // 사본 — 원본 줄 자료에 dupOk 같은 것을 남기지 않게
+    const dq = !!(dr && dr.dchk && !dr.dateOk);   // (장부 18-125) 배송일 확인이 필요한 초안
+    openSheet("<h2>이대로 승인할까요?</h2>" + smsDraftHtml(r) + (dq ? '<label class="tog" style="color:#c62828"><input type="checkbox" id="soDate"> 배송일 ' + esc(String(dr.date || "").slice(5)) + " 이 맞아요 (문자와 견줘 봤어요 — 안 누르면 장부에서 날짜를 보고 넣어요)</label>" : "") + '<p class="small muted">승인하면 장부가 켜져 있을 때 저절로 전표가 돼요(장부에서 따로 F5 안 눌러도 돼요).</p><div class="seg"><button class="btn ghost" type="button" id="soNo">취소</button><button class="btn ok" type="button" id="soYes">승인</button></div>');
     $("soNo").addEventListener("click", closeSheet);
-    $("soYes").addEventListener("click", async function () { this.disabled = true; try { closeSheet(); await smsApprove(r, dr); } catch (e) { toast(e.message); } });
+    $("soYes").addEventListener("click", async function () { const b = this, seenD = dq && $("soDate") && $("soDate").checked; b.disabled = true; try { if (!(await pDupGate(r, dr, b, "승인"))) return; closeSheet(); await smsApprove(r, dr, seenD); } catch (e) { toast(e.message); b.disabled = false; } });
   } else if (act === "smsedit") {
     if (!smsCanOk(r)) return;
     const dr = JSON.parse(JSON.stringify(r.data.draft));
-    openSheet("<h2>수량 고치기</h2><p>" + esc(dr.cust) + " · " + esc(String(dr.date || "").slice(5)) + " 배송</p>" + dr.items.map(function (it, k) {
+    openSheet("<h2>수량 고치기</h2><p>" + esc(dr.cust) + " · " + esc(String(dr.date || "").slice(5)) + " 배송</p>" + (dr.dchk && !dr.dateOk ? '<p class="small" style="color:#c62828">⚠ 날짜 확인 — ' + esc(dr.dwhy || "") + " · 날짜는 여기서 못 바꿔요 — 장부에서 전표 창으로 날짜를 보고 넣어요</p>" : "") + dr.items.map(function (it, k) {
       return '<div class="field"><label for="se' + k + '">' + esc(it.name) + (it.spec ? " " + esc(it.spec) : "") + " · " + won(it.price) + '원</label><input class="input" id="se' + k + '" inputmode="decimal" value="' + esc(String(it.qty)) + '"></div>';
     }).join("") + '<p class="small muted">0 으로 두면 그 품목은 빠져요. 품목 · 단가 · 거래처를 바꾸려면 장부에서 F3 으로 고쳐요.</p><div class="seg"><button class="btn ghost" type="button" id="seNo">취소</button><button class="btn ok" type="button" id="seYes">고친 대로 승인</button></div>');
     $("seNo").addEventListener("click", closeSheet);
@@ -1077,11 +1117,11 @@ function inboxAct(r, act) {
         if (q !== 0) items.push(Object.assign({}, dr.items[k], { qty: q }));
       }
       if (!items.length) { toast("품목이 하나도 없어요 — 반려하거나 장부에서 고쳐요"); return; }
-      dr.items = items;
-      dr.total = Math.round(items.reduce(function (a, it) { return a + Number(it.qty) * Number(it.price); }, 0));
-      dr.edited = me.name;
-      this.disabled = true;
-      try { closeSheet(); await smsApprove(r, dr); } catch (e) { toast(e.message); }
+      //  (안티그래비티 검토) dr 은 입력칸과 짝인 원래 품목 그대로 두고 새 초안을 만들어요 — 중복 경고 뒤 [그래도 고쳐서 승인]을 다시 눌러도 칸 짝이 안 어긋나게
+      const out = Object.assign({}, dr, { items: items, total: Math.round(items.reduce(function (a, it) { return a + Number(it.qty) * Number(it.price); }, 0)), edited: me.name });
+      const b = this;
+      b.disabled = true;
+      try { if (!(await pDupGate(r, out, b, "고쳐서 승인"))) return; closeSheet(); await smsApprove(r, out); } catch (e) { toast(e.message); b.disabled = false; }
     });
   } else if (act === "seen") {
     api("/rest/v1/phone_inbox?id=eq." + r.id + "&status=eq.wait", { method: "PATCH", headers: { Prefer: "return=minimal" }, body: { status: "ok", done_at: new Date().toISOString(), done_by: me.name } }).then(function () { go("inbox"); }, function (e) { toast(e.message); });
@@ -1258,7 +1298,8 @@ async function openDraftEdit(r, toConfirm) {
   if (!smsCanEdit(r)) return;
   const d0 = (r.data && r.data.draft) || {};
   de = { r: r, cust: d0.cust || "", date: /^\d{4}-\d{2}-\d{2}$/.test(String(d0.date || "")) ? d0.date : todayStr(), items: (d0.items || []).map(function (it) { return Object.assign({}, it); }),
-    miss: Number(d0.miss) || 0, weak: !!d0.weak, c: null, hist: {}, bal: null, prods: [], edited: false, d0: d0 };   // weak = 서버가 일부 품목의 지난 가격을 다 못 읽음(단가 확인)
+    miss: Number(d0.miss) || 0, weak: !!d0.weak, c: null, hist: {}, bal: null, prods: [], edited: false, d0: d0,
+    dchk: !!(d0.dchk && !d0.dateOk), dwhy: String(d0.dwhy || ""), dateSet: false };   // (장부 18-125) dchk = 배송일을 사람이 봐야 함 · dateSet = 폰에서 날짜를 골랐음   // weak = 서버가 일부 품목의 지난 가격을 다 못 읽음(단가 확인)
   openSheet('<div class="empty">불러오는 중이에요…</div>');
   try {
     await deLoadCust();
@@ -1273,7 +1314,7 @@ function deKeep() {   // 화면의 수량 · 단가 · 날짜를 de 에
     if (q && String(q.value) !== String(it.qty)) { it.qty = q.value; de.edited = true; }
     if (p && pNum(p.value) !== pNum(it.price)) { it.price = pNum(p.value); de.edited = true; }
   });
-  const d = $("deDate"); if (d && /^\d{4}-\d{2}-\d{2}$/.test(d.value) && d.value !== de.date) { de.date = d.value; de.edited = true; }
+  const d = $("deDate"); if (d && /^\d{4}-\d{2}-\d{2}$/.test(d.value) && d.value !== de.date) { de.date = d.value; de.edited = true; de.dateSet = true; }
 }
 function deTotalOf(items) {
   const tax = (de.c && de.c.taxMode) || "없음";
@@ -1298,6 +1339,7 @@ function deDraw() {
     '<div class="sec">거래처</div><div class="row"><b class="grow">' + (de.cust ? esc(de.cust) : '<span style="color:#c62828">거래처를 골라 주세요</span>') + "</b>" +
       (de.bal != null ? '<span class="small muted">미수 ' + pMinus(de.bal) + "</span>" : "") + '<button class="btn sec2" type="button" id="deCu" style="min-height:40px">' + (de.cust ? "바꾸기" : "고르기") + '</button></div><div id="deCuBox"></div>' +
     '<div class="sec">배송일</div><div class="row" style="gap:6px"><button class="btn' + (de.date === td ? "" : " ghost") + '" type="button" data-day="' + td + '" style="min-height:40px">오늘</button><button class="btn' + (de.date === tmr ? "" : " ghost") + '" type="button" data-day="' + tmr + '" style="min-height:40px">내일</button><input class="input" type="date" id="deDate" value="' + esc(de.date) + '" style="flex:1;min-width:0"></div>' +
+    (de.dwhy && !de.dateSet ? (de.dchk ? '<div class="small" style="color:#c62828">⚠ 날짜 확인 — ' + esc(de.dwhy) + " · 문자를 보고 날짜를 골라 주세요</div>" : '<div class="tiny muted">' + esc(de.dwhy) + "</div>") : "") +   // (장부 18-125)
     '<div class="sec">품목 (수량 × 단가)</div><div id="deItems">' + rows + "</div>" +
     '<div class="sec">품목 더하기</div>' + (hl.length ? '<div class="tiny muted">이 거래처가 사던 품목</div><div class="chips" style="flex-wrap:wrap">' + hl.map(function (h) { return '<button class="chip" type="button" data-hc="' + esc(h.code) + '">' + esc(h.name) + "</button>"; }).join("") + "</div>" : "") +
     '<input class="input" id="deQ" placeholder="품목 이름으로 찾기" autocomplete="off" style="margin-top:6px"><div id="deHits" style="margin-top:6px"></div>' +
@@ -1307,7 +1349,8 @@ function deDraw() {
   const root = $("sheetBg");
   root.querySelectorAll("#deItems input").forEach(function (el) { el.addEventListener("input", deLive); });
   root.querySelectorAll("[data-rm]").forEach(function (b) { b.addEventListener("click", function () { deKeep(); de.items.splice(Number(b.dataset.rm), 1); de.edited = true; deDraw(); }); });
-  root.querySelectorAll("[data-day]").forEach(function (b) { b.addEventListener("click", function () { deKeep(); if (de.date !== b.dataset.day) { de.date = b.dataset.day; de.edited = true; } deDraw(); }); });
+  { const dd = $("deDate"); if (dd) dd.addEventListener("change", function () { deKeep(); deDraw(); }); }   // (장부 18-125) 날짜 칸을 바꾸면 바로 경고 · 단추 표시를 다시 그려요
+  root.querySelectorAll("[data-day]").forEach(function (b) { b.addEventListener("click", function () { deKeep(); if (de.date !== b.dataset.day) { de.date = b.dataset.day; de.edited = true; } de.dateSet = true; deDraw(); }); });
   const addProd = function (p) {
     deKeep();
     if (de.items.some(function (it) { return it.code === p.code; })) { toast("이미 들어 있는 품목이에요 — 수량을 고쳐요"); return; }
@@ -1376,6 +1419,9 @@ function deDraft(seen) {   // 지금 화면의 초안 (seen = 짐작을 사람�
   const dr = { cust: de.cust, cands: 1, items: items, skipped: 0, date: de.date, total: deTotal(), at: new Date().toISOString(), by: de.d0.by || me.name, v: 2,
     guess: seen ? 0 : gN, seen: Number(de.d0.seen) || items.length, miss: de.miss };
   if (seen && gN) dr.guessOk = gN;
+  //  (장부 18-125) 배송일 까닭 · 날짜 확인 — 폰에서 날짜를 골랐으면(옛 초안이어도) dateOk + "폰에서 날짜 고름", 확인 필요 초안을 보고 체크했으면 dateOk
+  if (de.dateSet) { dr.dateOk = 1; dr.dwhy = de.date !== de.d0.date ? "폰에서 날짜 고름" : (de.dwhy || "폰에서 날짜 확인"); }
+  else { if (de.dwhy) dr.dwhy = de.dwhy; if (de.dchk) { if (seen) dr.dateOk = 1; else dr.dchk = 1; } }
   if (de.d0.srv) dr.srv = 1;
   if (de.weak && !seen) dr.weak = 1;
   if (de.edited) dr.edited = me.name;
@@ -1383,7 +1429,7 @@ function deDraft(seen) {   // 지금 화면의 초안 (seen = 짐작을 사람�
 }
 function deConfirm() {
   const r = de.r, total = deTotal(), why = pDirectWhy(de.c, de.date);
-  const gN = de.items.filter(function (it) { return it.g; }).length, need = gN > 0 || de.miss > 0 || de.weak;
+  const gN = de.items.filter(function (it) { return it.g; }).length, need = gN > 0 || de.miss > 0 || de.weak || (de.dchk && !de.dateSet);   // (장부 18-125) 배송일 확인도
   const lim = pNum(de.c && de.c.creditLimit), after = de.bal == null || why ? null : de.bal + total;   // 바로 저장이 아니면 결제방법은 장부에서 정해요 — 미수를 미리 더해 보이지 않아요
   sheetSet("<h2>이대로 저장할까요?</h2>" +
     '<div class="card"><div><b>' + esc(de.cust) + "</b> · " + esc(de.date.slice(5)) + " 배송</div>" +
@@ -1392,17 +1438,18 @@ function deConfirm() {
       '<div class="row small"><span class="grow">지금 미수</span><span class="num">' + (de.bal == null ? "—" : pMinus(de.bal) + "원") + "</span></div>" +
       '<div class="row"><span class="grow">저장 뒤 미수</span><b class="num">' + (why ? "— (장부에서 정해요)" : after == null ? "—" : pMinus(after) + "원") + "</b></div>" +
       (lim > 0 && after != null && after > lim ? '<div class="small" style="color:#c62828">⚠ 여신한도 ' + won(lim) + "원을 " + won(after - lim) + "원 넘어요</div>" : "") + "</div>" +
-    (need ? '<label class="tog" style="color:#c62828"><input type="checkbox" id="dcSeen"> 문자와 견줘 봤어요' + (gN ? " · 짐작 " + gN + "개" : "") + (de.miss ? " · 못 읽은 말 " + de.miss + "개" : "") + (de.weak ? " · 단가 확인(지난 가격을 다 못 읽음)" : "") + "</label>" : "") +
+    (need ? '<label class="tog" style="color:#c62828"><input type="checkbox" id="dcSeen"> 문자와 견줘 봤어요' + (gN ? " · 짐작 " + gN + "개" : "") + (de.miss ? " · 못 읽은 말 " + de.miss + "개" : "") + (de.weak ? " · 단가 확인(지난 가격을 다 못 읽음)" : "") + (de.dchk && !de.dateSet ? " · 배송일(" + esc(de.dwhy) + ")" : "") + "</label>" : "") +
     (why ? '<p class="small" style="color:#c62828">이 주문은 폰에서 바로 저장하지 않고 승인 표시만 해요 — 장부 컴퓨터가 켜지면 전표가 돼요.<br>까닭: ' + esc(why) + "</p>" : '<p class="small muted">저장하면 매출 전표(외상)가 바로 장부에 들어가요. 컴퓨터가 꺼져 있어도 돼요.</p>') +
     '<div class="seg"><button class="btn ghost" type="button" id="dcBack">돌아가기</button><button class="btn ok" type="button" id="dcGo">' + (why ? "승인" : "저장") + '</button></div><div class="msg err" id="dcMsg"></div>');
   $("dcBack").addEventListener("click", deDraw);
   let force = false;
   $("dcGo").addEventListener("click", async function () {
-    const btn = this, say = function (t) { $("dcMsg").textContent = t; };
-    if (need && !$("dcSeen").checked) { say((de.weak && !gN && !de.miss ? "단가를 한 번 봐 주세요" : "짐작한 품목 · 못 읽은 말이 있어요") + " — 문자와 견줘 보고 체크해 주세요."); return; }
+    const btn = this, say = function (t) { const m = $("dcMsg"); if (m) m.textContent = t; else toast(t); };
+    if (need && !$("dcSeen").checked) { say((gN || de.miss ? "짐작한 품목 · 못 읽은 말이 있어요" : de.weak ? "단가를 한 번 봐 주세요" : "배송일을 한 번 봐 주세요") + " — 문자와 견줘 보고 체크해 주세요."); return; }
     const dr = deDraft(need);
     btn.disabled = true;
     try {
+      if (!(await pDupGate(r, dr, btn, why ? "승인" : "저장"))) return;   // (장부 18-125) 같은 날 이 거래처 전표가 있으면 한 번 더 묻기
       if (why) { closeSheet(); await smsApprove(r, dr); return; }
       const res = await deSave(r, de.c, dr, force);
       if (res === "ask") { force = true; say("다른 곳(장부 · 다른 폰)에서 이 문자를 넣는 중일 수 있어요. 잠깐 뒤 [새로]를 눌러 보고, 그대로 남아 있으면 [저장]을 한 번 더 눌러 주세요."); btn.disabled = false; return; }
