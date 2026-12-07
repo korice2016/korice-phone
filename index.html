@@ -964,12 +964,12 @@ PAGES.inbox = async function () {
 function inboxWhere(r) {
   const d = r.data || {};
   if ((r.kind !== "sms" && !(r.kind === "bank" && r.src !== "boss")) || d.phone == null) return r.book ? bookName(r.book) : "";   // (장부 18-102) 업무폰 은행 입금 문자도 폰 이름으로
-  const multi = Array.isArray(d.books) && d.books.length > 1;   // (장부 19-05) 여러 지점 폰 = "코2 · 코3 업무폰 → 코3"
+  const multi = Array.isArray(d.books) && d.books.length > 1 && !d.moved;   // (장부 19-05) 여러 지점 폰 = "코2 · 코3 업무폰 → 코3" · (19-08) 넘긴 한 지점 폰 문자는 그 폰 이름 그대로
   const ph = (multi ? d.books.map(function (x) { return bookName(x); }).join(" · ") : d.phoneName ? String(d.phoneName).slice(0, 20) : bookName(d.phoneBook != null ? d.phoneBook : r.book)) + " 업무폰";
   if (d.bookErr) return ph + " · ⚠ " + d.bookErr;
   const eb = pRowBook(r);
   if (d.pick && eb === String(d.pick.b)) return ph + " → " + bookName(eb) + " (" + (d.pick.by ? String(d.pick.by).slice(0, 10) + " " : "") + "고름)";
-  if (d.needBook) return ph + " → ⚠ 지점 확인 필요(" + (smsCanEdit(r) ? "[지점 고르기]에서 골라요" : "두 지점을 다 보는 팀장 · 대표가 골라요") + ")";
+  if (d.needBook) return ph + " → ⚠ 지점 확인 필요(" + (smsCanEdit(r) ? "[직접 넣기] → 거래처 [고르기]에서 지점까지 골라요" : "두 지점을 다 보는 팀장 · 대표가 골라요") + ")";
   return multi || (d.phoneBook != null && (d.phoneBook || "") !== eb) ? ph + " → " + bookName(eb) + (d.bookBy === "mem" ? " (기억)" : "") : ph;
 }
 //  (장부 19-05) 이 줄이 실제로 들어갈 지점 — 폰에서 고른 줄은 data.pick.b(받은 정보함 줄의 장부 칸은 폰이 못 바꿔서 data 에 적어요). 장부 piRowBook 과 같은 규칙
@@ -1089,7 +1089,7 @@ async function smsApprove(r, draft, dateSeen, pick) {   // dateSeen = 배송일�
   if (draft && draft.dchk && dateSeen) { draft = JSON.parse(JSON.stringify(draft)); delete draft.dchk; draft.dateOk = 1; }
   const data = Object.assign({}, r.data || {}, { approve: { by: me.name, uid: sess.uid, at: new Date().toISOString(), draft: draft } });
   if (!data.draft) data.draft = Object.assign({}, draft, { byPhone: 1 });   // (장부 18-118) 초안 없이 폰에서 직접 채운 줄 — (19-05 교차검증) byPhone = 장부가 "초안 없이"로 셀 수 있게
-  if (pick) { data.pick = pick; delete data.needBook; }   // (장부 19-05) 장부는 이 지점 장부에서 넣어요
+  pPickInto(data, r, pick);   // (장부 19-05 · 19-08) 장부는 이 지점 장부에서 넣어요
   //  아직 기다리고 · 초안이 있고 · 아무도 승인 안 한 줄만 (두 폰이 늦게 눌러도 먼저 한 승인을 덮지 않게 — 코덱스 검토)
   const got = await api("/rest/v1/phone_inbox?id=eq." + r.id + "&status=eq.wait&data->approve=is.null", { method: "PATCH", headers: { Prefer: "return=representation" }, body: { data: data } });
   if (Array.isArray(got) && !got.length) { toast("그 사이 다른 폰 · 장부에서 처리했어요"); go("inbox"); return; }
@@ -1132,10 +1132,9 @@ function drawInbox() {
   //  (장부 19-04) 팀장 · 대표: [📞 전화주문 전표입력] · 하루를 나누는 시각
   if (canAll()) {
     $("main").querySelector(".row").insertAdjacentHTML("afterend", '<div class="card" style="margin-bottom:8px"><button class="btn ok wide" type="button" id="poNew">📞 전화주문 전표입력</button>' +
-      '<div class="row small" style="margin-top:6px;gap:6px"><span class="grow muted" id="cutTxt">문자 하루 기준 …</span>' + (pCutCan() ? '<button class="btn ghost" type="button" id="cutEdit" style="min-height:36px">바꾸기</button>' : "") + "</div></div>");
+      '<div class="small" id="cutBox" style="margin-top:6px"></div></div>');
     $("poNew").addEventListener("click", function () { poStart(); });
-    if ($("cutEdit")) $("cutEdit").addEventListener("click", function () { cutSheet(myBook()); });
-    pCutLoad(myBook()).then(function (x) { const el = $("cutTxt"); if (el) el.textContent = "문자 하루 기준 " + pCutText(x.h) + (x.h ? " — 이 시각 앞 문자는 전날 주문" : " (자정)") + " · " + bookName(myBook()); }).catch(function () { const el = $("cutTxt"); if (el) el.textContent = "문자 하루 기준을 못 읽었어요"; });
+    cutLines();   // (장부 19-08) 맡은 지점이 여럿이면 지점마다 한 줄씩
   }
   if (canAll()) pKaCard($("main"), $("main").querySelector(".row"));   // (장부 19-05) 팀장 · 대표 시작 화면에 오늘 농산물 시세
   $("ibReload").addEventListener("click", function () { go("inbox"); });
@@ -1354,15 +1353,114 @@ function smsCanEdit(r) {
   return true;
 }
 let de = null;   // 지금 보는 초안 { r, cust, date, items, miss, c, hist, bal, prods, edited, d0 }
-async function deLoadCust() {
-  de.c = null; de.hist = {}; de.bal = null;
-  if (!de.cust || de.book == null) return;
-  de.c = await pCust(de.book, de.cust);
-  if (!de.c) return;
-  const list = await pCustSlips(de.book, de.cust);
-  de.hist = pHist(list);
-  de.bal = pBalance(de.c, list);
+async function deLoadCust(st) {   // (장부 19-08) st = 그 창의 초안(기다리는 사이 다른 초안을 열어도 그 창 것에만 써요)
+  st = st || de;
+  st.c = null; st.hist = {}; st.bal = null;
+  if (!st.cust || st.book == null) return;
+  const c = await pCust(st.book, st.cust);
+  if (!c) return;
+  const list = await pCustSlips(st.book, st.cust);
+  st.c = c;
+  st.hist = pHist(list);
+  st.bal = pBalance(c, list);
 }
+// ── (장부 19-08 · 대표님 12-07) 거래처 [고르기] = 지점 + 거래처를 한 번에 ──
+//  이 사람이 맡은 지점 전체의 거래처를 한 목록으로([전체] [지점…] 단추 · 줄마다 지점 표시). 거래처를 고르면 지점도 같이 정해져요.
+//  문자 초안 · 전화주문이 같은 목록을 써요. 지점이 하나뿐인 사람은 예전처럼 그 지점 거래처만(지점 표시 없음).
+function pPickBooks() {   // 고를 수 있는 지점 — 내가 볼 수 있고 지금도 있는 장부(본점 · 따로 장부인 지점)
+  return pBooksMine().filter(function (b) { return b != null; }).map(function (b) { return String(b); }).filter(function (b, i, a) {
+    return a.indexOf(b) === i && (b === "" || (branches || []).some(function (x) { return x && x.code === b && x.ownBook; }));
+  });
+}
+const pCuMemo = {};   // 지점 → { t, list } (2분)
+async function pCuList(book) {
+  const k = book || "";
+  if (pCuMemo[k] && Date.now() - pCuMemo[k].t < 120000) return pCuMemo[k].list;
+  const list = (await poCustList(k)).filter(function (c) { return c.group !== "입고처"; });
+  list.forEach(function (c) { c.book = k; });
+  pCuMemo[k] = { t: Date.now(), list: list };
+  return list;
+}
+//  box = 목록을 그릴 칸 · opt = { cur: { book, name } 지금 골라진 것, onPick(book, name), tel: 전화번호로도 찾기 }
+async function cuPicker(box, opt) {
+  const books = pPickBooks(), multi = books.length > 1;
+  if (!books.length) { box.innerHTML = '<div class="small" style="color:#c62828">볼 수 있는 장부가 없어요.</div>'; return; }
+  box.innerHTML = '<div class="small muted">거래처를 불러오는 중이에요…</div>';
+  const seq = (box._cuSeq = (box._cuSeq || 0) + 1);   // (교차검증) 접었다 다시 열거나 창을 닫으면 늦게 온 앞 답은 버려요
+  const bad = [];
+  //  지점마다 따로 받아요 — 한 지점을 못 읽어도 나머지는 보여 주고, 못 읽은 지점은 알려요
+  const parts = await Promise.all(books.map(async function (b) { try { return await pCuList(b); } catch (e) { bad.push(bookName(b)); return []; } }));
+  if (!box.isConnected || box._cuSeq !== seq) return;
+  const all = [].concat.apply([], parts);
+  all.sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : books.indexOf(a.book) - books.indexOf(b.book); });
+  let tab = "*";   // 처음은 늘 [전체] — 숨은 거르기가 남지 않게 기억하지 않아요
+  box.innerHTML = (multi ? '<div class="chips" id="cuTabs" style="flex-wrap:wrap;margin-top:6px"></div>' : "") +
+    '<input class="input" id="cuQ" placeholder="' + (opt.tel ? "거래처 이름 또는 전화번호" : "거래처 이름 찾기") + '" autocomplete="off" style="margin-top:6px"><div id="cuList" style="margin-top:6px"></div>' +
+    (bad.length ? '<div class="small" style="color:#c62828">' + esc(bad.join(" · ")) + " 거래처는 못 읽었어요 — 닫았다가 다시 열어 주세요.</div>" : "");
+  const q$ = box.querySelector("#cuQ"), l$ = box.querySelector("#cuList"), t$ = box.querySelector("#cuTabs");
+  const hit = function (c, q, qd) {
+    if (!q) return true;
+    if (c.name.indexOf(q) !== -1) return true;
+    return !!opt.tel && qd.length >= 3 && (c.tel.replace(/\D/g, "").indexOf(qd) !== -1 || c.mobile.replace(/\D/g, "").indexOf(qd) !== -1);
+  };
+  const draw = function () {
+    const q = q$.value.trim(), qd = q.replace(/\D/g, "");
+    if (t$) t$.innerHTML = [["*", "전체"]].concat(books.map(function (b) { return [b, bookName(b)]; })).map(function (x) {
+      return '<button class="chip' + (x[0] === tab ? " on" : "") + '" type="button" data-tab="' + esc(x[0]) + '"' + (x[0] === tab ? ' aria-pressed="true"' : "") + ' style="min-height:38px">' + esc(x[1]) + "</button>"; }).join("");
+    const pool = all.filter(function (c) { return hit(c, q, qd); });
+    const l = pool.filter(function (c) { return tab === "*" || c.book === tab; }).slice(0, 40);
+    const other = tab === "*" ? 0 : pool.length - pool.filter(function (c) { return c.book === tab; }).length;
+    l$.innerHTML = (l.map(function (c, k) {
+      const on = opt.cur && opt.cur.name === c.name && String(opt.cur.book == null ? "\n" : opt.cur.book) === c.book;
+      return '<div class="card list-row" data-c="' + k + '" style="display:block;padding:8px' + (on ? ";border-color:var(--pri)" : "") + '">' + (multi ? '<span class="pill" style="margin-right:6px">' + esc(bookName(c.book)) + "</span>" : "") + "<b>" + esc(c.name) + "</b>" + (on ? ' <span class="tiny muted">지금 고른 곳</span>' : "") +
+        (c.mobile || c.tel ? '<div class="tiny muted">' + esc(c.mobile || c.tel) + "</div>" : "") + "</div>"; }).join("") || '<div class="small muted">없어요</div>') +
+      (other ? '<div class="small muted" style="margin-top:4px">다른 지점에 ' + other + "곳 더 있어요 — [전체]를 눌러 보세요</div>" : "") +
+      (pool.filter(function (c) { return tab === "*" || c.book === tab; }).length > l.length ? '<div class="small muted" style="margin-top:4px">앞 40곳만 보여요 — 이름을 더 적어 찾아 주세요</div>' : "");
+    l$.querySelectorAll("[data-c]").forEach(function (el) { el.addEventListener("click", function () { const c = l[Number(el.dataset.c)]; opt.onPick(c.book, c.name); }); });
+    if (t$) t$.querySelectorAll("[data-tab]").forEach(function (b) { b.addEventListener("click", function () { tab = b.dataset.tab; draw(); }); });
+  };
+  q$.addEventListener("input", draw);
+  draw();
+  q$.focus();
+}
+//  거래처(와 지점)를 바꿔요 — 새 지점 · 거래처 자료를 다 받은 뒤에만 바꾸고, 중간에 실패하면 예전 그대로(두 지점 자료가 섞이지 않게).
+//  지점이 바뀌면 그 지점에 없는 품목은 빼고 알려요. 단가는 새 거래처 값으로(지난 가격 → 등급가).
+async function deSetCust(b, name) {
+  const st = de;
+  deKeep();
+  b = String(b || "");
+  if (st.book === b && st.cust === name && st.c) { deDraw(); return; }
+  const moved = st.book !== b;
+  //  전화주문에서 거래처를 바꾸면 새 주문으로 다시 열어요(품목 목록 · 처음 배송일이 그 지점 · 그 거래처 기준이라서)
+  if (st.po) { pref.lastBook = b; savePref(); poOpen(b, name); return; }
+  sheetSet('<div class="empty">' + esc((moved ? bookName(b) + " · " : "") + name) + " — 가격을 불러오는 중이에요…</div>");
+  //  (교차검증) 새 자료를 따로 받아 두었다가 다 받은 뒤 한 번에 바꿔요 — 기다리는 사이 초안은 예전 그대로(창을 닫았거나 다른 초안을 열었으면 아무것도 안 바꿔요)
+  let c = null, list = [], prods = st.prods;
+  try {
+    c = await pCust(b, name);
+    if (!c) throw new Error("그 거래처를 장부에서 못 찾았어요.");
+    list = await pCustSlips(b, name);
+    if (moved) prods = (await loadProds()).filter(function (p) { return !p.regBook || p.regBook === b; });
+  } catch (e) {
+    if (de !== st || !$("sheetBg")) return;
+    toast("거래처를 그대로 뒀어요 — " + e.message);
+    deDraw();
+    return;
+  }
+  if (de !== st || !$("sheetBg")) return;
+  st.book = b; st.cust = name; st.c = c; st.hist = pHist(list); st.bal = pBalance(c, list); st.prods = prods;
+  if (moved) st.bookSet = true;
+  const gone = [];
+  if (moved) st.items = st.items.filter(function (it) { const ok = !it.code || prods.some(function (x) { return x.code === it.code; }); if (!ok) gone.push(it.name || it.code); return ok; });
+  let ch = 0;
+  st.items.forEach(function (it) { const p = prods.find(function (x) { return x.code === it.code; }); if (!p) return; const v = pPrice(p, st.c, st.hist); if (v !== pNum(it.price)) { it.price = v; ch++; } });
+  st.edited = true;
+  st.goneNote = gone.length ? bookName(b) + " 에 없는 품목은 뺐어요: " + gone.join(", ") : "";   // 창 안에도 남겨요(잠깐 뜨는 알림만으로는 놓치기 쉬워서)
+  pref.lastBook = b; savePref();
+  toast((moved ? bookName(b) + " · " : "") + name + " — 단가 " + (ch ? ch + "개를 이 거래처 값으로 바꿨어요" : "그대로예요") + (st.goneNote ? " · " + st.goneNote : ""));
+  deDraw();
+}
+function deMulti(st) { return pPickBooks().length > 1 || !!(st && st.books && st.books.length > 1); }
 async function openDraftEdit(r, toConfirm) {
   if (!smsCanEdit(r)) return;
   const d0 = (r.data && r.data.draft) || {};
@@ -1375,53 +1473,38 @@ async function openDraftEdit(r, toConfirm) {
   de.bookSet = false;
   if (de.book == null) { de.cust = ""; de.items.forEach(function (it) { it.price = 0; }); }
   openSheet('<div class="empty">불러오는 중이에요…</div>');
+  const st0 = de;
   try {
-    await deLoadCust();
-    await deLoadProds();
-  } catch (e) { sheetSet('<h2>불러오지 못했어요</h2><div class="msg err">' + esc(e.message) + '</div><button class="btn wide" type="button" id="deX">닫기</button>'); $("deX").addEventListener("click", closeSheet); return; }
+    await deLoadCust(st0);
+    if (de !== st0 || !$("sheetBg")) return;
+    await deLoadProds(st0);
+    if (de !== st0 || !$("sheetBg")) return;   // (교차검증) 기다리는 사이 창을 닫았거나 다른 초안을 열었으면 그만
+  } catch (e) { if (de !== st0 || !$("sheetBg")) return; sheetSet('<h2>불러오지 못했어요</h2><div class="msg err">' + esc(e.message) + '</div><button class="btn wide" type="button" id="deX">닫기</button>'); $("deX").addEventListener("click", closeSheet); return; }
   if (toConfirm && de.cust && de.c && de.items.length) deConfirm(); else deDraw();
 }
-async function deLoadProds() {
-  const all = await loadProds(), book = de.book;
-  de.prods = book == null ? [] : all.filter(function (p) { return !p.regBook || p.regBook === book; });
+async function deLoadProds(st) {
+  st = st || de;
+  const all = await loadProds(), book = st.book;
+  st.prods = book == null ? [] : all.filter(function (p) { return !p.regBook || p.regBook === book; });
 }
-//  (장부 19-05) 지점을 바꾸면 — 그 지점에 같은 이름 거래처가 있으면 그대로(단가는 그 지점 값으로), 없으면 거래처를 비워요
-async function dePickBook(b) {
-  const st = de;
-  deKeep();
-  if (st.book === b) return;
-  //  (교차검증) 새 지점 거래처 · 품목을 다 받은 뒤에만 바꿔요 — 중간에 실패하면 예전 지점 그대로(두 지점 자료가 섞이지 않게)
-  const keep = { book: st.book, bookSet: st.bookSet, cust: st.cust, c: st.c, hist: st.hist, bal: st.bal, prods: st.prods, items: JSON.parse(JSON.stringify(st.items || [])) };
-  sheetSet('<div class="empty">' + esc(bookName(b)) + " 거래처를 불러오는 중이에요…</div>");
-  try {
-    st.book = b; st.bookSet = true;
-    if (st.cust && !(await pCust(b, st.cust))) st.cust = "";
-    if (de !== st) return;
-    await deLoadCust();
-    await deLoadProds();
-    if (de !== st) return;
-    //  새 지점에서 못 파는 품목(다른 지점이 등록한 제품 · 없는 코드)은 빼고 알려요
-    const gone = [];
-    st.items = st.items.filter(function (it) { const ok = !it.code || st.prods.some(function (x) { return x.code === it.code; }); if (!ok) gone.push(it.name || it.code); return ok; });
-    st.items.forEach(function (it) { const p = st.prods.find(function (x) { return x.code === it.code; }); it.price = p && st.c ? pPrice(p, st.c, st.hist) : 0; });
-    st.edited = true;
-    pref.lastBook = b; savePref();
-    if (gone.length) toast(bookName(b) + " 에 없는 품목은 뺐어요: " + gone.join(", "));
-  } catch (e) {
-    if (de === st) Object.assign(st, keep);
-    toast(bookName(b) + " 자료를 못 불러와 지점을 그대로 뒀어요 — " + e.message);
-  }
-  if (de === st) deDraw();
-}
+//  (장부 19-08) 19-05 의 따로 있던 [지점 고르기] 단추(dePickBook)는 없앴어요 — 지점은 거래처 [고르기]에서 같이 정해요(deSetCust)
 //  초안 위 '보낸 번호 · 장부 거래처 이름' (문자 넘기는 앱은 번호만 보내요 — 연락처 이름은 못 받아요)
 async function deWhoFill(st) {
   const el0 = $("deWho");
   if (!el0) return;
   const sender = String((st.r.data || {}).sender || "");
-  const bs = st.books.length > 1 ? st.books : [st.book == null ? "" : st.book];
+  //  (장부 19-08) 내가 맡은 지점 모두에서 찾아요(8곳까지) — 그 번호가 어느 지점 거래처인지 바로 보이게
+  const mine = pPickBooks().slice(0, 8), many = mine.length > 1;
+  const bs = many ? mine : [st.book == null ? "" : st.book];
   let parts = [];
   try {
-    for (const b of bs) { const l = await pTelNames(b, sender); if (l.length) parts.push((st.books.length > 1 ? bookName(b) + " " : "") + l.slice(0, 3).join(", ") + (l.length > 3 ? " 외 " + (l.length - 3) + "곳" : "")); }
+    let okN = 0;
+    for (const b of bs) {   // (교차검증) 한 지점을 못 읽어도 찾은 지점은 보여요
+      let l = [];
+      try { l = await pTelNames(b, sender); okN++; } catch (e) { continue; }
+      if (l.length) parts.push((many ? "[" + bookName(b) + "] " : "") + l.slice(0, 3).join(", ") + (l.length > 3 ? " 외 " + (l.length - 3) + "곳" : ""));
+    }
+    if (!okN) parts = null;
   } catch (e) { parts = null; }
   const el = $("deWho");
   if (!el || de !== st) return;
@@ -1455,11 +1538,15 @@ function deDraw() {
   const hl = Object.keys(de.hist).map(function (k) { return de.hist[k]; }).filter(function (h) { return !used[h.code]; }).sort(function (a, b) { return a.key < b.key ? 1 : -1; }).slice(0, 14);
   sheetSet((de.po ? "<h2>📞 전화주문 — 수량 넣기</h2>" + '<div class="tiny muted">이 거래처가 최근 산 품목이에요. 주문한 것만 수량을 넣어요(빈칸은 빠져요). 없는 품목은 아래에서 더해요.</div>' : "<h2>주문 확인 · 고치기</h2>") +
     (r.raw ? '<div class="small de-raw" id="deRaw" title="눌러서 펼치기 · 접기">' + esc(r.raw) + '</div><div class="tiny muted" id="deWho">보낸 번호 ' + esc(String((r.data || {}).sender || "")) + " · 장부: 찾는 중…</div>" : "") +
-    //  (장부 19-05) 여러 지점 폰 — 거래처 위에 지점 고르기
-    (!de.po && de.books && de.books.length > 1 ? '<div class="sec">지점</div><div class="chips" style="flex-wrap:wrap">' + de.books.map(function (b) { return '<button class="chip' + (b === de.book ? " on" : "") + '" type="button" data-bk="' + esc(b) + '"' + (b === de.book ? ' aria-pressed="true"' : "") + ">" + (b === de.book ? "✓ " : "") + esc(bookName(b)) + "</button>"; }).join("") + "</div>" +
-      (de.book == null ? '<div class="small" style="color:#c62828">지점을 골라 주세요 — ' + ((r.data || {}).why === "both" ? "두 지점 모두에 있는 번호예요" : "어느 지점에도 없는 번호예요") + "</div>" : '<div class="tiny muted">' + (de.bookSet ? "고른 지점" : (r.data || {}).bookBy === "mem" ? "지난번에 고른 지점(기억)" : "번호로 찾은 지점") + " — 다르면 바꿔요. 한 번 고르면 다음부터 이 번호는 이 지점 · 거래처로 와요</div>") : "") +
-    '<div class="sec">거래처</div><div class="row"><b class="grow">' + (de.cust ? esc(de.cust) : '<span style="color:#c62828">' + (de.book == null ? "지점을 먼저 골라 주세요" : "거래처를 골라 주세요") + "</span>") + "</b>" +
-      (de.bal != null ? '<span class="small muted">미수 ' + pMinus(de.bal) + "</span>" : "") + '<button class="btn sec2" type="button" id="deCu" style="min-height:40px">' + (de.cust ? "바꾸기" : "고르기") + '</button></div><div id="deCuBox"></div>' +
+    //  (장부 19-08) 지점은 거래처 [고르기]에서 같이 정해요 — 여러 지점을 맡은 사람에게는 거래처 앞에 지점 이름표
+    '<div class="sec">거래처' + (deMulti(de) ? " · 지점" : "") + '</div><div class="row"><b class="grow">' + (deMulti(de) && de.book != null ? '<span class="pill" style="margin-right:6px">' + esc(bookName(de.book)) + "</span>" : "") +
+      (de.cust ? esc(de.cust) : '<span style="color:#c62828">거래처를 골라 주세요' + (deMulti(de) ? " — 지점도 같이 정해져요" : "") + "</span>") + "</b>" +
+      (de.bal != null ? '<span class="small muted">미수 ' + pMinus(de.bal) + "</span>" : "") + '<button class="btn sec2" type="button" id="deCu" style="min-height:40px">' + (de.cust ? "바꾸기" : "고르기") + "</button></div>" +
+      (de.goneNote ? '<div class="small" style="color:#c62828">' + esc(de.goneNote) + "</div>" : "") +
+      (!de.po && deMulti(de) ? (de.book == null ? '<div class="small" style="color:#c62828">' + ((r.data || {}).why === "both" ? "여러 지점에 있는 번호예요" : "어느 지점에도 없는 번호예요") + " — [고르기]에서 지점이 붙은 거래처를 골라 주세요</div>"
+        : !de.cust ? '<div class="tiny muted">지금은 ' + esc(bookName(de.book)) + " 문자로 들어와 있어요 — [고르기]에서 다른 지점 거래처를 고르면 그 지점으로 넘어가요</div>"
+        : '<div class="tiny muted">' + (de.bookSet ? "고른 지점 · 거래처" : (r.data || {}).bookBy === "mem" ? "지난번에 고른 지점(기억)" : "번호로 찾은 지점") + " — 다르면 [바꾸기]. 저장하면 다음부터 이 번호는 이 지점 · 거래처로 와요</div>") : "") +
+      '<div id="deCuBox"></div>' +
     '<div class="sec">배송일</div><div class="row" style="gap:6px"><button class="btn' + (de.date === td ? "" : " ghost") + '" type="button" data-day="' + td + '" style="min-height:40px">오늘</button><button class="btn' + (de.date === tmr ? "" : " ghost") + '" type="button" data-day="' + tmr + '" style="min-height:40px">내일</button><input class="input" type="date" id="deDate" value="' + esc(de.date) + '" style="flex:1;min-width:0"></div>' +
     (de.dwhy && !de.dateSet ? (de.dchk ? '<div class="small" style="color:#c62828">⚠ 날짜 확인 — ' + esc(de.dwhy) + " · 문자를 보고 날짜를 골라 주세요</div>" : '<div class="tiny muted">' + esc(de.dwhy) + "</div>") : "") +   // (장부 18-125)
     '<div class="sec">품목 (수량 × 단가)</div><div id="deItems">' + rows + "</div>" +
@@ -1469,7 +1556,7 @@ function deDraw() {
     '<div class="seg" style="margin-top:8px"><button class="btn ghost" type="button" id="deBack">닫기</button><button class="btn ok" type="button" id="deNext">다음 — 확인</button></div><div class="msg err" id="deMsg"></div>');
   deLive();
   const root = $("sheetBg");
-  root.querySelectorAll("[data-bk]").forEach(function (b) { b.addEventListener("click", function () { dePickBook(b.dataset.bk); }); });   // (장부 19-05)
+
   { const rw = $("deRaw"); if (rw) { rw.addEventListener("click", function () { rw.classList.toggle("open"); }); deWhoFill(de); } }
   root.querySelectorAll("#deItems input").forEach(function (el) { el.addEventListener("input", deLive); });
   root.querySelectorAll("[data-rm]").forEach(function (b) { b.addEventListener("click", function () { deKeep(); de.items.splice(Number(b.dataset.rm), 1); de.edited = true; deDraw(); }); });
@@ -1490,44 +1577,17 @@ function deDraw() {
   };
   $("deQ").addEventListener("input", hits);
   $("deBack").addEventListener("click", closeSheet);
-  $("deCu").addEventListener("click", async function () {
+  //  (장부 19-08) 거래처 [고르기] = 맡은 지점 전체의 거래처(지점 이름표) — 고르면 지점도 같이 정해져요
+  $("deCu").addEventListener("click", function () {
     deKeep();
-    if (de.book == null) { $("deCuBox").innerHTML = '<div class="small" style="color:#c62828">위에서 지점을 먼저 골라 주세요 — 거래처 목록은 고른 지점 것만 보여요.</div>'; return; }
-    let names = [];
-    $("deCuBox").innerHTML = '<div class="small muted">거래처를 불러오는 중이에요…</div>';
-    try { names = await pCustNames(de.book); } catch (e) { $("deCuBox").innerHTML = '<div class="msg err">' + esc(e.message) + "</div>"; return; }
-    $("deCuBox").innerHTML = '<input class="input" id="deCuQ" placeholder="거래처 이름 찾기" autocomplete="off" style="margin-top:6px"><div id="deCuList" style="margin-top:6px"></div>';
-    const draw = function () {
-      const q = $("deCuQ").value.trim();
-      const l = names.filter(function (n) { return !q || n.indexOf(q) !== -1; }).slice(0, 30);
-      $("deCuList").innerHTML = l.map(function (n, k) { return '<div class="list-row" data-c="' + k + '"><span class="grow">' + esc(n) + "</span></div>"; }).join("") || '<div class="small muted">없어요</div>';
-      $("deCuList").querySelectorAll("[data-c]").forEach(function (el) {
-        el.addEventListener("click", async function () {
-          const name = l[Number(el.dataset.c)];
-          if (name === de.cust) { $("deCuBox").innerHTML = ""; return; }
-          $("deCuBox").innerHTML = '<div class="small muted">그 거래처 가격을 불러오는 중이에요…</div>';
-          const old = de.cust;
-          de.cust = name;
-          try { await deLoadCust(); if (!de.c) throw new Error("그 거래처를 장부에서 못 찾았어요."); }
-          catch (e) { de.cust = old; try { await deLoadCust(); } catch (e2) { /* 그대로 */ } toast(e.message); deDraw(); return; }
-          //  거래처가 바뀌면 단가도 그 거래처 값으로(지난 가격 → 등급가)
-          let ch = 0;
-          de.items.forEach(function (it) { const p = de.prods.find(function (x) { return x.code === it.code; }); if (!p) return; const v = pPrice(p, de.c, de.hist); if (v !== pNum(it.price)) { it.price = v; ch++; } });
-          de.edited = true;
-          deDraw();
-          toast(name + " — 단가 " + (ch ? ch + "개를 이 거래처 값으로 바꿨어요" : "그대로예요"));
-        });
-      });
-    };
-    $("deCuQ").addEventListener("input", draw);
-    draw();
-    $("deCuQ").focus();
+    const st = de;
+    if ($("deCuBox").innerHTML) { $("deCuBox").innerHTML = ""; $("deCuBox")._cuSeq = ($("deCuBox")._cuSeq || 0) + 1; return; }   // 한 번 더 누르면 접어요(불러오던 것도 버려요)
+    cuPicker($("deCuBox"), { cur: { book: st.book, name: st.cust }, tel: !!st.po, onPick: function (b, name) { if (de === st) deSetCust(b, name); } });
   });
   $("deNext").addEventListener("click", function () {
     deKeep();
     const say = function (t) { $("deMsg").textContent = t; };
-    if (de.book == null) { say("지점을 골라 주세요."); return; }   // (장부 19-05) 지점 없이 저장 X
-    if (!de.cust || !de.c) { say("거래처를 골라 주세요."); return; }
+    if (de.book == null || !de.cust || !de.c) { say("거래처를 골라 주세요" + (deMulti(de) ? "(지점도 같이 정해져요)." : ".")); return; }   // (장부 19-05 · 19-08) 지점 · 거래처 없이 저장 X
     //  (장부 19-04) 전화주문: 수량을 안 넣은 품목은 확인 단계에서만 빼요 — 원래 목록(de.items)은 그대로 두고, [돌아가기]하면 다시 보여요 (두 직원 검토)
     const blank = function (it) { return String(it.qty == null ? "" : it.qty).trim() === ""; };
     const use = de.po ? de.items.filter(function (it) { return !blank(it); }) : de.items;
@@ -1563,7 +1623,7 @@ function deConfirm() {
   const past = !de.dateSet && /^\d{4}-\d{2}-\d{2}$/.test(de.date) && de.date < todayStr();   // (장부 19-00) 며칠 지난 초안 — 장부처럼 날짜를 골라야 넘어가요 (Fable 검수)
   const lim = pNum(de.c && de.c.creditLimit), after = de.bal == null || why ? null : de.bal + total;   // 바로 저장이 아니면 결제방법은 장부에서 정해요 — 미수를 미리 더해 보이지 않아요
   sheetSet("<h2>이대로 저장할까요?</h2>" +
-    '<div class="card">' + (de.books && de.books.length > 1 && !de.po ? '<div class="small">지점 <b>' + esc(bookName(de.book)) + "</b>" + (de.bookSet ? "" : ' <span class="tiny muted">(다르면 [돌아가기]에서 바꿔요)</span>') + "</div>" : "") + "<div><b>" + esc(de.cust) + "</b> · " + esc(de.date.slice(5)) + " 배송</div>" +
+    '<div class="card">' + (deMulti(de) ? '<div class="small">지점 <b>' + esc(bookName(de.book)) + "</b>" + (de.bookSet || de.po ? "" : ' <span class="tiny muted">(다르면 [돌아가기] → 거래처 [바꾸기])</span>') + "</div>" : "") + "<div><b>" + esc(de.cust) + "</b> · " + esc(de.date.slice(5)) + " 배송</div>" +
       de.items.map(function (it) { return '<div class="row small" style="margin-top:4px"><span class="grow">' + esc(it.name) + (it.spec ? " " + esc(it.spec) : "") + (it.g ? ' <b style="color:#c62828">(짐작)</b>' : "") + '</span><span class="num">' + esc(String(it.qty)) + " × " + won(it.price) + " = <b>" + won(pRound(pNum(it.qty) * pNum(it.price))) + "</b></span></div>"; }).join("") + "</div>" +
     '<div class="card"><div class="row"><span class="grow">합계</span><b class="num">' + won(total) + "원</b></div>" +
       '<div class="row small"><span class="grow">지금 미수</span><span class="num">' + (de.bal == null ? "—" : pMinus(de.bal) + "원") + "</span></div>" +
@@ -1645,14 +1705,30 @@ async function pKaCard(root, after) {
   $("kaList").querySelectorAll("[data-ka]").forEach(function (el) { el.addEventListener("click", function () { const m = el.querySelector("[data-more]"); if (m) m.classList.toggle("hidden"); }); });
 }
 //  (장부 19-05) 여러 지점 폰 줄이면 고른(또는 정해진) 지점 · 거래처를 줄에 적을 것 { b, cust, by, at } — 장부는 이 지점 장부로 넣어요(piRowBook)
+//   (장부 19-08) 한 지점 폰 문자(설정을 바꾸기 전에 들어온 문자 포함)를 다른 지점으로 넘길 때도 적어요. 그 지점 그대로면 예전처럼 안 적어요
 function dePickOf(st) {
-  if (!st || st.po || !st.books || st.books.length < 2 || st.book == null) return null;
-  return { b: st.book, cust: st.cust, by: me.name, at: new Date().toISOString() };
+  if (!st || st.po || st.book == null) return null;
+  const r = st.r || {}, d = r.data || {}, multi = Array.isArray(d.books) && d.books.length > 1;
+  if (!multi && String(st.book || "") === String(r.book || "")) return null;
+  return { b: String(st.book || ""), cust: st.cust, by: me.name, at: new Date().toISOString() };
+}
+//  고른 지점을 줄에 적을 때 그 줄의 '갈 수 있는 지점'(data.books)에도 넣어요 — 장부(piRowBook) · 폰(pRowBook)은 pick.b 가 그 목록에 있을 때만 믿어요(예전 판도 같은 규칙이라 그대로 통해요)
+function pPickInto(data, r, pick) {
+  if (!pick) return;
+  const had = Array.isArray(data.books) && data.books.length > 1;
+  const cur = Array.isArray(data.books) && data.books.length ? data.books.map(String) : [String((r && r.book) || "")];
+  if (cur.indexOf(String(pick.b)) === -1) cur.push(String(pick.b));
+  data.books = cur;
+  if (!had && cur.length > 1) data.moved = 1;   // 한 지점 폰 문자를 넘긴 것 — 표시(○○ 업무폰 → 지점)에서 '여러 지점 폰'으로 안 보이게
+  data.pick = pick;
+  delete data.needBook;
 }
 //  저장 · 승인이 되면 그 번호 → 지점 · 거래처를 기억(여러 지점 폰만). 못 적어도 저장은 그대로
 function deRemember(r, book, cust) {
   const d = (r && r.data) || {};
-  if (!r || r.kind !== "sms" || !(Array.isArray(d.books) && d.books.length > 1) || book == null || !cust) return;
+  //  (장부 19-08) 한 지점 폰 문자를 다른 지점으로 넘겼을 때도 기억해요(그 폰이 나중에 여러 지점을 받게 되면 서버가 이 기억을 써요)
+  if (!r || r.kind !== "sms" || book == null || !cust) return;
+  if (!(Array.isArray(d.books) && d.books.length > 1) && String(book || "") === String(r.book || "")) return;
   pSbRemember(String(d.sender || ""), book, cust).catch(function () { /* 기억은 다음에 */ });
 }
 //  바로 저장: 번호표 → 그 줄이 아직 기다리나 → 이미 만든 전표가 있나 → 전표 넣기 → 그 줄 승인 표시. "ask" = 다른 곳이 먼저 잡음(한 번 더 누르면 진행)
@@ -1673,7 +1749,7 @@ async function deSave(r, c, dr, force, st) {
   const mark = async function (no, id) {
     const data = Object.assign({}, cur[0].data || {}, { approve: { by: me.name, uid: sess.uid, at: new Date().toISOString(), draft: dr, slip: no, direct: 1 } });
     if (!data.draft) data.draft = Object.assign({}, dr, { byPhone: 1 });
-    if (pick) { data.pick = pick; delete data.needBook; }
+    pPickInto(data, r, pick);
     await api("/rest/v1/phone_inbox?id=eq." + r.id + "&status=eq.wait", { method: "PATCH", headers: { Prefer: "return=minimal" }, body: { status: "ok", done_at: new Date().toISOString(), done_by: me.name + " (폰)", slip_id: id, note: "전표 " + no, data: data } });
   };
   const made = (await api("/rest/v1/slips?select=id,no:data->>no&deleted=eq.false&data->>smsId=eq.pi" + r.id + "&limit=1")) || [];
@@ -1729,9 +1805,36 @@ async function pCutSave(book, h) {
   }
   throw new Error("그 사이 다른 곳에서 지점 설정을 고쳤어요 — 잠깐 뒤 다시 해 주세요.");
 }
+//  (장부 19-08 · 대표님 12-07) 첫 화면의 '문자 하루 기준' — 맡은 지점이 여럿이면 지점마다 한 줄씩(지점마다 시각을 따로 바꿔요). 네 곳이 넘으면 접어 둬요
+let cutOpen = false, cutSeq = 0;
+function cutLines() {
+  const box = $("cutBox");
+  if (!box) return;
+  const seq = ++cutSeq;   // 다시 그리면 늦게 온 앞 답은 버려요
+  const pk = pPickBooks(), b0 = myBook(), books = pk.length ? pk : b0 != null ? [b0] : [], many = books.length > 1, can = pCutCan();
+  if (!books.length) { box.innerHTML = ""; return; }
+  if (books.length > 4 && !cutOpen) {
+    box.innerHTML = '<div class="row" style="gap:6px"><span class="grow muted">문자 하루 기준 — 지점 ' + books.length + '곳(지점마다 따로)</span><button class="btn ghost" type="button" id="cutMore" style="min-height:36px">펼치기</button></div>';
+    $("cutMore").addEventListener("click", function () { cutOpen = true; cutLines(); });
+    return;
+  }
+  box.innerHTML = (many ? '<div class="tiny muted">문자 하루 기준 — 지점마다 따로</div>' : "") + books.map(function (b, i) {
+    return '<div class="row" style="gap:6px;margin-top:' + (i || many ? 4 : 0) + 'px"><span class="grow muted" data-cut="' + i + '">' + (many ? esc(bookName(b)) + " · …" : "문자 하루 기준 …") + "</span>" +
+      (can ? '<button class="btn ghost" type="button" data-cutb="' + i + '" style="min-height:36px"' + (many ? ' aria-label="' + esc(bookName(b)) + ' 하루 기준 바꾸기"' : "") + ">바꾸기</button>" : "") + "</div>"; }).join("") +
+    (books.length > 4 ? '<button class="btn ghost wide" type="button" id="cutLess" style="min-height:36px;margin-top:4px">접기</button>' : "");
+  if ($("cutLess")) $("cutLess").addEventListener("click", function () { cutOpen = false; cutLines(); });
+  box.querySelectorAll("[data-cutb]").forEach(function (el) { el.addEventListener("click", function () { cutSheet(books[Number(el.dataset.cutb)]); }); });
+  books.forEach(function (b, i) {
+    const put = function (t) { const el = box.isConnected && seq === cutSeq ? box.querySelector('[data-cut="' + i + '"]') : null; if (el) el.textContent = t; };
+    pCutLoad(b).then(function (x) {
+      const t = pCutText(x.h) + (x.h ? " — 이 시각 앞 문자는 전날 주문" : " (자정)");
+      put(many ? bookName(b) + " · " + t : "문자 하루 기준 " + t + " · " + bookName(b));
+    }).catch(function () { put((many ? bookName(b) + " · " : "") + "문자 하루 기준을 못 읽었어요"); });
+  });
+}
 async function cutSheet(book0) {
   if (!pCutCan()) return;
-  const books = pBooksMine();
+  const books = pPickBooks().length ? pPickBooks() : pBooksMine();
   if (!books.length) { toast("볼 수 있는 장부가 없어요"); return; }
   let book = books.indexOf(book0) !== -1 ? book0 : books[0];
   const draw = async function () {
@@ -1770,38 +1873,15 @@ async function poCustList(book) {
   }
   return out;
 }
-async function poStart() {
+//  (장부 19-08) 전화주문도 같은 [고르기] — 맡은 지점 전체의 거래처(지점 이름표 · [전체] [지점…] 단추). 고르면 지점 + 거래처가 한 번에 정해져요
+function poStart() {
   if (!canAll()) return;
-  const books = pBooksMine();
-  if (!books.length) { toast("볼 수 있는 장부가 없어요"); return; }
-  //  (장부 19-05) 처음 지점 = 마지막에 고른 지점(초안 · 전화주문) → 보던 장부 → 첫 장부
-  let book = pref.lastBook != null && books.indexOf(pref.lastBook) !== -1 ? pref.lastBook : books.indexOf(myBook()) !== -1 ? myBook() : books[0], list = [];
-  const load = async function () {
-    sheetSet('<div class="empty">거래처를 불러오는 중이에요…</div>');
-    try { list = await poCustList(book); } catch (e) { sheetSet('<h2>불러오지 못했어요</h2><div class="msg err">' + esc(e.message) + '</div><button class="btn wide" type="button" id="poX">닫기</button>'); $("poX").addEventListener("click", closeSheet); return; }
-    sheetSet("<h2>📞 전화주문 전표입력</h2>" +
-      (books.length > 1 ? '<div class="field"><label for="poBook">장부</label><select class="input" id="poBook">' + books.map(function (b) { return '<option value="' + esc(b) + '"' + (b === book ? " selected" : "") + ">" + esc(bookName(b)) + "</option>"; }).join("") + "</select></div>" : "") +
-      '<input class="input" id="poQ" placeholder="거래처 이름 또는 전화번호" autocomplete="off"><div id="poList" style="margin-top:6px"></div>' +
-      '<button class="btn ghost wide" type="button" id="poClose" style="margin-top:8px">닫기</button>');
-    if ($("poBook")) $("poBook").addEventListener("change", function () { book = this.value; pref.lastBook = book; savePref(); load(); });
-    $("poClose").addEventListener("click", closeSheet);
-    const draw = function () {
-      const q = $("poQ").value.trim(), qd = q.replace(/\D/g, "");
-      const hit = function (c) {
-        if (!q) return true;
-        if (c.name.indexOf(q) !== -1) return true;
-        return qd.length >= 3 && (c.tel.replace(/\D/g, "").indexOf(qd) !== -1 || c.mobile.replace(/\D/g, "").indexOf(qd) !== -1);
-      };
-      const l = list.filter(function (c) { return c.group !== "입고처" && hit(c); }).slice(0, 40);
-      $("poList").innerHTML = l.map(function (c, k) { return '<div class="card list-row" data-c="' + k + '" style="display:block;padding:8px"><b>' + esc(c.name) + '</b><div class="tiny muted">' + esc(c.mobile || c.tel || "") + "</div></div>"; }).join("") || '<div class="small muted">없어요</div>';
-      $("poList").querySelectorAll("[data-c]").forEach(function (el) { el.addEventListener("click", function () { poOpen(book, l[Number(el.dataset.c)].name); }); });
-    };
-    $("poQ").addEventListener("input", draw);
-    draw();
-    $("poQ").focus();
-  };
-  openSheet('<div class="empty">불러오는 중이에요…</div>');
-  load();
+  if (!pPickBooks().length) { toast("볼 수 있는 장부가 없어요"); return; }
+  de = null;   // 앞에 보던 초안과 섞이지 않게
+  openSheet("<h2>📞 전화주문 전표입력</h2>" + (pPickBooks().length > 1 ? '<div class="tiny muted">거래처를 고르면 지점도 같이 정해져요.</div>' : "") +
+    '<div id="poBox"></div><button class="btn ghost wide" type="button" id="poClose" style="margin-top:8px">닫기</button>');
+  $("poClose").addEventListener("click", closeSheet);
+  cuPicker($("poBox"), { cur: null, tel: true, onPick: function (b, name) { pref.lastBook = b; savePref(); poOpen(b, name); } });
 }
 async function poOpen(book, name) {
   sheetSet('<div class="empty">' + esc(name) + " — 최근 산 품목을 불러오는 중이에요…</div>");
@@ -1810,7 +1890,7 @@ async function poOpen(book, name) {
   Object.assign(mine, { r: { id: 0, book: book, raw: "", data: {} }, po: { cid: "po" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) }, cust: name, date: todayStr(), items: [],
     miss: 0, weak: false, c: null, hist: {}, bal: null, prods: [], edited: false, d0: {}, dchk: false, dwhy: "", dateSet: false, book: book, books: [], bookSet: false });
   try {
-    await deLoadCust();
+    await deLoadCust(mine);
     if (de !== mine) return;   // 불러오는 사이 다른 창을 열었어요
     if (!de.c) throw new Error("그 거래처를 장부에서 못 찾았어요.");
     de.prods = (await loadProds()).filter(function (p) { return !p.regBook || p.regBook === book; });
