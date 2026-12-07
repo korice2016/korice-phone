@@ -40,6 +40,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 header.top { position: sticky; top: 0; z-index: 20; background: var(--pri); color: #fff; display: flex; align-items: center; gap: 8px; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; }
 header.top h1 { font-size: 18px; margin: 0; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 header.top .who { font-size: 13px; opacity: .9; }
+header.top .who.btnish { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }   /* (19-09) 이름을 누르면 [로그아웃] */
 .fbbtn { border: 0; border-radius: 999px; background: rgba(255,255,255,.2); color: #fff; padding: 8px 14px; font-weight: 700; font-size: 15px; min-height: 40px; }
 main { padding: 12px; max-width: 720px; margin: 0 auto; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 14px; margin-bottom: 10px; }
@@ -186,6 +187,10 @@ function sha256(text) {
 //  · 서버 주소 · 공개 키: 이 폰에만(korice-phone.conn.v1), 처음 한 번 대표님이 넣어요
 //  · 로그인 = 장부 아이디 → "아이디@korice.invalid", 비밀번호 앞에 "korice-pw:" (장부 SRV_PW_HEAD 와 같아야 해요 — 바꾸면 로그인 못 함)
 //  · "이 폰에서 로그인 유지"를 켜면 새로 고침 열쇠(refresh token)만 이 폰에 남겨요(비밀번호는 안 남김)
+//  · (장부 19-09 · 대표님 12-07) 로그인 유지는 처음부터 켜짐 — [로그아웃]을 누르기 전까지 계속(앱을 닫거나 폰을 껐다 켜도).
+//    풀리던 까닭: ① 장부 · 폰의 로그아웃이 서버에 범위 없이 가서 그 사람의 **모든 기기** 로그인을 끊었어요(PC 장부에서 로그아웃하면 한 시간 안에 폰도) → 이제 이 기기만(scope=local)
+//    ② 유지가 처음에 꺼져 있었어요 ③ 앱을 열 때 인터넷이 잠깐 안 되면 저장한 로그인을 지웠어요 → 이제 서버가 '그 열쇠는 끝났어요'(400 · 401)라고 할 때만 지워요
+//    풀리는 때: [로그아웃] · 장부에서 [사용 중지] · 비밀번호를 바꿈(장부가 info.pwVer 번호표를 새로 만들거나 다른 기기 로그인을 끊어요) — 모두 다음에 앱을 열거나 돌아올 때
 // ─────────────────────────────────────────────
 const CONN_KEY = "korice-phone.conn.v1", SESS_KEY = "korice-phone.sess.v1", PREF_KEY = "korice-phone.pref.v1";
 const SRV_MAIL = "korice.invalid", SRV_PW_HEAD = "korice-pw:";
@@ -193,6 +198,8 @@ let conn = loadLocal(CONN_KEY, null);
 let sess = null;          // { access, refresh, exp, uid }
 let me = null;            // 서버 staff 줄 { uid, login_id, name, role, info, active }
 let pref = loadLocal(PREF_KEY, {}) || {};
+//  (19-09) 처음값 = 유지. 예전 판에서 체크칸을 안 켜고 로그인한 폰은 keep:false 가 저장돼 있어서 — 이 판에서 한 번만 켜 줘요(그 뒤 사람이 끄면 그대로)
+if (pref.keepV !== 1) { pref.keep = true; pref.keepV = 1; try { localStorage.setItem(PREF_KEY, JSON.stringify(pref)); } catch (e) { /* 그대로 */ } }
 function savePref() { saveLocal(PREF_KEY, pref); }
 function srvEmail(id) {
   const s = String(id).trim().toLowerCase();
@@ -214,8 +221,38 @@ function refresh() {
   const s0 = sess;
   refreshing = api("/auth/v1/token?grant_type=refresh_token", { method: "POST", noAuth: true, body: { refresh_token: s0.refresh } })
     .then(function (d) { if (sess === s0) takeSession(d); })
+    .catch(async function (e) {
+      if (sess !== s0 || !tokenDead(e)) throw e;   // 끊김 · 5xx · 429 · 원인을 모르는 것은 로그인을 그대로 두고 다음에 다시
+      //  (교차검증) 다른 창(탭)이 먼저 새 열쇠를 받아 저장했으면 — 내 옛 열쇠만 끝난 것. 저장된 새 열쇠로 한 번 더
+      const st = loadLocal(SESS_KEY, null);
+      if (st && st.refresh && st.refresh !== s0.refresh && !s0.retried) {
+        sess = Object.assign({}, s0, { refresh: st.refresh, retried: true, pwVer: st.pwVer !== undefined ? st.pwVer : s0.pwVer });
+        refreshing = null;
+        return refresh();
+      }
+      sessGone(); e.gone = true;
+      throw e;
+    })
     .finally(function () { refreshing = null; });
   return refreshing;
+}
+//  (19-09 · 교차검증) 서버가 '그 로그인 열쇠는 끝났어요'라고 분명히 말한 때만 — GoTrue 의 400/401 + invalid_grant · refresh token · session 오류
+function tokenDead(e) {
+  if (!e || (e.status !== 400 && e.status !== 401)) return false;
+  const b = e.body || {};
+  return b.error === "invalid_grant" || /refresh[_ ]token|session_not_found|session_expired|invalid refresh/i.test([b.error_code, b.code, b.msg, b.message, b.error_description].join(" "));
+}
+//  다른 창(탭)에서 [로그아웃]하면 이 창도 — 저장한 로그인이 지워진 것을 보고 로그인 화면으로(서버에는 다시 안 보냄)
+window.addEventListener("storage", function (ev) {
+  if (ev.key !== SESS_KEY || ev.newValue || !sess || !pref.keep) return;
+  sess = null; me = null;
+  drawLogin("다른 창에서 로그아웃했어요.");
+});
+//  로그인이 끝났을 때(열쇠가 끝남 · 사용 중지 · 비밀번호 바뀜) — 저장한 로그인을 지우고 로그인 화면으로
+function sessGone(msg) {
+  sess = null; me = null;
+  try { localStorage.removeItem(SESS_KEY); } catch (e) { /* 그대로 */ }
+  setTimeout(function () { if (!sess) drawLogin(msg || "로그인이 풀렸어요 — 다시 로그인해 주세요. (비밀번호를 바꿨거나 다른 곳에서 로그아웃했을 수 있어요)"); }, 0);
 }
 async function api(path, opt) {
   opt = opt || {};
@@ -233,24 +270,54 @@ async function api(path, opt) {
     const raw = data && typeof data === "object" ? (data.msg || data.message || data.error_description || data.error || "") : String(text || "");
     const er = new Error(errText(res.status, raw + (data && data.code ? " " + data.code : "")));
     er.status = res.status; er.code = data && data.code;
+    er.body = data && typeof data === "object" ? data : null;   // (19-09) 로그인 열쇠가 정말 끝났는지(invalid_grant 등) 볼 때
     throw er;
   }
   return data;
 }
 function rpc(name, args) { return api("/rest/v1/rpc/" + name, { method: "POST", body: args || {} }); }
-function takeSession(d) {
-  sess = { access: d.access_token, refresh: d.refresh_token, exp: Date.now() + (Number(d.expires_in) || 3600) * 1000, uid: d.user && d.user.id };
-  if (pref.keep) saveLocal(SESS_KEY, { url: conn.url, refresh: sess.refresh, uid: sess.uid });
+//  pwVer = 비밀번호로 들어왔을 때 그 사원의 비밀번호 번호표(장부가 비밀번호를 바꿀 때마다 새로 만들어 staff.info.pwVer 에) — 시각이 아니라 번호로 견줘요(PC · 폰 시계가 달라도 안 틀리게)
+function takeSession(d, fresh) {
+  const prev = sess;
+  sess = { access: d.access_token, refresh: d.refresh_token, exp: Date.now() + (Number(d.expires_in) || 3600) * 1000, uid: d.user && d.user.id,
+    loginAt: fresh ? new Date().toISOString() : (prev && prev.loginAt) || "", pwVer: fresh ? undefined : prev ? prev.pwVer : undefined };
+  sessSave();
+}
+function sessSave() {
+  if (!sess) return;
+  if (pref.keep) saveLocal(SESS_KEY, { url: conn.url, refresh: sess.refresh, uid: sess.uid, loginAt: sess.loginAt, pwVer: sess.pwVer });
+  else { try { localStorage.removeItem(SESS_KEY); } catch (e) { /* 그대로 */ } }   // (교차검증) 유지를 끄고 들어오면 예전에 남긴 것도 지워요
 }
 async function signIn(id, pw) {
   const d = await api("/auth/v1/token?grant_type=password", { method: "POST", noAuth: true, body: { email: srvEmail(id), password: SRV_PW_HEAD + String(pw == null ? "" : pw) } });
-  takeSession(d);
+  sess = null;
+  takeSession(d, true);
 }
 function signOut() {
-  if (sess) api("/auth/v1/logout", { method: "POST" }).catch(function () {});
+  //  (19-09) 이 폰만 로그아웃(scope=local) — 범위 없이 보내면 서버가 그 사람의 PC 장부 로그인까지 모두 끊어요
+  if (sess) api("/auth/v1/logout?scope=local", { method: "POST" }).catch(function () {});
   sess = null; me = null;
   try { localStorage.removeItem(SESS_KEY); } catch (e) { /* 그대로 */ }
 }
+//  (19-09) 사용 중지 · 비밀번호 바뀜 — 들어올 때와 앱으로 돌아올 때(10분에 한 번) 봐요
+//   처음(비밀번호로 막 들어왔거나 · 예전 판에서 유지하던 로그인)은 지금 번호표를 기억만 하고, 그 뒤 번호표가 달라지면 다시 로그인
+function pwChanged(w) {
+  const v = String((w && w.info && w.info.pwVer) || "");
+  if (!sess) return false;
+  if (sess.pwVer === undefined) { sess.pwVer = v; sessSave(); return false; }
+  return String(sess.pwVer) !== v;
+}
+let meChecked = 0;
+document.addEventListener("visibilitychange", async function () {
+  if (document.hidden || !sess || !me || Date.now() - meChecked < 600000) return;
+  meChecked = Date.now();
+  const s0 = sess;
+  let w = null;
+  try { w = await rpc("whoami"); } catch (e) { return; }   // 인터넷이 안 되거나 열쇠가 끝났으면(refresh 가 이미 로그인 화면으로) 그대로
+  if (!sess || sess.uid !== s0.uid || !w || w.uid !== s0.uid) return;   // (교차검증) 기다리는 사이 로그아웃 · 다른 아이디로 들어왔으면 그만
+  if (!w.active) { signOut(); drawLogin("사용이 멈춘 아이디예요."); return; }
+  if (pwChanged(w)) { signOut(); drawLogin("비밀번호가 바뀌었어요 — 새 비밀번호로 다시 로그인해 주세요."); return; }
+});
 // meta 한 칸 읽기 (settings · routeMemo · custShip · geoCache · bossTodo · feedback …)
 async function metaGet(key) {
   const rows = await api("/rest/v1/meta?select=value,updated_at&key=eq." + encodeURIComponent(key));
@@ -345,14 +412,27 @@ function drawConnect() {
     conn = { url: url, key: key }; saveLocal(CONN_KEY, conn); drawLogin();
   });
 }
+//  (19-09 · 써니 12-07) [로그아웃]이 잘 보이게 — 위 이름을 누르면 내 정보 · 로그인 유지 · [로그아웃]
+function openMe() {
+  if (!me || !sess) return;
+  openSheet("<h2>" + esc(me.name) + "</h2>" + '<div class="small muted">' + esc(me.login_id || "") + " · " + esc(me.role || "") + "</div>" +
+    '<div class="card" style="margin-top:10px"><div class="small">' + (loadLocal(SESS_KEY, null) ? "✓ 이 폰에서 로그인 유지 중 — [로그아웃]을 누르기 전까지 계속 들어와 있어요." : "이 폰은 앱을 닫으면 로그아웃돼요(로그인 유지 꺼짐).") + "</div>" +
+    '<div class="tiny muted" style="margin-top:4px">들어온 때 ' + esc(sess.loginAt ? mdhm(sess.loginAt) : "—") + " · 폰 화면 잠금은 꼭 켜 두세요.</div></div>" +
+    '<div class="seg" style="margin-top:8px"><button class="btn ghost" type="button" id="meX">닫기</button><button class="btn bad" type="button" id="meOut">로그아웃</button></div>');
+  $("meX").addEventListener("click", closeSheet);
+  $("meOut").addEventListener("click", function () { closeSheet(); signOut(); drawLogin("로그아웃했어요."); });
+}
+$("topWho").addEventListener("click", openMe);
+$("topWho").addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openMe(); } });
 function drawLogin(msg) {
   $("topTitle").textContent = "코라이스 업무폰";
   $("topWho").textContent = "";
+  $("topWho").classList.remove("btnish"); $("topWho").removeAttribute("role"); $("topWho").removeAttribute("tabindex"); $("topWho").removeAttribute("aria-label");
   $("tabs").classList.add("hidden"); $("fbBtn").classList.add("hidden");
   $("main").innerHTML = '<div class="card"><h2 style="margin-top:0">로그인</h2><p class="small muted">장부와 같은 아이디 · 비밀번호예요.</p>' +
     '<div class="field"><label for="lId">아이디</label><input class="input" id="lId" autocomplete="username" autocapitalize="off" value="' + esc(pref.lastId || "") + '"></div>' +
     '<div class="field"><label for="lPw">비밀번호</label><input class="input" id="lPw" type="password" autocomplete="current-password"></div>' +
-    '<label class="tog"><input type="checkbox" id="lKeep"' + (pref.keep ? " checked" : "") + '> 이 폰에서 로그인 유지 (내 폰일 때만)</label>' +
+    '<label class="tog"><input type="checkbox" id="lKeep"' + (pref.keep ? " checked" : "") + '> 이 폰에서 로그인 유지 — [로그아웃]을 누르기 전까지 (내 폰일 때만)</label>' +
     '<button class="btn wide" type="button" id="lGo">들어가기</button><div class="msg err" id="lMsg">' + esc(msg || "") + "</div>" +
     '<p class="tiny muted" style="margin-top:14px">서버를 바꾸려면 <a href="#" id="lConn">서버 주소 다시 넣기</a></p></div>';
   const goLogin = async function () {
@@ -373,10 +453,13 @@ async function afterLogin() {
   if (!w || !w.uid) { signOut(); drawLogin("서버 계정은 있지만 사원으로 등록되지 않았어요. 대표님께 부탁해 주세요."); return; }
   if (!w.active) { signOut(); drawLogin("사용이 멈춘 아이디예요."); return; }
   if (w.role === "재고조회전용") { signOut(); drawLogin("이 아이디는 업무폰을 쓸 수 없어요(재고 조회 전용)."); return; }
+  if (pwChanged(w)) { signOut(); drawLogin("비밀번호가 바뀌었어요 — 새 비밀번호로 다시 로그인해 주세요."); return; }   // (19-09)
+  meChecked = Date.now();
   me = w;
   try { settings = (await metaGet("settings")) || {}; } catch (e) { settings = {}; }
   try { branches = (await metaGet("branches")) || []; } catch (e) { branches = []; }
-  $("topWho").textContent = me.name + " · " + (roleKey() === "boss" ? "대표" : roleKey() === "mgr" ? "팀장" : "배송");
+  $("topWho").textContent = me.name + " · " + (roleKey() === "boss" ? "대표" : roleKey() === "mgr" ? "팀장" : "배송") + " ▾";
+  $("topWho").classList.add("btnish"); $("topWho").setAttribute("role", "button"); $("topWho").setAttribute("tabindex", "0"); $("topWho").setAttribute("aria-label", me.name + " — 눌러서 로그아웃");
   $("topTitle").textContent = "코라이스 업무폰";
   const t = tabsFor();
   refreshInboxCount();
@@ -386,10 +469,23 @@ async function boot() {
   if (!conn || !conn.url) { drawConnect(); return; }
   const kept = loadLocal(SESS_KEY, null);
   if (kept && kept.url === conn.url && kept.refresh) {
-    try { sess = { access: "", refresh: kept.refresh, exp: 0, uid: kept.uid }; await refresh(); await afterLogin(); return; }
-    catch (e) { sess = null; try { localStorage.removeItem(SESS_KEY); } catch (x) { /* 그대로 */ } }
+    try { sess = { access: "", refresh: kept.refresh, exp: 0, uid: kept.uid, loginAt: kept.loginAt || "", pwVer: kept.pwVer }; await refresh(); await afterLogin(); return; }
+    catch (e) {
+      if (e.gone) return;   // 열쇠가 끝났어요 — refresh 가 이미 지우고 로그인 화면으로
+      //  (19-09 · 교차검증) 그 밖(인터넷 끊김 · 서버 바쁨 · 429 · 원인 모름)은 저장한 로그인을 지우지 않고 [다시 시도]
+      drawRetry(e); return;
+    }
   }
   drawLogin();
+}
+function drawRetry(e) {
+  $("topTitle").textContent = "코라이스 업무폰";
+  $("tabs").classList.add("hidden"); $("fbBtn").classList.add("hidden");
+  $("main").innerHTML = '<div class="card"><h2 style="margin-top:0">서버에 연결하지 못했어요</h2><p class="small">' + esc((e && e.message) || "") + "</p>" +
+    '<p class="small muted">로그인은 그대로 있어요 — 인터넷이 되면 [다시 시도]를 눌러 주세요.</p><button class="btn wide" type="button" id="rtGo">다시 시도</button>' +
+    '<p class="tiny muted" style="margin-top:14px"><a href="#" id="rtOut">로그아웃하고 다른 아이디로</a></p></div>';
+  $("rtGo").addEventListener("click", function () { $("rtGo").disabled = true; sess = null; boot(); });
+  $("rtOut").addEventListener("click", function (x) { x.preventDefault(); signOut(); drawLogin("로그아웃했어요."); });
 }
 
 // ─────────────────────────────────────────────
@@ -1027,7 +1123,7 @@ function smsDraftHtml(r) {
   if (!dr) return "";
   //  (장부 18-095) 매출 초안은 단가를 장부가 정해요 — 단가가 없으면 수량만
   //  (장부 18-107) it.g = 장부가 '그 거래처가 최근에 산 품목'으로 짐작한 줄 · dr.miss = 못 읽은 품목 말의 수
-  const its = (dr.items || []).map(function (it) { return "<div>" + esc(it.name) + (it.spec ? " " + esc(it.spec) : "") + ' <b class="num">' + esc(String(it.qty)) + "</b>" + (Number(it.price) > 0 ? " × " + won(it.price) : "") + (it.g ? ' <b style="color:#c62828">(짐작)</b>' : "") + "</div>"; }).join("") +
+  const its = (dr.items || []).map(function (it) { return "<div>" + esc(it.name) + (it.spec ? " " + esc(it.spec) : "") + ' <b class="num">' + esc(String(it.qty)) + "</b>" + (Number(it.price) > 0 ? " × " + won(it.price) : "") + (it.g ? ' <b style="color:#c62828">(짐작)</b>' : "") + (it.rs ? ' <span class="tiny muted">(최근매출가)</span>' : "") + (it.np && !(Number(it.price) > 0) ? ' <b style="color:#c62828">(단가를 넣어 주세요)</b>' : "") + "</div>"; }).join("") +
     ((dr.items || []).some(function (it) { return it.g; }) ? '<div style="color:#c62828">⚠ (짐작) = 이 거래처가 최근에 산 품목으로 맞춘 것 — 문자와 견줘 보세요</div>' : "") +
     (dr.weak ? '<div style="color:#c62828">⚠ 일부 품목의 지난 가격을 다 못 읽었어요 — 단가를 봐 주세요</div>' : "") +
     ((dr.items || []).length && Number(dr.miss) > 0 ? '<div style="color:#c62828">⚠ 못 읽은 품목 말이 ' + Number(dr.miss) + "개 있어요 — 승인해도 장부에서 한 번 더 확인해요</div>" : "");
@@ -1314,7 +1410,46 @@ function pGradePrice(p, c) {
   if (c && pNum(c.discount) > 0) v = Math.round(v * (100 - pNum(c.discount)) / 100 / 10) * 10;
   return v;
 }
-function pPrice(p, c, hist) { const h = hist && hist[p.code]; return h ? h.price : pGradePrice(p, c); }   // 이 거래처 지난 가격 → 없으면 등급가
+//  이 거래처 지난 가격 → 없으면 등급가. (장부 19-11 · 대표님 12-07) rec = 그 지점의 최근매출가 표(pBookRecent — 지점 · 대리점 장부일 때만):
+//   지점에서는 등급가(= 본점 출고가 기반 = 지점 원가) 대신 최근매출가 → 없으면 0(사람이 단가를 넣어요). 장부 defaultPrice 와 같은 규칙(바꾸면 같이)
+function pPrice(p, c, hist, rec) {
+  const h = hist && hist[p.code];
+  if (h) return h.price;
+  if (rec) return rec[p.code] ? rec[p.code].price : 0;
+  return pGradePrice(p, c);
+}
+//  그 지점 장부에서 제품마다 가장 최근에 판 단가(매출 · 수량 > 0 · 단가 > 0 · 같은 전표면 뒤 줄) — 장부 재고관리 '최근매출가'(recentSale03)와 같은 값. 본점이면 null(예전 규칙)
+const pRecMemo = {};
+async function pBookRecent(book) {
+  if (!book) return null;
+  if (pRecMemo[book] && Date.now() - pRecMemo[book].t < 120000) return pRecMemo[book].m;
+  //  1,000장씩 3번(3,000장)까지 — 바쁜 지점은 1,000장이 스무 날쯤이라 장부와 값이 어긋나지 않게 (두 직원 검토)
+  let rows = [];
+  for (let off = 0; off < 3000; off += 1000) {
+    const part = (await api("/rest/v1/slips?select=data&deleted=eq.false&kind=eq." + pEnc("매출") + pBookQ(book) + "&order=date.desc,id.desc&limit=1000&offset=" + off)) || [];
+    rows = rows.concat(part);
+    if (part.length < 1000) break;
+  }
+  const m = Object.create(null);
+  rows.forEach(function (r) {
+    const s = r.data || {};
+    if (s.link && s.link.from) return;
+    const its = Array.isArray(s.items) ? s.items : [];
+    for (let i = its.length - 1; i >= 0; i--) {
+      const it = its[i], code = String((it && it.code) || "").trim();
+      if (!code || !(pNum(it.qty) > 0) || !(pNum(it.price) > 0) || m[code]) continue;
+      m[code] = { price: pNum(it.price), date: String(s.date || "") };
+    }
+  });
+  pRecMemo[book] = { t: Date.now(), m: m };
+  return m;
+}
+//  초안 줄 옆 작은 표시 — (최근매출가) / (단가를 넣어 주세요)
+function pPriceTag(st, it) {
+  if (!st || !st.rec || (st.hist && st.hist[it.code])) return "";
+  if (!(pNum(it.price) > 0)) return ' <b style="color:#c62828">(단가를 넣어 주세요)</b>';
+  return st.rec[it.code] && pNum(it.price) === st.rec[it.code].price ? ' <span class="tiny muted">(최근매출가 · ' + esc(String(st.rec[it.code].date || "").slice(5)) + ")</span>" : "";   // 날짜 — 옛날 값이면 알아보게 (안티그래비티 검토)
+}
 function pDirectOn() { const p = settings && settings.phone && settings.phone.direct; return !(p && p.on === false); }
 function pLocked(d) { const f = (settings && settings.features) || {}; return f.lock !== false && !!(settings && settings.lockDate) && !!d && d <= settings.lockDate; }
 function pNewId() { return Date.now() * 100 + Math.floor(Math.random() * 100); }
@@ -1333,6 +1468,7 @@ async function pSaveSlip(book, s) {   // 전표번호(그날 번호표) 받고 �
   if (!(Number(n) >= 1)) throw new Error("전표번호를 받지 못했어요.");
   s.no = s.date.replace(/-/g, "") + "-" + String(Number(n)).padStart(3, "0");
   await api("/rest/v1/slips", { method: "POST", headers: { Prefer: "return=minimal" }, body: [{ id: s.id, kind: s.kind, date: s.date, staff_id: sess.uid, data: s, deleted: false }] });
+  if (s.kind === "매출") delete pRecMemo[book || ""];   // (19-11) 방금 판 단가가 다음 주문의 최근매출가에 바로 들어가게 (안티그래비티 검토)
   return s;
 }
 function pSlipBase(book) {
@@ -1435,12 +1571,12 @@ async function deSetCust(b, name) {
   if (st.po) { pref.lastBook = b; savePref(); poOpen(b, name); return; }
   sheetSet('<div class="empty">' + esc((moved ? bookName(b) + " · " : "") + name) + " — 가격을 불러오는 중이에요…</div>");
   //  (교차검증) 새 자료를 따로 받아 두었다가 다 받은 뒤 한 번에 바꿔요 — 기다리는 사이 초안은 예전 그대로(창을 닫았거나 다른 초안을 열었으면 아무것도 안 바꿔요)
-  let c = null, list = [], prods = st.prods;
+  let c = null, list = [], prods = st.prods, rec = st.rec;
   try {
     c = await pCust(b, name);
     if (!c) throw new Error("그 거래처를 장부에서 못 찾았어요.");
     list = await pCustSlips(b, name);
-    if (moved) prods = (await loadProds()).filter(function (p) { return !p.regBook || p.regBook === b; });
+    if (moved) { prods = (await loadProds()).filter(function (p) { return !p.regBook || p.regBook === b; }); rec = await pBookRecent(b); }   // (19-11) 새 지점의 최근매출가 표
   } catch (e) {
     if (de !== st || !$("sheetBg")) return;
     toast("거래처를 그대로 뒀어요 — " + e.message);
@@ -1448,12 +1584,12 @@ async function deSetCust(b, name) {
     return;
   }
   if (de !== st || !$("sheetBg")) return;
-  st.book = b; st.cust = name; st.c = c; st.hist = pHist(list); st.bal = pBalance(c, list); st.prods = prods;
+  st.book = b; st.cust = name; st.c = c; st.hist = pHist(list); st.bal = pBalance(c, list); st.prods = prods; st.rec = rec;
   if (moved) st.bookSet = true;
   const gone = [];
   if (moved) st.items = st.items.filter(function (it) { const ok = !it.code || prods.some(function (x) { return x.code === it.code; }); if (!ok) gone.push(it.name || it.code); return ok; });
   let ch = 0;
-  st.items.forEach(function (it) { const p = prods.find(function (x) { return x.code === it.code; }); if (!p) return; const v = pPrice(p, st.c, st.hist); if (v !== pNum(it.price)) { it.price = v; ch++; } });
+  st.items.forEach(function (it) { const p = prods.find(function (x) { return x.code === it.code; }); if (!p) return; const v = pPrice(p, st.c, st.hist, st.rec); if (v !== pNum(it.price)) { it.price = v; ch++; } });
   st.edited = true;
   st.goneNote = gone.length ? bookName(b) + " 에 없는 품목은 뺐어요: " + gone.join(", ") : "";   // 창 안에도 남겨요(잠깐 뜨는 알림만으로는 놓치기 쉬워서)
   pref.lastBook = b; savePref();
@@ -1480,12 +1616,13 @@ async function openDraftEdit(r, toConfirm) {
     await deLoadProds(st0);
     if (de !== st0 || !$("sheetBg")) return;   // (교차검증) 기다리는 사이 창을 닫았거나 다른 초안을 열었으면 그만
   } catch (e) { if (de !== st0 || !$("sheetBg")) return; sheetSet('<h2>불러오지 못했어요</h2><div class="msg err">' + esc(e.message) + '</div><button class="btn wide" type="button" id="deX">닫기</button>'); $("deX").addEventListener("click", closeSheet); return; }
-  if (toConfirm && de.cust && de.c && de.items.length) deConfirm(); else deDraw();
+  if (toConfirm && de.cust && de.c && de.items.length && de.items.every(function (it) { return pNum(it.price) > 0; })) deConfirm(); else deDraw();   // (19-11) 단가가 빈 줄이 있으면 고치는 화면으로
 }
 async function deLoadProds(st) {
   st = st || de;
   const all = await loadProds(), book = st.book;
   st.prods = book == null ? [] : all.filter(function (p) { return !p.regBook || p.regBook === book; });
+  st.rec = book == null ? null : await pBookRecent(book);   // (19-11) 지점이면 최근매출가 표
 }
 //  (장부 19-08) 19-05 의 따로 있던 [지점 고르기] 단추(dePickBook)는 없앴어요 — 지점은 거래처 [고르기]에서 같이 정해요(deSetCust)
 //  초안 위 '보낸 번호 · 장부 거래처 이름' (문자 넘기는 앱은 번호만 보내요 — 연락처 이름은 못 받아요)
@@ -1531,8 +1668,8 @@ function deLive() {   // 치는 동안 줄 금액 · 합계만 다시
 function deDraw() {
   const r = de.r, tmr = ymd(new Date(Date.now() + 864e5)), td = todayStr();
   const rows = de.items.length ? de.items.map(function (it, k) {
-    return '<div class="card" style="padding:8px;margin:6px 0"><div class="row"><span class="grow small"><b>' + esc(it.name) + "</b>" + (it.spec ? " " + esc(it.spec) : "") + (it.g ? ' <b style="color:#c62828">(짐작)</b>' : "") + '</span><button class="btn ghost" type="button" data-rm="' + k + '" style="min-height:36px" aria-label="이 품목 빼기">✕</button></div>' +
-      '<div class="row" style="gap:6px;margin-top:4px"><input class="input num" id="deq' + k + '" inputmode="decimal" autocomplete="off" style="width:84px" value="' + esc(String(it.qty)) + '" aria-label="수량"><span>×</span><input class="input num" id="dep' + k + '" inputmode="numeric" autocomplete="off" style="flex:1;min-width:0" value="' + esc(String(pNum(it.price))) + '" aria-label="단가"><span class="num small" id="del' + k + '" style="min-width:84px;text-align:right"></span></div></div>';
+    return '<div class="card" style="padding:8px;margin:6px 0"><div class="row"><span class="grow small"><b>' + esc(it.name) + "</b>" + (it.spec ? " " + esc(it.spec) : "") + (it.g ? ' <b style="color:#c62828">(짐작)</b>' : "") + pPriceTag(de, it) + '</span><button class="btn ghost" type="button" data-rm="' + k + '" style="min-height:36px" aria-label="이 품목 빼기">✕</button></div>' +
+      '<div class="row" style="gap:6px;margin-top:4px"><input class="input num" id="deq' + k + '" inputmode="decimal" autocomplete="off" style="width:84px" value="' + esc(String(it.qty)) + '" aria-label="수량"><span>×</span><input class="input num" id="dep' + k + '" inputmode="numeric" autocomplete="off" style="flex:1;min-width:0" value="' + (pNum(it.price) > 0 ? esc(String(pNum(it.price))) : "") + '" placeholder="단가" aria-label="단가"><span class="num small" id="del' + k + '" style="min-width:84px;text-align:right"></span></div></div>';
   }).join("") : '<div class="small muted">품목이 없어요 — 아래에서 골라 넣어요</div>';
   const used = {}; de.items.forEach(function (it) { used[it.code] = 1; });
   const hl = Object.keys(de.hist).map(function (k) { return de.hist[k]; }).filter(function (h) { return !used[h.code]; }).sort(function (a, b) { return a.key < b.key ? 1 : -1; }).slice(0, 14);
@@ -1565,14 +1702,15 @@ function deDraw() {
   const addProd = function (p) {
     deKeep();
     if (de.items.some(function (it) { return it.code === p.code; })) { toast("이미 들어 있는 품목이에요 — 수량을 고쳐요"); return; }
-    de.items.push({ name: p.name, spec: p.spec || "", code: p.code, unit: p.unit || "", qty: 1, price: pPrice(p, de.c, de.hist) });
+    de.items.push({ name: p.name, spec: p.spec || "", code: p.code, unit: p.unit || "", qty: 1, price: pPrice(p, de.c, de.hist, de.rec) });
+    if (!(pNum(de.items[de.items.length - 1].price) > 0)) toast(p.name + " — 이 지점에서 처음 파는 제품이라 최근매출가가 없어요. 단가를 넣어 주세요");   // (19-11)
     de.edited = true; deDraw();
   };
   root.querySelectorAll("[data-hc]").forEach(function (b) { b.addEventListener("click", function () { const h = de.hist[b.dataset.hc]; const p = de.prods.find(function (x) { return x.code === h.code; }); if (!p) { toast("지금은 팔지 않는 품목이에요"); return; } addProd(p); }); });
   const hits = function () {
     const q = $("deQ").value.trim();
     const l = q ? de.prods.filter(function (p) { return p.name.indexOf(q) !== -1 || p.spec.indexOf(q) !== -1; }).slice(0, 20) : [];
-    $("deHits").innerHTML = l.map(function (p, k) { return '<div class="card list-row small" data-h="' + k + '" style="display:block;padding:8px">' + esc(p.name) + (p.spec ? ' <span class="muted">' + esc(p.spec) + "</span>" : "") + ' <span class="num muted">' + won(pPrice(p, de.c, de.hist)) + "</span></div>"; }).join("") || (q ? '<div class="small muted">찾는 품목이 없어요</div>' : "");
+    $("deHits").innerHTML = l.map(function (p, k) { return '<div class="card list-row small" data-h="' + k + '" style="display:block;padding:8px">' + esc(p.name) + (p.spec ? ' <span class="muted">' + esc(p.spec) + "</span>" : "") + ' <span class="num muted">' + (function (v) { return v > 0 ? won(v) : "단가 없음"; })(pPrice(p, de.c, de.hist, de.rec)) + "</span></div>"; }).join("") || (q ? '<div class="small muted">찾는 품목이 없어요</div>' : "");
     $("deHits").querySelectorAll("[data-h]").forEach(function (el) { el.addEventListener("click", function () { addProd(l[Number(el.dataset.h)]); }); });
   };
   $("deQ").addEventListener("input", hits);
@@ -1624,7 +1762,7 @@ function deConfirm() {
   const lim = pNum(de.c && de.c.creditLimit), after = de.bal == null || why ? null : de.bal + total;   // 바로 저장이 아니면 결제방법은 장부에서 정해요 — 미수를 미리 더해 보이지 않아요
   sheetSet("<h2>이대로 저장할까요?</h2>" +
     '<div class="card">' + (deMulti(de) ? '<div class="small">지점 <b>' + esc(bookName(de.book)) + "</b>" + (de.bookSet || de.po ? "" : ' <span class="tiny muted">(다르면 [돌아가기] → 거래처 [바꾸기])</span>') + "</div>" : "") + "<div><b>" + esc(de.cust) + "</b> · " + esc(de.date.slice(5)) + " 배송</div>" +
-      de.items.map(function (it) { return '<div class="row small" style="margin-top:4px"><span class="grow">' + esc(it.name) + (it.spec ? " " + esc(it.spec) : "") + (it.g ? ' <b style="color:#c62828">(짐작)</b>' : "") + '</span><span class="num">' + esc(String(it.qty)) + " × " + won(it.price) + " = <b>" + won(pRound(pNum(it.qty) * pNum(it.price))) + "</b></span></div>"; }).join("") + "</div>" +
+      de.items.map(function (it) { return '<div class="row small" style="margin-top:4px"><span class="grow">' + esc(it.name) + (it.spec ? " " + esc(it.spec) : "") + (it.g ? ' <b style="color:#c62828">(짐작)</b>' : "") + pPriceTag(de, it) + '</span><span class="num">' + esc(String(it.qty)) + " × " + won(it.price) + " = <b>" + won(pRound(pNum(it.qty) * pNum(it.price))) + "</b></span></div>"; }).join("") + "</div>" +
     '<div class="card"><div class="row"><span class="grow">합계</span><b class="num">' + won(total) + "원</b></div>" +
       '<div class="row small"><span class="grow">지금 미수</span><span class="num">' + (de.bal == null ? "—" : pMinus(de.bal) + "원") + "</span></div>" +
       '<div class="row"><span class="grow">저장 뒤 미수</span><b class="num">' + (why ? "— (장부에서 정해요)" : after == null ? "—" : pMinus(after) + "원") + "</b></div>" +
@@ -1654,6 +1792,8 @@ function deConfirm() {
       if (!(await pDupGate(r, dr, btn, why ? (st.po ? "초안 보내기" : "승인") : "저장"))) return;   // (장부 18-125) 같은 날 이 거래처 전표가 있으면 한 번 더 묻기
       if (why && st.po) { if (await poSendDraft(st, dr)) { closeSheet(); go("inbox"); } else { btn.disabled = false; } return; }   // (장부 19-04) 전화주문은 매출 초안으로(장부가 넣어요) — 보내기에 실패하면 창을 그대로 둬요
       if (why) { closeSheet(); await smsApprove(r, dr, false, dePickOf(st)); return; }
+      //  (장부 19-11) 마지막 방어 — 바로 저장하는 전표에 단가 0 줄이 있으면 안 넣어요(어느 길로 왔든) (두 직원 검토)
+      { const z = (dr.items || []).filter(function (it) { return !(pNum(it.price) > 0); }); if (z.length) { say(z.map(function (it) { return it.name; }).join(", ") + " — 단가를 넣어 주세요([돌아가기]로 고쳐요)."); btn.disabled = false; return; } }
       const res = st.po ? await poSave(st, st.c, dr) : await deSave(r, st.c, dr, force, st);
       if (res === "ask") { force = true; say("다른 곳(장부 · 다른 폰)에서 이 문자를 넣는 중일 수 있어요. 잠깐 뒤 [새로]를 눌러 보고, 그대로 남아 있으면 [저장]을 한 번 더 눌러 주세요."); btn.disabled = false; return; }
       closeSheet(); go("inbox");
@@ -1894,6 +2034,8 @@ async function poOpen(book, name) {
     if (de !== mine) return;   // 불러오는 사이 다른 창을 열었어요
     if (!de.c) throw new Error("그 거래처를 장부에서 못 찾았어요.");
     de.prods = (await loadProds()).filter(function (p) { return !p.regBook || p.regBook === book; });
+    de.rec = await pBookRecent(book);   // (19-11) 지점이면 최근매출가 표
+    if (de !== mine) return;
     let cut = 0;
     let cutBad = false;
     try { cut = (await pCutLoad(book, true)).h; } catch (e) { cut = 0; cutBad = true; }   // 날짜를 채울 때는 늘 최신 값으로
@@ -1904,7 +2046,7 @@ async function poOpen(book, name) {
     //  그 거래처가 최근 산 품목(가장 최근 것부터 12개 — 지금 파는 품목만) — 수량은 비워 둬요
     Object.keys(de.hist).map(function (k) { return de.hist[k]; }).sort(function (a, b) { return a.key < b.key ? 1 : -1; })
       .map(function (h) { return de.prods.find(function (x) { return x.code === h.code; }); }).filter(Boolean).slice(0, 12).forEach(function (p) {
-        de.items.push({ name: p.name, spec: p.spec || "", code: p.code, unit: p.unit || "", qty: "", price: pPrice(p, de.c, de.hist) });
+        de.items.push({ name: p.name, spec: p.spec || "", code: p.code, unit: p.unit || "", qty: "", price: pPrice(p, de.c, de.hist, de.rec) });
       });
   } catch (e) { if (de !== mine) return; sheetSet('<h2>불러오지 못했어요</h2><div class="msg err">' + esc(e.message) + '</div><button class="btn wide" type="button" id="poX">닫기</button>'); $("poX").addEventListener("click", closeSheet); return; }
   if (de !== mine) return;
@@ -1940,7 +2082,23 @@ let bk = null;
 function canMoney() { return !!me && (me.role === "관리자" || me.role === "책임자" || (me.role !== "재고조회전용" && !!(me.info && me.info.allowMoney))); }
 function bankCanOk(r) {
   const d = r.data || {}, p = d.parsed || {};
-  return r.kind === "bank" && r.src !== "boss" && canAll() && canMoney() && pDirectOn() && !!p.ok && p.io === "입금" && pNum(p.amount) > 0 && !d.bookErr && !(Array.isArray(d.books) && d.books.length > 1);
+  //  (장부 19-10) 여러 지점을 받는 폰의 입금 문자도 폰에서 — 거래처를 고를 때 지점이 같이 정해져요. 단, 그 폰의 지점을 **모두** 볼 수 있는 사람만(문자 주문 smsCanEdit 와 같은 규칙)
+  return r.kind === "bank" && r.src !== "boss" && canAll() && canMoney() && pDirectOn() && !!p.ok && p.io === "입금" && pNum(p.amount) > 0 && !d.bookErr && bkRowOk(r);
+}
+function bkRowMulti(r) { const d = (r && r.data) || {}; return Array.isArray(d.books) && d.books.length > 1; }
+function bkRowOk(r) { return !bkRowMulti(r) || r.data.books.every(function (b) { return bookOk(String(b || "")); }); }
+function bkMulti(st) { return pPickBooks().length > 1 || bkRowMulti(st && st.r); }
+//  고른 지점이 그 폰의 지점(한 지점 폰 = 줄의 지점 · 여러 지점 폰 = 이어진 지점들) 밖인가
+function bkOffBook(st) {
+  const d = (st.r && st.r.data) || {}, b = String(st.book || "");
+  return bkRowMulti(st.r) ? d.books.map(function (x) { return String(x || ""); }).indexOf(b) === -1 : b !== String((st.r && st.r.book) || "");
+}
+function bkPhoneText(r) { const d = (r && r.data) || {}; return (bkRowMulti(r) ? d.books.map(function (x) { return bookName(String(x || "")); }).join(" · ") : bookName(String((r && r.book) || ""))) + " 업무폰"; }
+//  기억 · 후보를 찾아볼 지점 — 그 줄의 지점이 앞, 그다음 내가 맡은 지점(6곳까지)
+function bkBooks(r) {
+  const d = (r && r.data) || {}, mine = pPickBooks();
+  const first = (bkRowMulti(r) ? d.books.map(function (b) { return String(b || ""); }) : [String((r && r.book) || "")]).filter(function (b, i, a) { return a.indexOf(b) === i && bookOk(b); });
+  return first.concat(mine.filter(function (b) { return first.indexOf(b) === -1; })).slice(0, 6);
 }
 //  (코덱스 검토) 넣은 뒤 한 번 더 봐요 — 같은 문자 · 같은 입금으로 만든 전표가 또 있으면(두 곳이 같은 순간에 넣음) 한 장만 남겨요:
 //   장부가 만든 전표가 있으면 폰 것이 물러나고, 폰끼리면 먼저 넣은(번호가 작은) 것이 남아요. 물러나는 쪽이 자기가 넣은 전표를 지워요.
@@ -1963,11 +2121,45 @@ async function pDupYield(q, my, money) {
   } catch (e) { return { stuck: true, no: keep.no, id: keep.id }; }
   return keep;
 }
-async function bkLoadCust() {
-  bk.c = null; bk.bal = null;
-  if (!bk.cust) return;
-  bk.c = await pCust(bk.r.book || "", bk.cust);
-  if (bk.c) bk.bal = pBalance(bk.c, await pCustSlips(bk.r.book || "", bk.cust));
+//  (장부 19-10 · 대표님 12-07) 수금 저장도 지점 + 거래처 한 번에 — bk.book = 이 수금이 들어갈 지점(거래처를 고르면 같이 정해져요). 미수 · 같은 수금 찾기 · 전표 모두 그 지점 기준
+async function bkLoadCust(st) {
+  st = st || bk;
+  st.c = null; st.bal = null;
+  if (!st.cust || st.book == null) return;
+  const c = await pCust(st.book, st.cust);
+  if (!c) return;
+  const bal = pBalance(c, await pCustSlips(st.book, st.cust));
+  st.c = c; st.bal = bal;
+}
+//  거래처(와 지점)를 바꿔요 — 새 거래처 · 미수를 다 받은 뒤 한 번에(창을 닫았거나 다른 줄을 열었으면 아무것도 안 바꿔요)
+async function bkSetCust(b, name) {
+  const st = bk;
+  bkKeep();
+  b = String(b || "");
+  if (st.book === b && st.cust === name && st.c && !st.loading) { bkDraw(); return; }
+  //  (교차검증) 마지막에 누른 것만 — 앞에 누른 거래처의 답이 늦게 와도 덮지 않아요. 불러오는 동안은 [저장]을 막아요(예전 거래처로 저장되지 않게)
+  const seq = (st.setSeq = (st.setSeq || 0) + 1);
+  st.loading = true;
+  if ($("bkCuBox")) $("bkCuBox").innerHTML = '<div class="small muted">불러오는 중이에요…</div>';
+  if ($("bkGo")) $("bkGo").disabled = true;
+  let c = null, bal = null;
+  try {
+    c = await pCust(b, name);
+    if (!c) throw new Error("그 거래처를 장부에서 못 찾았어요.");
+    bal = pBalance(c, await pCustSlips(b, name));
+  } catch (e) {
+    if (st.setSeq !== seq) return;
+    st.loading = false;
+    if (bk !== st || !$("sheetBg")) return;
+    toast("거래처를 그대로 뒀어요 — " + e.message);
+    bkDraw();
+    return;
+  }
+  if (st.setSeq !== seq) return;
+  st.loading = false;
+  if (bk !== st || !$("sheetBg")) return;
+  st.book = b; st.cust = name; st.c = c; st.bal = bal; st.dup = ""; st.force = false;
+  bkDraw();
 }
 //  (18-120) 입금자 이름 기억 — 따로 적는 목록 없이 수금 전표 자체: 받은 정보함 입금 문자로 만든 수금 전표(inboxId)의 입금자 이름(payer,
 //   예전 전표는 적요 "입금 · 은행 이름")이 같은 것들의 거래처. 한 곳이면 그 거래처, 여러 곳이면 사람이 골라요.
@@ -1993,7 +2185,11 @@ async function openBankOk(r) {
   const p = r.data.parsed, bd = r.data.bdraft || {}, td = todayStr();
   let day = /^\d{4}-\d{2}-\d{2}$/.test(String(bd.date || p.date || "")) ? (bd.date || p.date) : td;
   if (day > td || pLocked(day)) day = td;
-  bk = { r: r, p: p, cust: bd.cust || "", cands: Array.isArray(bd.cands) ? bd.cands : [], date: day, amount: Math.round(pNum(p.amount)), acc: bd.acc || "", accs: [], c: null, bal: null, dup: "", dupNo: "", force: false };
+  //  (장부 19-10) book = 이 수금이 들어갈 지점 — 한 지점 폰 줄은 그 지점에서 시작, 여러 지점 폰 줄은 비워 두고 거래처를 고를 때 정해요. cands = [{ book, name }]
+  const rb = String(r.book || ""), st = { r: r, p: p, book: bkRowMulti(r) ? null : rb, cust: bkRowMulti(r) ? "" : (bd.cust || ""),
+    cands: (Array.isArray(bd.cands) && !bkRowMulti(r) ? bd.cands : []).map(function (n) { return { book: rb, name: String(n) }; }),
+    date: day, amount: Math.round(pNum(p.amount)), acc: bd.acc || "", accs: [], c: null, bal: null, dup: "", dupNo: "", force: false };
+  bk = st;
   openSheet('<div class="empty">불러오는 중이에요…</div>');
   try {
     bk.accs = ((await metaGet("bankAccounts")) || []).filter(function (a) { return a && a.type === "통장" && a.state !== "해지"; });
@@ -2008,17 +2204,35 @@ async function openBankOk(r) {
       if (!a4 || a4 === n4) bk.acc = bk.accs[0].code;
     }
     //  (18-120) 입금자 이름 기억이 먼저 — 한 곳이면 그 거래처로, 여러 곳이면 비워 두고 고르게. 못 읽으면 서버 초안대로
-    bk.mem = 0; bk.memName = "";
+    //  (19-10) 기억은 내가 맡은 지점 모두에서 찾아요 — 한 곳이면 그 지점 · 그 거래처로(지점 이름표가 같이 보여요)
+    st.mem = 0; st.memKey = "";
+    const books = bkBooks(r), hasCand = function (x) { return st.cands.some(function (y) { return y.book === x.book && y.name === x.name; }); };
     try {
-      const mem = await pPayerMem(r.book || "", p.who);
-      if (mem.length === 1) { bk.cust = mem[0]; bk.mem = 1; bk.memName = mem[0]; }
-      else if (mem.length > 1) { bk.cust = ""; bk.mem = 2; }
-      else if (bd.mem) bk.cust = "";   // (코덱스 검토) 서버 초안은 기억으로 골랐는데 지금은 그 기억이 없어요(그 전표를 지웠거나 거래처를 고침) → 비워 두고 고르게
-      mem.slice().reverse().forEach(function (n) { if (bk.cands.indexOf(n) < 0) bk.cands.unshift(n); });
-    } catch (e) { bk.mem = 0; if (bd.mem) bk.cust = ""; }   // 기억을 다시 확인하지 못했으면 기억으로 고른 거래처는 믿지 않아요(사람이 골라요)
-    await bkLoadCust();
-    if (bk.cust && !bk.c) bk.cust = "";
-  } catch (e) { sheetSet('<h2>불러오지 못했어요</h2><div class="msg err">' + esc(e.message) + '</div><button class="btn wide" type="button" id="bkX">닫기</button>'); $("bkX").addEventListener("click", closeSheet); return; }
+      const lists = await Promise.all(books.map(async function (b) { return (await pPayerMem(b, p.who)).map(function (n) { return { book: b, name: n }; }); }));
+      const mem = [].concat.apply([], lists);
+      //  (교차검증 — 돈 전표라 조심) 기억으로 **저절로 고르는 것은 한 지점 폰 줄에서 그 줄의 지점 기억일 때만**(예전 그대로).
+      //   다른 지점의 기억 · 여러 지점 폰 줄의 기억은 '(기억)' 후보 단추로만 올리고 사람이 눌러야 정해져요
+      st.memKeys = mem.map(function (x) { return x.book + "|" + x.name; });
+      if (mem.length === 1 && !bkRowMulti(r) && mem[0].book === rb) { st.cust = mem[0].name; st.mem = 1; st.memKey = rb + "|" + mem[0].name; }
+      else if (mem.length >= 1) { st.cust = ""; st.mem = mem.length > 1 ? 2 : 3; }   // 3 = 기억이 한 곳인데 다른 지점이거나 여러 지점 폰 — 눌러서 확인
+      else if (bd.mem) st.cust = "";   // (코덱스 검토) 서버 초안은 기억으로 골랐는데 지금은 그 기억이 없어요(그 전표를 지웠거나 거래처를 고침) → 비워 두고 고르게
+      mem.slice().reverse().forEach(function (x) { if (!hasCand(x)) st.cands.unshift(x); });
+    } catch (e) { st.mem = 0; st.memKeys = []; if (bd.mem) st.cust = ""; }   // 기억을 다시 확인하지 못했으면 기억으로 고른 거래처는 믿지 않아요(사람이 골라요)
+    //  여러 지점을 맡은 사람에게는 입금자 이름이 거래처 이름과 겹치는 곳도 후보로(맡은 지점 모두에서 · 모두 8곳까지 — 고르는 것은 사람). 같은 이름이 두 지점에 있으면 둘 다 보여요
+    if (bkMulti(st)) {
+      try {
+        const who = pPayerNorm(p.who).replace(/\s+/g, "");
+        if (who.length >= 2) {
+          const parts = await Promise.all(books.map(function (b) { return pCuList(b); }));
+          [].concat.apply([], parts).forEach(function (c) { const n = c.name.replace(/\s+/g, ""); if (st.cands.length < 8 && n.length >= 2 && (who.indexOf(n) !== -1 || n.indexOf(who) !== -1) && !hasCand(c)) st.cands.push({ book: c.book, name: c.name }); });
+        }
+      } catch (e) { /* 후보 없이 — [찾기]로 골라요 */ }
+    }
+    if (bk !== st || !$("sheetBg")) return;
+    await bkLoadCust(st);
+    if (bk !== st || !$("sheetBg")) return;
+    if (st.cust && !st.c) st.cust = "";
+  } catch (e) { if (bk !== st || !$("sheetBg")) return; sheetSet('<h2>불러오지 못했어요</h2><div class="msg err">' + esc(e.message) + '</div><button class="btn wide" type="button" id="bkX">닫기</button>'); $("bkX").addEventListener("click", closeSheet); return; }
   bkDraw();
 }
 function bkKeep() {
@@ -2031,10 +2245,16 @@ function bkDraw() {
   const accTail = function (a) { return String(a.org || "") + " …" + String(a.number || "").replace(/\D/g, "").slice(-4); };
   sheetSet("<h2>💰 수금 저장</h2>" +
     '<div class="card"><b class="num">' + esc(p.bank || "") + " 입금 " + won(p.amount) + "원</b> · 입금자 <b>" + esc(p.who || "(이름 없음)") + '</b><div class="tiny muted">' + esc(p.date || "") + " " + esc(p.time || "") + (p.acct ? " · 계좌 끝 " + esc(p.acct) : "") + "</div></div>" +
-    '<div class="sec">거래처</div><div class="row"><b class="grow">' + (bk.cust ? esc(bk.cust) : '<span style="color:#c62828">거래처 확인 필요</span>') + '</b><button class="btn sec2" type="button" id="bkCu" style="min-height:40px">' + (bk.cust ? "바꾸기" : "찾기") + "</button></div>" +
-    (bk.mem === 1 && bk.cust === bk.memName ? '<div class="tiny muted">지난번에 이 입금자 이름으로 저장한 거래처예요 (기억)</div>' : bk.mem === 2 && !bk.cust ? '<div class="tiny" style="color:#c62828">같은 입금자 이름으로 저장한 거래처가 여러 곳이에요 — 골라 주세요</div>' : "") +
-    (bk.cands.length > 1 || (!bk.cust && bk.cands.length) ? '<div class="tiny muted">입금자 이름과 맞는 거래처</div><div class="chips" style="flex-wrap:wrap">' + bk.cands.map(function (n, k) { return '<button class="chip" type="button" data-cd="' + k + '" aria-pressed="' + (n === bk.cust) + '">' + esc(n) + "</button>"; }).join("") + "</div>" : "") +
+    //  (장부 19-10) 거래처 [찾기] = 맡은 지점 전체 거래처(지점 이름표) — 고르면 지점도 같이 정해져요
+    '<div class="sec">거래처' + (bkMulti(bk) ? " · 지점" : "") + '</div><div class="row"><b class="grow">' + (bkMulti(bk) && bk.book != null ? '<span class="pill" style="margin-right:6px">' + esc(bookName(bk.book)) + "</span>" : "") +
+      (bk.cust ? esc(bk.cust) : '<span style="color:#c62828">거래처 확인 필요' + (bkMulti(bk) ? " — 지점도 같이 정해져요" : "") + "</span>") + '</b><button class="btn sec2" type="button" id="bkCu" style="min-height:40px">' + (bk.cust ? "바꾸기" : "찾기") + "</button></div>" +
+    (bk.cust && (bk.memKeys || []).indexOf(bk.book + "|" + bk.cust) !== -1 ? '<div class="tiny muted">지난번에 이 입금자 이름으로 저장한 거래처예요 (기억)</div>' : bk.mem === 2 && !bk.cust ? '<div class="tiny" style="color:#c62828">같은 입금자 이름으로 저장한 거래처가 여러 곳이에요 — 골라 주세요</div>'
+      : bk.mem === 3 && !bk.cust ? '<div class="tiny" style="color:#c62828">지난번에 저장한 거래처가 있어요 — 아래 (기억) 단추가 맞으면 눌러 주세요(지점을 꼭 봐 주세요)</div>'
+      : bk.book == null ? '<div class="tiny" style="color:#c62828">어느 지점 돈인지 아직 몰라요 — [찾기]에서 지점이 붙은 거래처를 골라 주세요</div>' : "") +
+    (bk.cands.length > 1 || (!bk.cust && bk.cands.length) ? '<div class="tiny muted">입금자 이름과 맞는 거래처</div><div class="chips" style="flex-wrap:wrap">' + bk.cands.map(function (x, k) { return '<button class="chip" type="button" data-cd="' + k + '" aria-pressed="' + (x.name === bk.cust && x.book === bk.book) + '">' + (bkMulti(bk) ? "[" + esc(bookName(x.book)) + "] " : "") + esc(x.name) + ((bk.memKeys || []).indexOf(x.book + "|" + x.name) !== -1 ? " (기억)" : "") + "</button>"; }).join("") + "</div>" : "") +
     '<div id="bkCuBox"></div>' +
+    //  (교차검증) 그 폰의 지점이 아닌 장부에 넣을 때는 눈에 띄게 한 줄 — 돈이 다른 지점 미수에서 빠지는 실수를 막아요
+    (bk.cust && bk.book != null && bkOffBook(bk) ? '<div class="small" style="color:#c62828;margin-top:6px">⚠ ' + esc(bkPhoneText(bk.r)) + " 에 온 입금을 <b>[" + esc(bookName(bk.book)) + "]</b> 장부에 넣어요 — 맞는지 봐 주세요</div>" : "") +
     '<div class="sec">받은 통장</div>' + (bk.accs.length ? '<select class="input" id="bkAcc"><option value="">— 통장을 골라 주세요 —</option>' + bk.accs.map(function (a) { return '<option value="' + esc(a.code) + '"' + (a.code === bk.acc ? " selected" : "") + ">" + esc(accTail(a)) + "</option>"; }).join("") + "</select>" : '<div class="small muted">등록한 통장이 없어요 — 계좌 없이 저장돼요</div>') +
     '<div class="sec">금액 · 날짜</div><div class="row" style="gap:6px"><input class="input num" id="bkAmt" inputmode="numeric" autocomplete="off" value="' + bk.amount + '" style="flex:1;min-width:0" aria-label="금액"><input class="input" type="date" id="bkDate" value="' + esc(bk.date) + '" style="flex:1;min-width:0" aria-label="날짜"></div>' +
     '<div class="card" style="margin-top:10px"><div class="row small"><span class="grow">지금 미수</span><span class="num">' + (bk.bal == null ? "—" : pMinus(bk.bal) + "원") + "</span></div>" +
@@ -2043,55 +2263,41 @@ function bkDraw() {
     '<p class="small muted">저장하면 수금 전표(통장)가 바로 장부에 들어가요. 컴퓨터가 꺼져 있어도 돼요.</p>' +
     '<div class="seg"><button class="btn ghost" type="button" id="bkBack">닫기</button><button class="btn ok" type="button" id="bkGo">저장</button></div><div class="msg err" id="bkMsg"></div>');
   const root = $("sheetBg");
-  const pick = async function (name) {
-    bkKeep();
-    const old = bk.cust;
-    bk.cust = name; bk.dup = ""; bk.force = false;
-    $("bkCuBox").innerHTML = '<div class="small muted">불러오는 중이에요…</div>';
-    try { await bkLoadCust(); if (!bk.c) throw new Error("그 거래처를 장부에서 못 찾았어요."); } catch (e) { bk.cust = old; try { await bkLoadCust(); } catch (e2) { /* 그대로 */ } toast(e.message); }
-    bkDraw();
-  };
-  root.querySelectorAll("[data-cd]").forEach(function (b) { b.addEventListener("click", function () { pick(bk.cands[Number(b.dataset.cd)]); }); });
+  root.querySelectorAll("[data-cd]").forEach(function (b) { b.addEventListener("click", function () { const x = bk.cands[Number(b.dataset.cd)]; bkSetCust(x.book, x.name); }); });
   $("bkAmt").addEventListener("input", function () { const a = bk.bal == null ? null : bk.bal - Math.round(pNum(this.value)); $("bkAfter").textContent = a == null ? "—" : pMinus(a) + "원"; });
   $("bkBack").addEventListener("click", closeSheet);
-  $("bkCu").addEventListener("click", async function () {
+  $("bkCu").addEventListener("click", function () {
     bkKeep();
-    let names = [];
-    $("bkCuBox").innerHTML = '<div class="small muted">거래처를 불러오는 중이에요…</div>';
-    try { names = await pCustNames(bk.r.book || ""); } catch (e) { $("bkCuBox").innerHTML = '<div class="msg err">' + esc(e.message) + "</div>"; return; }
-    $("bkCuBox").innerHTML = '<input class="input" id="bkCuQ" placeholder="거래처 이름 찾기" autocomplete="off" style="margin-top:6px"><div id="bkCuList" style="margin-top:6px"></div>';
-    const draw = function () {
-      const q = $("bkCuQ").value.trim();
-      const l = names.filter(function (n) { return !q || n.indexOf(q) !== -1; }).slice(0, 30);
-      $("bkCuList").innerHTML = l.map(function (n, k) { return '<div class="list-row" data-c="' + k + '"><span class="grow">' + esc(n) + "</span></div>"; }).join("") || '<div class="small muted">없어요</div>';
-      $("bkCuList").querySelectorAll("[data-c]").forEach(function (el) { el.addEventListener("click", function () { pick(l[Number(el.dataset.c)]); }); });
-    };
-    $("bkCuQ").addEventListener("input", draw);
-    draw();
-    $("bkCuQ").focus();
+    const st = bk, box = $("bkCuBox");
+    if (box.innerHTML) { box.innerHTML = ""; box._cuSeq = (box._cuSeq || 0) + 1; return; }   // 한 번 더 누르면 접어요
+    cuPicker(box, { cur: { book: st.book, name: st.cust }, tel: true, onPick: function (b, name) { if (bk === st) bkSetCust(b, name); } });
   });
   $("bkGo").addEventListener("click", async function () {
     const btn = this, say = function (t) { $("bkMsg").textContent = t; };
     bkKeep();
-    if (!bk.cust || !bk.c) { say("거래처를 골라 주세요."); return; }
+    if (bk.book == null || !bk.cust || !bk.c) { say("거래처를 골라 주세요" + (bkMulti(bk) ? "(지점도 같이 정해져요)." : ".")); return; }
     if (!(bk.amount > 0)) { say("금액을 적어 주세요."); return; }
     if (bk.accs.length && !bk.acc) { say("받은 통장을 골라 주세요."); return; }
     if (bk.date > todayStr()) { say("앞날 날짜로는 저장하지 않아요."); return; }
     if (pLocked(bk.date)) { say("마감된 날짜예요 — 날짜를 바꾸거나 장부에서 넣어 주세요."); return; }
+    if (bk.loading) { say("거래처를 불러오는 중이에요 — 잠깐 뒤 다시 눌러 주세요."); return; }
+    const st = bk;
     btn.disabled = true;
     try {
-      const res = await bkSave();
+      const res = await bkSave(st);
+      if (bk !== st || !$("sheetBg") || !btn.isConnected) return;   // (교차검증) 기다리는 사이 창을 닫았거나 다른 줄을 열었으면 그 창은 건드리지 않아요(결과는 알림 글로)
       if (res === "ask") { bk.force = true; say("다른 곳(장부 · 다른 폰)에서 이 입금을 넣는 중일 수 있어요. 잠깐 뒤 [새로]를 눌러 보고, 그대로 남아 있으면 [저장]을 한 번 더 눌러 주세요."); btn.disabled = false; return; }
-      if (res === "dup") { say("이미 있어요 — " + bk.cust + " · " + bk.date + " · " + won(bk.amount) + "원 수금 전표(" + bk.dupNo + "). 그래도 저장하려면 [저장]을 한 번 더 눌러 주세요."); btn.disabled = false; return; }
+      if (res === "dup") { say("이미 있어요 — " + (bkMulti(bk) ? "[" + bookName(bk.book) + "] " : "") + bk.cust + " · " + bk.date + " · " + won(bk.amount) + "원 수금 전표(" + bk.dupNo + "). 그래도 저장하려면 [저장]을 한 번 더 눌러 주세요."); btn.disabled = false; return; }
       closeSheet(); go("inbox");
     } catch (e) { say(e.message); btn.disabled = false; }
   });
 }
-async function bkSave() {
-  const r = bk.r, book = r.book || "";
+async function bkSave(st) {
+  //  (교차검증) 저장을 누른 순간의 값(줄 · 지점 · 거래처 · 날짜 · 금액 · 통장)을 묶어 두고 끝까지 그 값만 써요 — 기다리는 사이 다른 줄을 열거나 거래처가 바뀌어도 섞이지 않게
+  const r = st.r, book = String(st.book || ""), v = { cust: st.cust, date: st.date, amount: st.amount, acc: st.acc };   // (장부 19-10) 고른 지점 장부에 넣어요
   const n = await rpc("next_number", { p_key: "bankok:" + r.id, p_min: 1 });
   if (Number(n) === 1) tkMine["bankok:" + r.id] = true;
-  if (Number(n) !== 1 && !bk.force && !tkMine["bankok:" + r.id]) return "ask";
+  if (Number(n) !== 1 && !st.force && !tkMine["bankok:" + r.id]) return "ask";
   const cur = (await api("/rest/v1/phone_inbox?select=id,status,data&id=eq." + r.id)) || [];
   if (!cur[0] || cur[0].status !== "wait") { toast("그 사이 다른 폰 · 장부에서 처리했어요"); return "gone"; }
   const mark = async function (no, id) {
@@ -2100,15 +2306,15 @@ async function bkSave() {
   const made = (await api("/rest/v1/slips?select=id,no:data->>no&deleted=eq.false&data->>inboxId=eq." + r.id + "&limit=1")) || [];
   if (made[0]) { await mark(made[0].no, made[0].id); toast("이 입금으로 만든 전표(" + made[0].no + ")가 이미 있어요 — 표시만 승인으로 바꿨어요"); return "made"; }
   //  같은 거래처 · 같은 날 · 같은 금액 수금이 이미 있으면 한 번 물어요
-  const key = bk.cust + "|" + bk.date + "|" + bk.amount;
-  if (bk.dup !== key) {
-    const same = (await api("/rest/v1/slips?select=id,data&deleted=eq.false&kind=eq." + pEnc("수금") + "&date=eq." + bk.date + "&data->>customer=eq." + pEnc(bk.cust) + pBookQ(book) + "&limit=50")) || [];
-    const hit = same.find(function (x) { return x.data && Math.round(pNum(x.data.amount)) === bk.amount; });
-    if (hit) { bk.dup = key; bk.dupNo = hit.data.no || ""; return "dup"; }
+  const key = book + "|" + v.cust + "|" + v.date + "|" + v.amount;
+  if (st.dup !== key) {
+    const same = (await api("/rest/v1/slips?select=id,data&deleted=eq.false&kind=eq." + pEnc("수금") + "&date=eq." + v.date + "&data->>customer=eq." + pEnc(v.cust) + pBookQ(book) + "&limit=50")) || [];
+    const hit = same.find(function (x) { return x.data && Math.round(pNum(x.data.amount)) === v.amount; });
+    if (hit) { st.dup = key; st.dupNo = hit.data.no || ""; return "dup"; }
   }
-  const a = bk.accs.find(function (x) { return x.code === bk.acc; }) || null;
-  const s = Object.assign(pSlipBase(book), { kind: "수금", date: bk.date, customer: bk.cust, account: "외상매출금", amount: bk.amount, discount: 0, note: "입금 · " + (bk.p.bank || "") + " " + (bk.p.who || ""), taxMode: "없음",
-    payMethod: "통장", bankId: a ? a.code : "", payMemo: a ? String(a.org || "") + (a.number ? " [" + a.number + "]" : "") : "", settle: [], taxInvoice: false, memo: "", items: [], inboxId: r.id, payer: pPayerNorm(bk.p.who), stockApplied: true });
+  const a = st.accs.find(function (x) { return x.code === v.acc; }) || null;
+  const s = Object.assign(pSlipBase(book), { kind: "수금", date: v.date, customer: v.cust, account: "외상매출금", amount: v.amount, discount: 0, note: "입금 · " + (st.p.bank || "") + " " + (st.p.who || ""), taxMode: "없음",
+    payMethod: "통장", bankId: a ? a.code : "", payMemo: a ? String(a.org || "") + (a.number ? " [" + a.number + "]" : "") : "", settle: [], taxInvoice: false, memo: "", items: [], inboxId: r.id, payer: pPayerNorm(st.p.who), stockApplied: true });
   await pSaveSlip(book, s);
   const dupe = await pDupYield("data->>inboxId=eq." + r.id, s, true);
   if (dupe) {
@@ -2117,7 +2323,7 @@ async function bkSave() {
     return "made";
   }
   try { await mark(s.no, s.id); } catch (e) { toast("수금 전표 " + s.no + " 는 저장됐어요. 받은 정보함 표시는 [새로] 뒤 한 번 더 누르면 정리돼요."); return "saved"; }
-  toast("수금 전표 " + s.no + " 저장했어요 · " + bk.cust + " " + won(bk.amount) + "원");
+  toast("수금 전표 " + s.no + " 저장했어요 · " + (bkMulti(st) ? "[" + bookName(book) + "] " : "") + v.cust + " " + won(v.amount) + "원");
   return "saved";
 }
 //  카드의 '지금 미수' — 거래처가 정해진 수금 초안 몇 장만(화면을 그린 뒤 채워요)
@@ -2140,18 +2346,29 @@ async function inboxBalFill() {
 // ─────────────────────────────────────────────
 // 8. 거래처 (팀장) — 찾기 · 주소 · 전화 · 영업 기록 한 줄(키보드 마이크로 말해도 돼요) → 받은 정보함
 // ─────────────────────────────────────────────
-let custAll = null;
+//  (장부 19-10 · 대표님 12-07) 맡은 지점이 여럿이면 지점 전체의 거래처(지점 이름표 · [전체] [지점…] 단추) — 영업 기록 · 매출 초안은 그 거래처의 지점으로 가요
+let custAll = null, custTab = "*";
 PAGES.cust = async function () {
-  $("main").innerHTML = '<input class="input" id="cuQ" placeholder="거래처 찾기" autocomplete="off"><div id="cuList" style="margin-top:8px"><div class="empty">불러오는 중이에요…</div></div>';
+  const books = pPickBooks().length ? pPickBooks() : [myBook()], multi = books.length > 1;
+  if (custTab !== "*" && books.indexOf(custTab) === -1) custTab = "*";
+  $("main").innerHTML = (multi ? '<div class="chips" id="cuTabs2" style="flex-wrap:wrap;margin-bottom:6px"></div>' : "") +
+    '<input class="input" id="cuQ" placeholder="거래처 찾기" autocomplete="off"><div id="cuList" style="margin-top:8px"><div class="empty">불러오는 중이에요…</div></div>';
   if (!custAll) {
     const rows = (await api("/rest/v1/customers?select=name,data&deleted=eq.false&limit=3000")) || [];
-    custAll = rows.map(function (c) { const i = c.name.indexOf("|"); return { book: i === -1 ? "" : c.name.slice(0, i), name: i === -1 ? c.name : c.name.slice(i + 1), d: c.data || {} }; })
-      .filter(function (c) { return c.book === myBook(); });
+    custAll = rows.map(function (c) { const i = c.name.indexOf("|"); return { book: i === -1 ? "" : c.name.slice(0, i), name: i === -1 ? c.name : c.name.slice(i + 1), d: c.data || {} }; });
   }
+  if (!$("cuQ")) return;   // 불러오는 사이 다른 탭으로 갔어요
+  const mine = custAll.filter(function (c) { return books.indexOf(c.book) !== -1; })
+    .sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : books.indexOf(a.book) - books.indexOf(b.book); });
   const draw = function () {
     const q = $("cuQ").value.trim();
-    const l = custAll.filter(function (c) { return !q || c.name.indexOf(q) !== -1 || String(c.d.addr || "").indexOf(q) !== -1; }).slice(0, 60);
-    $("cuList").innerHTML = l.map(function (c, i) { return '<div class="card list-row" data-i="' + i + '" style="display:block"><b>' + esc(c.name) + '</b><div class="small muted">' + esc(c.d.addr || "") + "</div></div>"; }).join("") || '<div class="empty">없어요</div>';
+    if ($("cuTabs2")) {
+      $("cuTabs2").innerHTML = [["*", "전체"]].concat(books.map(function (b) { return [b, bookName(b)]; })).map(function (x) {
+        return '<button class="chip' + (x[0] === custTab ? " on" : "") + '" type="button" data-tab="' + esc(x[0]) + '"' + (x[0] === custTab ? ' aria-pressed="true"' : "") + ' style="min-height:38px">' + esc(x[1]) + "</button>"; }).join("");
+      $("cuTabs2").querySelectorAll("[data-tab]").forEach(function (b) { b.addEventListener("click", function () { custTab = b.dataset.tab; draw(); }); });
+    }
+    const l = mine.filter(function (c) { return (custTab === "*" || c.book === custTab) && (!q || c.name.indexOf(q) !== -1 || String(c.d.addr || "").indexOf(q) !== -1); }).slice(0, 60);
+    $("cuList").innerHTML = l.map(function (c, i) { return '<div class="card list-row" data-i="' + i + '" style="display:block">' + (multi ? '<span class="pill" style="margin-right:6px">' + esc(bookName(c.book)) + "</span>" : "") + "<b>" + esc(c.name) + '</b><div class="small muted">' + esc(c.d.addr || "") + "</div></div>"; }).join("") || '<div class="empty">없어요</div>';
     $("cuList").querySelectorAll("[data-i]").forEach(function (el) { el.addEventListener("click", function () { custSheet(l[Number(el.dataset.i)]); }); });
   };
   $("cuQ").addEventListener("input", draw);
@@ -2159,7 +2376,7 @@ PAGES.cust = async function () {
 };
 function custSheet(c) {
   const tel = String(c.d.mobile || c.d.tel || "").replace(/[^\d+]/g, "");
-  openSheet("<h2>" + esc(c.name) + '</h2><div class="small muted">' + esc(c.d.addr || "") + "</div>" +
+  openSheet("<h2>" + (pPickBooks().length > 1 ? '<span class="pill" style="margin-right:6px;font-size:13px">' + esc(bookName(c.book)) + "</span>" : "") + esc(c.name) + '</h2><div class="small muted">' + esc(c.d.addr || "") + "</div>" +
     '<div class="seg" style="margin:10px 0">' + (tel ? '<a class="btn sec2" href="tel:' + esc(tel) + '">📞 전화</a>' : "") + (c.d.addr ? '<a class="btn sec2" href="https://map.kakao.com/link/search/' + encodeURIComponent(c.d.addr) + '" target="_blank" rel="noopener">🗺️ 지도</a>' : "") + "</div>" +
     (feat("memo") ? '<div class="field"><label for="mmTxt">영업 기록 한 줄</label><textarea class="input" id="mmTxt" maxlength="300" placeholder="키보드의 🎤 를 눌러 말해도 돼요"></textarea></div><button class="btn wide" type="button" id="mmGo">보내기</button><div class="msg err" id="mmMsg"></div>' : ""));
   //  (장부 18-095) 팀장 매출 초안 — 넣는 순간 승인, 단가는 장부가 정해요
