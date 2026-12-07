@@ -1076,6 +1076,14 @@ function drawInbox() {
       '<div style="margin:8px 0">' + body + '</div><div class="tiny muted">' + ((r.kind === "sms" || (r.kind === "bank" && r.src !== "boss")) && r.data && r.data.phone != null ? esc(inboxWhere(r)) : esc(r.by_name || "") + (r.book ? " · " + esc(bookName(r.book)) : "")) + '</div><div class="seg" style="margin-top:8px">' + acts + "</div></div>";
   }).join("") : '<div class="empty">기다리는 것이 없어요.</div>';
   $("main").innerHTML = '<div class="row" style="margin-bottom:8px"><b class="grow">받은 정보함 ' + inboxRows.length + "건</b><button class=\"btn sec2\" type=\"button\" id=\"ibReload\" style=\"min-height:40px\">새로</button></div>" + h;
+  //  (장부 19-04) 팀장 · 대표: [📞 전화주문 전표입력] · 하루를 나누는 시각
+  if (canAll()) {
+    $("main").querySelector(".row").insertAdjacentHTML("afterend", '<div class="card" style="margin-bottom:8px"><button class="btn ok wide" type="button" id="poNew">📞 전화주문 전표입력</button>' +
+      '<div class="row small" style="margin-top:6px;gap:6px"><span class="grow muted" id="cutTxt">문자 하루 기준 …</span>' + (pCutCan() ? '<button class="btn ghost" type="button" id="cutEdit" style="min-height:36px">바꾸기</button>' : "") + "</div></div>");
+    $("poNew").addEventListener("click", function () { poStart(); });
+    if ($("cutEdit")) $("cutEdit").addEventListener("click", function () { cutSheet(myBook()); });
+    pCutLoad(myBook()).then(function (x) { const el = $("cutTxt"); if (el) el.textContent = "문자 하루 기준 " + pCutText(x.h) + (x.h ? " — 이 시각 앞 문자는 전날 주문" : " (자정)") + " · " + bookName(myBook()); }).catch(function () { const el = $("cutTxt"); if (el) el.textContent = "문자 하루 기준을 못 읽었어요"; });
+  }
   $("ibReload").addEventListener("click", function () { go("inbox"); });
   inboxBalFill();   // (장부 18-118) 수금 초안 카드의 '지금 미수'
   $("main").querySelectorAll("button[data-act]").forEach(function (b) {
@@ -1335,7 +1343,7 @@ function deDraw() {
   }).join("") : '<div class="small muted">품목이 없어요 — 아래에서 골라 넣어요</div>';
   const used = {}; de.items.forEach(function (it) { used[it.code] = 1; });
   const hl = Object.keys(de.hist).map(function (k) { return de.hist[k]; }).filter(function (h) { return !used[h.code]; }).sort(function (a, b) { return a.key < b.key ? 1 : -1; }).slice(0, 14);
-  sheetSet("<h2>주문 확인 · 고치기</h2>" +
+  sheetSet((de.po ? "<h2>📞 전화주문 — 수량 넣기</h2>" + '<div class="tiny muted">이 거래처가 최근 산 품목이에요. 주문한 것만 수량을 넣어요(빈칸은 빠져요). 없는 품목은 아래에서 더해요.</div>' : "<h2>주문 확인 · 고치기</h2>") +
     (r.raw ? '<div class="small" style="white-space:pre-wrap;padding:6px 8px;border-radius:8px;background:#f4f5f7">' + esc(r.raw) + "</div>" : "") +
     '<div class="sec">거래처</div><div class="row"><b class="grow">' + (de.cust ? esc(de.cust) : '<span style="color:#c62828">거래처를 골라 주세요</span>') + "</b>" +
       (de.bal != null ? '<span class="small muted">미수 ' + pMinus(de.bal) + "</span>" : "") + '<button class="btn sec2" type="button" id="deCu" style="min-height:40px">' + (de.cust ? "바꾸기" : "고르기") + '</button></div><div id="deCuBox"></div>' +
@@ -1403,14 +1411,18 @@ function deDraw() {
     deKeep();
     const say = function (t) { $("deMsg").textContent = t; };
     if (!de.cust || !de.c) { say("거래처를 골라 주세요."); return; }
-    if (!de.items.length) { say("품목을 하나 이상 넣어 주세요."); return; }
-    for (const it of de.items) {
+    //  (장부 19-04) 전화주문: 수량을 안 넣은 품목은 확인 단계에서만 빼요 — 원래 목록(de.items)은 그대로 두고, [돌아가기]하면 다시 보여요 (두 직원 검토)
+    const blank = function (it) { return String(it.qty == null ? "" : it.qty).trim() === ""; };
+    const use = de.po ? de.items.filter(function (it) { return !blank(it); }) : de.items;
+    if (!use.length) { say(de.po ? "주문한 품목에 수량을 하나 이상 넣어 주세요." : "품목을 하나 이상 넣어 주세요."); return; }
+    for (const it of use) {
       const q = Number(String(it.qty).replace(/[,\s]/g, ""));
       if (!isFinite(q) || String(it.qty).trim() === "" || q <= 0) { say(it.name + " 수량을 0 보다 큰 숫자로 적어 주세요(빼려면 ✕)."); return; }
       if (!(pNum(it.price) > 0)) { say(it.name + " 단가를 적어 주세요."); return; }
-      it.qty = q;
     }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(de.date)) { say("배송일을 골라 주세요."); return; }
+    use.forEach(function (it) { it.qty = Number(String(it.qty).replace(/[,\s]/g, "")); });
+    if (de.po) { de.poKeep = de.items.slice(); de.items = use; }   // 원래 목록(순서 그대로)을 남겨 둬요
     deConfirm();
   });
 }
@@ -1444,8 +1456,8 @@ function deConfirm() {
     (why ? '<p class="small" style="color:#c62828">이 주문은 폰에서 바로 저장하지 않고 승인 표시만 해요 — 장부 컴퓨터가 켜지면 전표가 돼요.<br>까닭: ' + esc(why) + "</p>" : '<p class="small muted">저장하면 매출 전표(외상)가 바로 장부에 들어가요. 컴퓨터가 꺼져 있어도 돼요.</p>') +
     (past ? '<p class="small" style="color:#c62828">⚠ 배송일 ' + esc(de.date.slice(5)) + " 이 이미 지났어요 — 날짜를 정해 주세요.</p>" +
       '<div class="seg"><button class="btn" type="button" id="dcToday">오늘(' + esc(todayStr().slice(5)) + ')로 바꾸기</button><button class="btn ghost" type="button" id="dcKeep">' + esc(de.date.slice(5)) + " 그대로 쓰기</button></div>" : "") +
-    '<div class="seg"><button class="btn ghost" type="button" id="dcBack">돌아가기</button><button class="btn ok" type="button" id="dcGo">' + (why ? "승인" : "저장") + '</button></div><div class="msg err" id="dcMsg"></div>');
-  $("dcBack").addEventListener("click", deDraw);
+    '<div class="seg"><button class="btn ghost" type="button" id="dcBack">돌아가기</button><button class="btn ok" type="button" id="dcGo">' + (why ? (de.po ? "초안 보내기" : "승인") : "저장") + '</button></div><div class="msg err" id="dcMsg"></div>');
+  $("dcBack").addEventListener("click", function () { if (de.po && de.poKeep) { de.items = de.poKeep; de.poKeep = null; } deDraw(); });   // (장부 19-04) 수량을 안 넣은 품목도 다시
   if (past) {   // (장부 19-00) 막다른 길이 없게 — 오늘로 바꾸거나, 그 날짜를 사람이 정한 것으로 (안티그래비티 검토)
     $("dcToday").addEventListener("click", function () { de.date = todayStr(); de.edited = true; de.dateSet = true; deConfirm(); });
     $("dcKeep").addEventListener("click", function () { de.dateSet = true; deConfirm(); });
@@ -1453,6 +1465,7 @@ function deConfirm() {
   let force = false;
   $("dcGo").addEventListener("click", async function () {
     const btn = this, say = function (t) { const m = $("dcMsg"); if (m) m.textContent = t; else toast(t); };
+    const st = de;   // (장부 19-04) 기다리는 사이 다른 초안 · 전화주문을 열어도 이 창의 것으로 (코덱스 검토)
     if (!de.dateSet && /^\d{4}-\d{2}-\d{2}$/.test(de.date) && de.date < todayStr()) {   // 누른 순간에 다시 봐요(화면을 연 채 자정이 지나도) (코덱스 검토)
       if (!past) { deConfirm(); return; }
       say("배송일 " + de.date.slice(5) + " 이 이미 지났어요 — 위에서 [오늘로 바꾸기] 또는 [그대로 쓰기]를 눌러 주세요."); return;
@@ -1461,9 +1474,10 @@ function deConfirm() {
     const dr = deDraft(need);
     btn.disabled = true;
     try {
-      if (!(await pDupGate(r, dr, btn, why ? "승인" : "저장"))) return;   // (장부 18-125) 같은 날 이 거래처 전표가 있으면 한 번 더 묻기
+      if (!(await pDupGate(r, dr, btn, why ? (st.po ? "초안 보내기" : "승인") : "저장"))) return;   // (장부 18-125) 같은 날 이 거래처 전표가 있으면 한 번 더 묻기
+      if (why && st.po) { if (await poSendDraft(st, dr)) { closeSheet(); go("inbox"); } else { btn.disabled = false; } return; }   // (장부 19-04) 전화주문은 매출 초안으로(장부가 넣어요) — 보내기에 실패하면 창을 그대로 둬요
       if (why) { closeSheet(); await smsApprove(r, dr); return; }
-      const res = await deSave(r, de.c, dr, force);
+      const res = st.po ? await poSave(st, st.c, dr) : await deSave(r, de.c, dr, force);
       if (res === "ask") { force = true; say("다른 곳(장부 · 다른 폰)에서 이 문자를 넣는 중일 수 있어요. 잠깐 뒤 [새로]를 눌러 보고, 그대로 남아 있으면 [저장]을 한 번 더 눌러 주세요."); btn.disabled = false; return; }
       closeSheet(); go("inbox");
     } catch (e) { say(e.message); btn.disabled = false; }
@@ -1503,6 +1517,162 @@ async function deSave(r, c, dr, force) {
   try { await mark(s.no, s.id); } catch (e) { toast("전표 " + s.no + " 는 저장됐어요. 받은 정보함 표시는 [새로] 뒤 [승인]을 한 번 더 누르면 정리돼요."); return "saved"; }
   toast("매출 전표 " + s.no + " 저장했어요 · " + c.name + " " + won(pCalc(s).total) + "원");
   return "saved";
+}
+
+// ── (장부 19-04 · 대표님 12-07) 하루를 나누는 시각 · 처음 배송일 · 📞 전화주문 전표입력 ──
+//  하루를 나누는 시각 = 지점 설정 branch_meta 의 local 줄 smsCut(0~6시) — 서버 sms-in · 장부가 같은 값을 읽어요. 바꾸기는 책임자(그 지점) · 관리자
+//  처음 배송일 = 받은(주문한) 날의 다음 날, 금 · 토 · 일 주문은 월요일 — 장부 smsRecvDay · smsNextDay 와 같은 규칙(바꾸면 같이)
+const pCutMemo = {};
+async function pCutLoad(book, fresh) {
+  const k = book || "";
+  if (!fresh && pCutMemo[k] && Date.now() - pCutMemo[k].t < 60000) return pCutMemo[k];
+  const rows = (await api("/rest/v1/branch_meta?select=value,updated_at&book=eq." + pEnc(k) + "&key=eq.local")) || [];
+  const v = (rows[0] && rows[0].value) || {}, h = Number(v.smsCut);
+  return (pCutMemo[k] = { h: h >= 1 && h <= 6 ? Math.floor(h) : 0, by: String(v.smsCutBy || ""), at: String(v.smsCutAt || ""), t: Date.now() });
+}
+function pCutText(h) { return pad(h) + ":00"; }
+function pCutCan() { return !!me && (me.role === "책임자" || me.role === "관리자"); }   // 서버 규칙 5번: local 줄은 그 장부 책임자 · 관리자만 써요
+function pAddDay(D, n) { const d = new Date(D + "T00:00:00"); d.setDate(d.getDate() + n); return ymd(d); }
+function pNextDay(D) { const dow = new Date(D + "T00:00:00").getDay(); return pAddDay(D, dow === 5 ? 3 : dow === 6 ? 2 : 1); }
+function pOrderDay(cut) { const now = new Date(), d = ymd(now); return cut > 0 && now.getHours() < cut ? pAddDay(d, -1) : d; }
+function pBooksMine() { const m = myBooks(); return m === null ? [""].concat((branches || []).filter(function (b) { return b && b.ownBook && b.code; }).map(function (b) { return b.code; })) : m; }
+//  local 줄의 smsCut 만 바꿔요 — 읽은 그대로의 줄(updated_at 이 같을 때)만 고치고, 그 사이 장부가 고쳤으면 다시 읽어 그 위에(다른 칸은 안 건드림)
+async function pCutSave(book, h) {
+  book = book || "";
+  for (let i = 0; i < 3; i++) {
+    const rows = (await api("/rest/v1/branch_meta?select=value,updated_at&book=eq." + pEnc(book) + "&key=eq.local")) || [];
+    const val = Object.assign({}, (rows[0] && rows[0].value) || {}, { smsCut: h, smsCutBy: me.name, smsCutAt: new Date().toISOString() });
+    if (rows[0]) {
+      const got = await api("/rest/v1/branch_meta?book=eq." + pEnc(book) + "&key=eq.local&updated_at=" + (rows[0].updated_at ? "eq." + pEnc(rows[0].updated_at) : "is.null"), { method: "PATCH", headers: { Prefer: "return=representation" }, body: { value: val } });
+      if (got && got.length) { delete pCutMemo[book || ""]; return; }
+    } else {
+      try { await api("/rest/v1/branch_meta", { method: "POST", headers: { Prefer: "return=minimal" }, body: [{ book: book, key: "local", value: val }] }); delete pCutMemo[book || ""]; return; }
+      catch (e) { if (i === 2) throw e; }   // 그 사이 다른 곳이 줄을 만들었으면 다시 읽어 고쳐요
+    }
+  }
+  throw new Error("그 사이 다른 곳에서 지점 설정을 고쳤어요 — 잠깐 뒤 다시 해 주세요.");
+}
+async function cutSheet(book0) {
+  if (!pCutCan()) return;
+  const books = pBooksMine();
+  if (!books.length) { toast("볼 수 있는 장부가 없어요"); return; }
+  let book = books.indexOf(book0) !== -1 ? book0 : books[0];
+  const draw = async function () {
+    sheetSet('<div class="empty">불러오는 중이에요…</div>');
+    let x;
+    try { x = await pCutLoad(book, true); } catch (e) { sheetSet('<h2>불러오지 못했어요</h2><div class="msg err">' + esc(e.message) + '</div><button class="btn wide" type="button" id="cuX">닫기</button>'); $("cuX").addEventListener("click", closeSheet); return; }
+    sheetSet("<h2>⏰ 문자 하루 기준</h2>" +
+      (books.length > 1 ? '<div class="field"><label for="cuBook">지점</label><select class="input" id="cuBook">' + books.map(function (b) { return '<option value="' + esc(b) + '"' + (b === book ? " selected" : "") + ">" + esc(bookName(b)) + "</option>"; }).join("") + "</select></div>" : '<div class="small muted">' + esc(bookName(book)) + "</div>") +
+      '<p class="small">이 시각 <b>앞에</b> 온 문자는 <b>전날 주문</b>으로 봐요. 예: 03:00 이면 수요일 새벽 2시 문자 = 화요일 주문 = 수요일 배송.<br>처음 배송일 = 주문한 날의 다음 날 · 금 · 토 · 일 주문은 월요일.</p>' +
+      '<div class="chips" style="flex-wrap:wrap">' + [0, 1, 2, 3, 4, 5, 6].map(function (h) { return '<button class="chip' + (h === x.h ? " on" : "") + '" type="button" data-h="' + h + '" style="min-height:40px">' + pCutText(h) + (h ? "" : " (자정)") + "</button>"; }).join("") + "</div>" +
+      (x.by ? '<div class="tiny muted" style="margin-top:6px">마지막: ' + esc(x.by) + " · " + esc(mdhm(x.at)) + "</div>" : "") +
+      '<button class="btn ghost wide" type="button" id="cuClose" style="margin-top:10px">닫기</button><div class="msg err" id="cuMsg"></div>');
+    if ($("cuBook")) $("cuBook").addEventListener("change", function () { book = this.value; draw(); });
+    $("cuClose").addEventListener("click", closeSheet);
+    $("sheetRoot").querySelectorAll("[data-h]").forEach(function (b) {
+      b.addEventListener("click", async function () {
+        const h = Number(b.dataset.h);
+        if (h === x.h) { closeSheet(); return; }
+        $("sheetRoot").querySelectorAll("[data-h]").forEach(function (y) { y.disabled = true; });
+        try { await pCutSave(book, h); toast(bookName(book) + " 문자 하루 기준을 " + pCutText(h) + "(으)로 바꿨어요"); closeSheet(); if (page === "inbox") drawInbox(); }
+        catch (e) { $("cuMsg").textContent = e.message; $("sheetRoot").querySelectorAll("[data-h]").forEach(function (y) { y.disabled = false; }); }
+      });
+    });
+  };
+  openSheet('<div class="empty">불러오는 중이에요…</div>');
+  draw();
+}
+//  📞 전화주문: 거래처 고르기(이름 · 전화번호) → 그 거래처가 최근 산 품목 → 수량 → 확인 → 바로 매출 전표(외상).
+//   폰에서 바로 넣지 못하는 거래처(결제방법이 현금 · 통장 등 · 지점 연결 · 마감일)는 매출 초안으로 보내고 장부가 넣어요(18-095 와 같은 길)
+async function poCustList(book) {
+  const out = [];
+  for (let off = 0; off < 10000; off += 1000) {
+    const rows = (await api("/rest/v1/customers?select=n:data->>name,t:data->>tel,mb:data->>mobile,g:data->>group&deleted=eq.false" + pBookQ(book) + "&order=name&limit=1000&offset=" + off)) || [];
+    rows.forEach(function (x) { if (x.n) out.push({ name: x.n, tel: String(x.t || ""), mobile: String(x.mb || ""), group: String(x.g || "") }); });
+    if (rows.length < 1000) break;
+  }
+  return out;
+}
+async function poStart() {
+  if (!canAll()) return;
+  const books = pBooksMine();
+  if (!books.length) { toast("볼 수 있는 장부가 없어요"); return; }
+  let book = books.indexOf(myBook()) !== -1 ? myBook() : books[0], list = [];
+  const load = async function () {
+    sheetSet('<div class="empty">거래처를 불러오는 중이에요…</div>');
+    try { list = await poCustList(book); } catch (e) { sheetSet('<h2>불러오지 못했어요</h2><div class="msg err">' + esc(e.message) + '</div><button class="btn wide" type="button" id="poX">닫기</button>'); $("poX").addEventListener("click", closeSheet); return; }
+    sheetSet("<h2>📞 전화주문 전표입력</h2>" +
+      (books.length > 1 ? '<div class="field"><label for="poBook">장부</label><select class="input" id="poBook">' + books.map(function (b) { return '<option value="' + esc(b) + '"' + (b === book ? " selected" : "") + ">" + esc(bookName(b)) + "</option>"; }).join("") + "</select></div>" : "") +
+      '<input class="input" id="poQ" placeholder="거래처 이름 또는 전화번호" autocomplete="off"><div id="poList" style="margin-top:6px"></div>' +
+      '<button class="btn ghost wide" type="button" id="poClose" style="margin-top:8px">닫기</button>');
+    if ($("poBook")) $("poBook").addEventListener("change", function () { book = this.value; load(); });
+    $("poClose").addEventListener("click", closeSheet);
+    const draw = function () {
+      const q = $("poQ").value.trim(), qd = q.replace(/\D/g, "");
+      const hit = function (c) {
+        if (!q) return true;
+        if (c.name.indexOf(q) !== -1) return true;
+        return qd.length >= 3 && (c.tel.replace(/\D/g, "").indexOf(qd) !== -1 || c.mobile.replace(/\D/g, "").indexOf(qd) !== -1);
+      };
+      const l = list.filter(function (c) { return c.group !== "입고처" && hit(c); }).slice(0, 40);
+      $("poList").innerHTML = l.map(function (c, k) { return '<div class="card list-row" data-c="' + k + '" style="display:block;padding:8px"><b>' + esc(c.name) + '</b><div class="tiny muted">' + esc(c.mobile || c.tel || "") + "</div></div>"; }).join("") || '<div class="small muted">없어요</div>';
+      $("poList").querySelectorAll("[data-c]").forEach(function (el) { el.addEventListener("click", function () { poOpen(book, l[Number(el.dataset.c)].name); }); });
+    };
+    $("poQ").addEventListener("input", draw);
+    draw();
+    $("poQ").focus();
+  };
+  openSheet('<div class="empty">불러오는 중이에요…</div>');
+  load();
+}
+async function poOpen(book, name) {
+  sheetSet('<div class="empty">' + esc(name) + " — 최근 산 품목을 불러오는 중이에요…</div>");
+  const mine = {};
+  de = mine;
+  Object.assign(mine, { r: { id: 0, book: book, raw: "", data: {} }, po: { cid: "po" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) }, cust: name, date: todayStr(), items: [],
+    miss: 0, weak: false, c: null, hist: {}, bal: null, prods: [], edited: false, d0: {}, dchk: false, dwhy: "", dateSet: false });
+  try {
+    await deLoadCust();
+    if (de !== mine) return;   // 불러오는 사이 다른 창을 열었어요
+    if (!de.c) throw new Error("그 거래처를 장부에서 못 찾았어요.");
+    de.prods = (await loadProds()).filter(function (p) { return !p.regBook || p.regBook === book; });
+    let cut = 0;
+    let cutBad = false;
+    try { cut = (await pCutLoad(book, true)).h; } catch (e) { cut = 0; cutBad = true; }   // 날짜를 채울 때는 늘 최신 값으로
+    if (de !== mine) return;   // (Fable 검수) 기다리는 사이 다른 초안을 열었으면 그 초안에 쓰지 않아요
+    const D = pOrderDay(cut), nx = pNextDay(D);
+    de.date = nx;
+    de.dwhy = (nx === pAddDay(D, 1) ? "처음 배송일 = 다음 날" : "금 · 토 · 일 주문은 월요일 배송") + (cut ? " · 하루 기준 " + pCutText(cut) : "") + (cutBad ? " · 하루 기준을 못 읽어 자정으로 봤어요" : "") + " — 급하면 날짜를 고쳐요";
+    //  그 거래처가 최근 산 품목(가장 최근 것부터 12개 — 지금 파는 품목만) — 수량은 비워 둬요
+    Object.keys(de.hist).map(function (k) { return de.hist[k]; }).sort(function (a, b) { return a.key < b.key ? 1 : -1; })
+      .map(function (h) { return de.prods.find(function (x) { return x.code === h.code; }); }).filter(Boolean).slice(0, 12).forEach(function (p) {
+        de.items.push({ name: p.name, spec: p.spec || "", code: p.code, unit: p.unit || "", qty: "", price: pPrice(p, de.c, de.hist) });
+      });
+  } catch (e) { if (de !== mine) return; sheetSet('<h2>불러오지 못했어요</h2><div class="msg err">' + esc(e.message) + '</div><button class="btn wide" type="button" id="poX">닫기</button>'); $("poX").addEventListener("click", closeSheet); return; }
+  if (de !== mine) return;
+  deDraw();
+}
+async function poSave(st, c, dr) {
+  const book = st.r.book || "";
+  const made = (await api("/rest/v1/slips?select=id,no:data->>no&deleted=eq.false&data->>phoneCid=eq." + pEnc(st.po.cid) + "&limit=1")) || [];
+  if (made[0]) { toast("이미 저장한 전표(" + made[0].no + ")예요"); return "made"; }   // 저장이 끊긴 뒤 다시 누른 경우 — 두 장이 안 생기게
+  const s = Object.assign(pSlipBase(book), { kind: "매출", date: dr.date, customer: c.name, statement: true, taxInvoice: false, taxMode: c.taxMode || "없음", discountType: "퍼센트", discountValue: 0, fee: 0, channel: "미분류",
+    payMethod: "외상", bankId: "", payAmount: 0, payMemo: "", memo: "전화주문(폰 · " + me.name + ")", items: dr.items.map(function (it) { return { name: it.name, spec: it.spec || "", code: it.code || "", unit: it.unit || "", qty: pNum(it.qty), price: pNum(it.price) }; }),
+    phoneCid: st.po.cid, phoneOrder: 1, stockApplied: false, phoneNew: 1 });
+  await pSaveSlip(book, s);
+  toast("매출 전표 " + s.no + " 저장했어요 · " + c.name + " " + won(pCalc(s).total) + "원");
+  return "saved";
+}
+async function poSendDraft(st, dr) {   // 폰에서 바로 넣지 못하는 거래처 — 매출 초안(승인)으로
+  //  (Fable 검수) 팀장이 확인 화면에서 본 단가(pr)도 실어요 — 장부가 그 단가로 넣어요(없으면 예전처럼 장부의 지금 가격)
+  const items = dr.items.map(function (it) { return { name: it.name, spec: it.spec || "", code: it.code || "", unit: it.unit || "", qty: pNum(it.qty), pr: pNum(it.price) }; });
+  const d = { cust: dr.cust, items: items, date: dr.date, memo: "전화주문(폰 · " + me.name + ")", at: new Date().toISOString(), by: me.name };
+  try {
+    await api("/rest/v1/phone_inbox", { method: "POST", headers: { Prefer: "return=minimal" }, body: [{ src: "app", kind: "sale", book: st.r.book || "", by_uid: sess.uid, by_name: me.name,
+      data: { cid: st.po.cid, draft: d, approve: { by: me.name, uid: sess.uid, at: d.at, draft: d } } }] });
+    toast("매출 초안을 보냈어요 — 장부가 켜지면 매출 전표가 돼요");
+    return true;
+  } catch (e) { toast(phInboxErr(e)); return false; }
 }
 
 // ── 은행 입금(💰 수금 초안): 확인 → 수금 전표 ──
