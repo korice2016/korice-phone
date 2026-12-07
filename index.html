@@ -1617,10 +1617,15 @@ async function pKaCard(root, after) {
   if (!box.isConnected) return;
   const v = pKa.v || {}, rows = Array.isArray(v.rows) ? v.rows : [];
   const day = function (d) { d = String(d || ""); return d.length === 8 ? d.slice(4, 6) + "-" + d.slice(6) : ""; };
+  const ago = function (d) {   // (19-06) 장부 kaAgo 와 같게 — KAMIS 최근일자 자료가 늦으면 그 날이 그대로 와요
+    d = String(d || ""); if (d.length !== 8) return "";
+    const t = new Date(), n = Math.round((Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()) - Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6))) / 864e5);
+    return n >= 2 ? " (" + n + "일 전 자료)" : "";
+  };
   const pct = function (a, b) { return a > 0 && b > 0 ? (a - b) / b * 100 : null; };
   const pTx = function (p) { return p == null ? "—" : (p > 0 ? "▲" : p < 0 ? "▼" : "") + Math.abs(p).toFixed(1) + "%"; };
   const stale = v.fail && (Date.parse(v.fail.at) || 0) > (Date.parse(v.at) || 0);
-  $("kaWhen").textContent = !rows.length ? (v.nokey ? "KAMIS 키를 아직 안 넣었어요" : "아직 받은 시세가 없어요") : "조사일 " + day(v.day) + (stale ? " · ⚠ 오늘 못 받았어요(어제 값)" : "");
+  $("kaWhen").textContent = !rows.length ? (v.nokey ? "KAMIS 키를 아직 안 넣었어요" : "아직 받은 시세가 없어요") : "조사일 " + day(v.day) + ago(v.day) + (stale ? " · ⚠ 최근 받기에 실패했어요(전에 받은 값)" : "");
   if (!rows.length) return;
   const list = [];
   prods.forEach(function (p) {
