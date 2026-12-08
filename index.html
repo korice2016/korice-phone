@@ -1357,7 +1357,7 @@ async function pickCustFor(who) {
 // 7-2. 폰에서 승인 = 바로 전표 저장 (장부 18-118 · 2026-12-04)
 //  · 문자 주문: [승인] → "이대로 저장할까요?"(거래처 · 날짜 · 품목별 수량 × 단가 · 합계 · 저장 뒤 미수) → [저장] = 매출 전표가 서버 장부에 바로 들어가요(컴퓨터가 꺼져 있어도).
 //    [수정] = 품목 · 수량 · 단가 · 거래처 · 배송일을 고친 뒤 같은 확인 화면으로.
-//  · 은행 입금(💰 수금 초안): [수금 저장] → 거래처 · 받은 통장 · 금액 · 날짜를 보고 [저장] = 수금 전표(통장).
+//  · 은행 입금(💰 수금 초안): [수금 저장] → 거래처 · 금액 · 날짜를 보고 [저장] = 수금 전표(통장 = 그 장부 통장이 저절로).
 //  · 장부 F5 와 같은 번호표(smsok:줄 · bankok:줄)를 써서 폰과 컴퓨터가 같이 눌러도 한 번만 들어가요. 같은 줄로 만든 전표가 이미 있으면 표시만 승인으로.
 //  · 폰에서 바로 저장하지 않는 것(승인 표시만 → 장부가 켜지면 들어감): 결제방법이 외상이 아닌 거래처 · 지점과 연결된 거래처 · 마감된 날짜 · 스위치를 끈 때.
 //  · 금액 계산은 장부와 같은 규칙(pLine · pCalc · pDebt = 장부 calcLine · calcSlip · debtDelta). 재고 · 출고 원가는 장부 컴퓨터가 다음에 켜질 때 마저 적어요(전표의 phoneNew 표시).
@@ -2271,11 +2271,9 @@ async function openBankOk(r) {
 function bkKeep() {
   if ($("bkAmt")) bk.amount = Math.round(pNum($("bkAmt").value));
   if ($("bkDate") && /^\d{4}-\d{2}-\d{2}$/.test($("bkDate").value)) bk.date = $("bkDate").value;
-  if ($("bkAcc")) bk.acc = $("bkAcc").value;
 }
 function bkDraw() {
   const p = bk.p, after = bk.bal == null ? null : bk.bal - bk.amount;
-  const accTail = function (a) { return String(a.org || "") + " …" + String(a.number || "").replace(/\D/g, "").slice(-4); };
   sheetSet("<h2>💰 수금 저장</h2>" +
     '<div class="card"><b class="num">' + esc(p.bank || "") + " 입금 " + won(p.amount) + "원</b> · 입금자 <b>" + esc(p.who || "(이름 없음)") + '</b><div class="tiny muted">' + esc(p.date || "") + " " + esc(p.time || "") + (p.acct ? " · 계좌 끝 " + esc(p.acct) : "") + "</div></div>" +
     //  (장부 19-10) 거래처 [찾기] = 맡은 지점 전체 거래처(지점 이름표) — 고르면 지점도 같이 정해져요
@@ -2288,7 +2286,8 @@ function bkDraw() {
     '<div id="bkCuBox"></div>' +
     //  (교차검증) 그 폰의 지점이 아닌 장부에 넣을 때는 눈에 띄게 한 줄 — 돈이 다른 지점 미수에서 빠지는 실수를 막아요
     (bk.cust && bk.book != null && bkOffBook(bk) ? '<div class="small" style="color:#c62828;margin-top:6px">⚠ ' + esc(bkPhoneText(bk.r)) + " 에 온 입금을 <b>[" + esc(bookName(bk.book)) + "]</b> 장부에 넣어요 — 맞는지 봐 주세요</div>" : "") +
-    '<div class="sec">받은 통장</div>' + (bk.accs.length ? '<select class="input" id="bkAcc"><option value="">— 통장을 골라 주세요 —</option>' + bk.accs.map(function (a) { return '<option value="' + esc(a.code) + '"' + (a.code === bk.acc ? " selected" : "") + ">" + esc(accTail(a)) + "</option>"; }).join("") + "</select>" : '<div class="small muted">등록한 통장이 없어요 — 계좌 없이 저장돼요</div>') +
+    //  (장부 19-15) '받은 통장' 칸은 없앴어요 — 저장하면 그 전표 장부의 통장(그 지점 입금계좌)이 저절로 붙어요. 무엇이 붙는지만 한 줄로 (코덱스 검토)
+    bkAccLine(bk) +
     '<div class="sec">금액 · 날짜</div><div class="row" style="gap:6px"><input class="input num" id="bkAmt" inputmode="numeric" autocomplete="off" value="' + bk.amount + '" style="flex:1;min-width:0" aria-label="금액"><input class="input" type="date" id="bkDate" value="' + esc(bk.date) + '" style="flex:1;min-width:0" aria-label="날짜"></div>' +
     '<div class="card" style="margin-top:10px"><div class="row small"><span class="grow">지금 미수</span><span class="num">' + (bk.bal == null ? "—" : pMinus(bk.bal) + "원") + "</span></div>" +
       '<div class="row"><span class="grow">저장 뒤 미수</span><b class="num" id="bkAfter">' + (after == null ? "—" : pMinus(after) + "원") + "</b></div>" +
@@ -2310,7 +2309,6 @@ function bkDraw() {
     bkKeep();
     if (bk.book == null || !bk.cust || !bk.c) { say("거래처를 골라 주세요" + (bkMulti(bk) ? "(지점도 같이 정해져요)." : ".")); return; }
     if (!(bk.amount > 0)) { say("금액을 적어 주세요."); return; }
-    if (bk.accs.length && !bk.acc) { say("받은 통장을 골라 주세요."); return; }
     if (bk.date > todayStr()) { say("앞날 날짜로는 저장하지 않아요."); return; }
     if (pLocked(bk.date)) { say("마감된 날짜예요 — 날짜를 바꾸거나 장부에서 넣어 주세요."); return; }
     if (bk.loading) { say("거래처를 불러오는 중이에요 — 잠깐 뒤 다시 눌러 주세요."); return; }
@@ -2324,6 +2322,26 @@ function bkDraw() {
       closeSheet(); go("inbox");
     } catch (e) { say(e.message); btn.disabled = false; }
   });
+}
+//  (장부 19-15) 그 장부의 통장 = 통장 목록에서 autoBook 이 그 장부인 줄(장부 accAuto 와 같은 규칙).
+//   그 장부 자동 줄이 아직 없으면(입금계좌를 안 적었거나 대표 컴퓨터가 아직 안 만듦) 예전처럼 서버 초안 · 계좌 끝자리로 맞춘 통장, 그것도 없으면 계좌 없이.
+function bkAccLine(st) {
+  if (st.book == null) return "";
+  const a = pBookAcc(st.accs, String(st.book), st.acc), dg = function (v) { return String(v || "").replace(/\D/g, ""); };
+  const auto = (st.accs || []).some(function (x) { return x && x.autoBook != null; });
+  if (!a) return '<div class="tiny" style="' + (auto ? "color:#c62828" : "") + ';margin-top:4px">' + (auto ? "⚠ " + esc(bookName(st.book)) + " 통장이 아직 없어요 — 계좌 없이 저장돼요(장부에서 나중에 연결)" : "통장 없이 저장돼요") + "</div>";
+  const n = dg(a.number), sms = dg(st.p && st.p.acct);
+  const off = sms && n.length >= sms.length && n.slice(-sms.length) !== sms;
+  return '<div class="tiny ' + (off ? "" : "muted") + '" style="margin-top:4px' + (off ? ";color:#c62828" : "") + '">' + (off ? "⚠ " : "") + "통장: " + esc(String(a.org || "") + (a.autoBook != null ? "(" + bookName(a.autoBook) + ")" : "")) + " …" + esc(n.slice(-4)) +
+    (off ? " — 문자 계좌 끝 " + esc(sms) + " 와 달라요. 지점 · 거래처를 한 번 더 봐 주세요" : " (그 지점 통장이 저절로 붙어요)") + "</div>";
+}
+function pBookAcc(accs, book, old) {
+  const list = (accs || []).filter(function (a) { return a && a.type === "통장" && a.state !== "해지"; });
+  const own = list.find(function (a) { return a.autoBook === book; });
+  if (own) return own;
+  //  그 장부 자동 줄이 아직 없으면 예전처럼(서버 초안 · 끝자리로 맞춘 통장) — 다만 다른 장부의 자동 줄은 쓰지 않아요 (안티그래비티 검토)
+  const o = list.find(function (a) { return a.code === old; });
+  return o && o.autoBook == null ? o : null;
 }
 async function bkSave(st) {
   //  (교차검증) 저장을 누른 순간의 값(줄 · 지점 · 거래처 · 날짜 · 금액 · 통장)을 묶어 두고 끝까지 그 값만 써요 — 기다리는 사이 다른 줄을 열거나 거래처가 바뀌어도 섞이지 않게
@@ -2345,7 +2363,7 @@ async function bkSave(st) {
     const hit = same.find(function (x) { return x.data && Math.round(pNum(x.data.amount)) === v.amount; });
     if (hit) { st.dup = key; st.dupNo = hit.data.no || ""; return "dup"; }
   }
-  const a = st.accs.find(function (x) { return x.code === v.acc; }) || null;
+  const a = pBookAcc(st.accs, book, v.acc);   // (장부 19-15) 그 장부의 통장 — 문자의 계좌 끝자리로 지점을 가르지 않아요
   const s = Object.assign(pSlipBase(book), { kind: "수금", date: v.date, customer: v.cust, account: "외상매출금", amount: v.amount, discount: 0, note: "입금 · " + (st.p.bank || "") + " " + (st.p.who || ""), taxMode: "없음",
     payMethod: "통장", bankId: a ? a.code : "", payMemo: a ? String(a.org || "") + (a.number ? " [" + a.number + "]" : "") : "", settle: [], taxInvoice: false, memo: "", items: [], inboxId: r.id, payer: pPayerNorm(st.p.who), stockApplied: true });
   await pSaveSlip(book, s);
