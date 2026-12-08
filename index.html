@@ -1037,12 +1037,21 @@ const IB_GROUPS = [["all", "전체"], ["close", "📦 출고마감"], ["sms", "�
 let ibKind = "all";
 function ibGroupOf(r) { return r.kind === "sale" || r.kind === "return" ? "draft" : r.kind === "sms" && aiEtc(r) ? "etc" : r.kind; }
 //  (장부 19-16) 문자 초안 AI 도우미가 '주문 아님'(답장 · 부탁 · 입금 이야기 · 광고)으로 본 문자 — 종류 '💭 기타'. 문자는 그대로 남고, 주문이면 [고쳐서 넣기]
-function aiEtc(r) { const d = (r && r.data) || {}; return !d.approve && !!d.draft && !!d.draft.aiEtc; }
+//  (장부 19-16 덧붙임) 지점을 모르는 문자(needBook — 두 지점 폰에 처음 온 번호)는 초안 없이 AI 가 주문 · 아닌지만 나눠요(data.ai.nb) — 장부 aiNbOf 와 같은 규칙
+function aiNbOf(r) { const d = (r && r.data) || {}, a = d.ai; return r && r.status === "wait" && a && a.nb && !d.draft && !d.approve && !d.done && a.kind && a.kind !== "fail" ? a : null; }   // (교차검증) 끝난 줄 · 반려한 줄에는 안내를 안 남겨요
+function aiEtc(r) {
+  const d = (r && r.data) || {};
+  if (!r || r.kind !== "sms" || d.approve) return false;
+  if (d.draft) return !!d.draft.aiEtc;
+  const a = aiNbOf(r);
+  return !!a && a.kind !== "order";
+}
 const AI_KIND_TXT = { reply: "답장 · 부탁 · 문의", spam: "광고 · 안내", bank: "입금 · 돈 이야기", order: "주문", fail: "" };
 function aiLine(r) {
   const d = (r && r.data) || {}, a = d.ai;
   if (!a || a.kind === "fail" || d.approve) return "";
-  if (aiEtc(r)) return '<div class="small" style="margin-top:6px;padding:6px 8px;border-radius:8px;background:#f3f0fa">🤖 AI: <b>' + esc(AI_KIND_TXT[a.kind] || "주문 아님") + "</b> — 주문 초안을 만들지 않았어요" + (a.note ? ' <span class="tiny muted">(' + esc(a.note) + ")</span>" : "") + '<div class="tiny muted">주문이면 [고쳐서 넣기] · 아니면 [반려]</div></div>';
+  if (aiEtc(r)) return '<div class="small" style="margin-top:6px;padding:6px 8px;border-radius:8px;background:#f3f0fa">🤖 AI: <b>' + esc(AI_KIND_TXT[a.kind] || "주문 아님") + "</b>" + (aiNbOf(r) ? "로 보여요" : " — 주문 초안을 만들지 않았어요") + (a.note ? ' <span class="tiny muted">(' + esc(a.note) + ")</span>" : "") + '<div class="tiny muted">주문이면 [' + (d.draft ? "고쳐서 넣기" : "직접 넣기") + '] · 아니면 [반려]</div></div>';
+  if (aiNbOf(r)) return a.kind === "order" ? '<div class="small" style="margin-top:6px;padding:6px 8px;border-radius:8px;background:#eef5ff">🤖 AI: <b>주문으로 보여요</b> — [직접 넣기]로 지점 · 거래처를 골라 넣어 주세요' + (a.note ? ' <span class="tiny muted">(' + esc(a.note) + ")</span>" : "") + "</div>" : "";
   if (!a.used) return "";
   const rd = d.ruleDraft || {}, ri = (rd.items || []).map(function (it) { return it.name + " " + it.qty; }).join(", ");
   return '<div class="tiny muted" style="margin-top:4px">🤖 AI 판' + (a.diff ? ' · <b style="color:#b26a00">규칙과 다름</b> (규칙: ' + esc(ri || "품목 못 읽음") + (rd.date && rd.date !== (d.draft || {}).date ? " · " + esc(String(rd.date).slice(5)) : "") + ")" : "") + "</div>";
@@ -1160,7 +1169,7 @@ function smsCanOk(r) {
 }
 function smsDraftHtml(r) {
   const dr = smsDraftOf(r);
-  if (!dr) return "";
+  if (!dr) return r.kind === "sms" ? aiLine(r) : "";   // (장부 19-16 덧붙임) 지점을 몰라 초안이 없는 문자도 AI 가 나눈 것은 보여요
   if (r.kind === "sms" && aiEtc(r)) return aiLine(r);   // (장부 19-16) 주문 아님 — 규칙이 읽은 품목은 안 보여요(헷갈리지 않게)
   //  (장부 18-095) 매출 초안은 단가를 장부가 정해요 — 단가가 없으면 수량만
   //  (장부 18-107) it.g = 장부가 '그 거래처가 최근에 산 품목'으로 짐작한 줄 · dr.miss = 못 읽은 품목 말의 수
