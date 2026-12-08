@@ -1018,7 +1018,7 @@ async function openSaleDraft(c) {
 const KIND_TXT = { collect: "💵 현장 수금", sms: "💬 문자 주문", bank: "🏦 은행 문자", memo: "📝 영업 기록", sale: "🧾 매출 초안", return: "↩ 반품" };
 async function refreshInboxCount() {
   if (!me || roleKey() === "staff") { inboxWait = 0; return; }
-  try { const r = await api("/rest/v1/phone_inbox?select=id&status=eq.wait&limit=200"); inboxWait = (r || []).length; } catch (e) { inboxWait = 0; }
+  try { const r = await api("/rest/v1/phone_inbox?select=id&status=eq.wait&data->>dupOf=is.null&limit=200"); inboxWait = (r || []).length; } catch (e) { inboxWait = 0; }
   drawTabs();
 }
 let inboxRows = [];
@@ -1056,7 +1056,7 @@ async function hhApprove(row, cat, quiet) {
 }
 PAGES.inbox = async function () {
   $("main").innerHTML = '<div class="empty">불러오는 중이에요…</div>';
-  inboxRows = (await api("/rest/v1/phone_inbox?select=id,src,kind,book,status,raw,data,at,by_name,note&status=eq.wait&order=at.desc&limit=200")) || [];
+  inboxRows = (await api("/rest/v1/phone_inbox?select=id,src,kind,book,status,raw,data,at,by_name,note&status=eq.wait&data->>dupOf=is.null&order=at.desc&limit=200")) || [];
   if (roleKey() === "boss" && feat("bank")) {
     try { hhRules = (await bossStoreGet("hhRules")) || {}; bankNames = (await bossStoreGet("bankNames")) || {}; } catch (e) { hhRules = {}; bankNames = {}; }
     //  자동승인: 그 상대의 출금은 묻지 않고 가계부로 (대표가 [자동승인]을 눌러 둔 상대만)
@@ -1096,9 +1096,12 @@ function pRowBooks(r) {
 }
 //  (장부 19-05) 번호 → 지점 · 거래처 기억 — 서버 meta smsBook (장부 sbKey · sbRemember · sms-in 과 같은 열쇠 모양: 바꾸면 셋 다 같이)
 function pPhKey(s) { let d = String(s || "").replace(/\D/g, ""); if (d.slice(0, 2) === "82" && d.length >= 9) d = "0" + d.slice(2); return d; }
-function pSbKey(sender) { const d = pPhKey(sender); return d.length >= 7 ? sha256("smsbook|" + d).slice(0, 16) : ""; }
-async function pSbRemember(sender, book, cust) {
-  const k = pSbKey(sender);
+//  (장부 19-13) 보낸 사람 열쇠 — 번호면 pPhKey 그대로(예전 기억 열쇠와 같음), 연락처 이름(업무폰 알림으로 받은 긴 문자)이면 "name:" + 빈칸 뺀 소문자. 장부 smsSenderKey · 서버 senderKey 와 같은 규칙
+function pNameKey(s) { return String(s == null ? "" : s).normalize("NFC").replace(/[\u2010-\u2015\u2212\ufe58\ufe63\uff0d]/g, "-").replace(/[\s\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, "").toLowerCase(); }
+function pSenderKey(s) { const t = pNameKey(s); if (!t) return ""; if (/^[+0-9().-]+$/.test(t)) { const d = pPhKey(t); return d.length >= 7 ? d : ""; } return "name:" + t; }
+function pSbKey(sender, phone) { const d = pSenderKey(sender); return d ? sha256("smsbook|" + (d.slice(0, 5) === "name:" ? d + "|" + String(phone || "") : d)).slice(0, 16) : ""; }   // (장부 19-13) 연락처 이름은 폰마다 따로
+async function pSbRemember(sender, book, cust, phone) {
+  const k = pSbKey(sender, phone);
   if (!k || !cust) return;
   const rec = { b: book || "", c: sha256((book || "") + "|" + String(cust).trim()).slice(0, 16), at: new Date().toISOString(), by: me.name };
   //  다른 폰 · 장부가 같은 순간에 쓴 기억을 덮지 않게 — 읽은 때(updated_at)가 그대로일 때만 써요(3번까지)
@@ -1120,11 +1123,11 @@ async function pSbRemember(sender, book, cust) {
 //  보낸 번호로 그 지점 거래처 이름 찾기 (초안 위 '장부: ○○식당')
 const pTelMemo = {};
 async function pTelNames(book, sender) {
-  const want = pPhKey(sender);
-  if (want.length < 7) return [];
+  const want = pSenderKey(sender);   // (장부 19-13) 번호 또는 "name:연락처 이름"
+  if (!want) return [];
   const k = book || "";
   if (!pTelMemo[k] || Date.now() - pTelMemo[k].t > 120000) pTelMemo[k] = { t: Date.now(), list: await poCustList(k) };
-  return pTelMemo[k].list.filter(function (c) { return pPhKey(c.tel) === want || pPhKey(c.mobile) === want; }).map(function (c) { return c.name; });
+  return pTelMemo[k].list.filter(function (c) { return want.slice(0, 5) === "name:" ? pNameKey(c.name) === want.slice(5) : pPhKey(c.tel) === want || pPhKey(c.mobile) === want; }).map(function (c) { return c.name; });
 }
 //  (장부 18-093) 문자 줄의 전표 초안 — 장부가 data.draft 에 적어요. 폰은 수량만 고쳐 [승인] = data.approve (전표는 장부가 넣어요)
 function smsDraftOf(r) { const d = r.data || {}; return (d.approve && d.approve.draft) || d.draft || null; }
@@ -1227,7 +1230,7 @@ function drawInbox() {
     let body = "";
     if (r.kind === "collect") body = "<b>" + esc(d.cust) + '</b> <b class="num">' + won(d.amount) + "원</b> " + esc(d.pay || "") + (d.memo ? '<div class="small muted">' + esc(d.memo) + "</div>" : "");
     else if (r.kind === "memo") body = "<b>" + esc(d.cust) + "</b><div>" + esc(d.text) + "</div>";
-    else if (r.kind === "sms") body = '<div style="white-space:pre-wrap">' + esc(r.raw || "") + "</div>" + smsDraftHtml(r);
+    else if (r.kind === "sms") body = '<div style="white-space:pre-wrap">' + esc(r.raw || "") + "</div>" + (d.via === "noti" ? '<div class="tiny' + (d.trunc ? '" style="color:var(--bad)' : " muted") + '">📩 알림으로 받은 문자' + (d.trunc ? " · ⚠ 글이 잘렸어요 — 폰 문자함에서 원문을 확인해 주세요" : "") + (d.photo ? " · 📷 사진은 폰 문자함에서" : "") + "</div>" : "") + smsDraftHtml(r);   // (장부 19-13)
     else if (r.kind === "sale" || r.kind === "return") body = smsDraftHtml(r);   // (장부 18-095)
     //  (장부 18-102) 업무폰에 온 은행 입금 문자 = 수금 초안 — 전표는 장부 받은 정보함에서 F5(거래처는 장부가 입금자 이름으로 찾아요)
     else if (r.kind === "bank" && r.src !== "boss") body = p.ok ? '<b class="num">' + esc(p.bank) + " " + esc(p.io) + " " + won(p.amount) + "원</b> · 입금자 <b>" + esc(p.who || "(이름 없음)") + '</b><div class="tiny muted">' + esc(p.date || "") + " " + esc(p.time || "") + (p.acct ? " · 계좌 끝 " + esc(p.acct) : "") + "</div>" +
@@ -1898,8 +1901,8 @@ function deRemember(r, book, cust) {
   const d = (r && r.data) || {};
   //  (장부 19-08) 한 지점 폰 문자를 다른 지점으로 넘겼을 때도 기억해요(그 폰이 나중에 여러 지점을 받게 되면 서버가 이 기억을 써요)
   if (!r || r.kind !== "sms" || book == null || !cust) return;
-  if (!(Array.isArray(d.books) && d.books.length > 1) && String(book || "") === String(r.book || "")) return;
-  pSbRemember(String(d.sender || ""), book, cust).catch(function () { /* 기억은 다음에 */ });
+  if (!(Array.isArray(d.books) && d.books.length > 1) && String(book || "") === String(r.book || "") && pSenderKey(d.sender).slice(0, 5) !== "name:") return;   // (장부 19-13) 연락처 이름으로 온 문자는 한 지점 폰이어도 기억
+  pSbRemember(String(d.sender || ""), book, cust, d.phone).catch(function () { /* 기억은 다음에 */ });
 }
 //  바로 저장: 번호표 → 그 줄이 아직 기다리나 → 이미 만든 전표가 있나 → 전표 넣기 → 그 줄 승인 표시. "ask" = 다른 곳이 먼저 잡음(한 번 더 누르면 진행)
 //  (18-120) 문자로 만든 전표의 메모 — 장부(smsMemoText)와 같은 모양 "문자(보낸 번호 MM-DD HH:MM): 원문". 바꾸면 장부도 같이
