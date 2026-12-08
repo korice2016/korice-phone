@@ -1903,7 +1903,7 @@ async function cuPicker(box, opt) {
     const other = tab === "*" ? 0 : pool.length - pool.filter(function (c) { return c.book === tab; }).length;
     l$.innerHTML = (l.map(function (c, k) {
       const on = opt.cur && opt.cur.name === c.name && String(opt.cur.book == null ? "\n" : opt.cur.book) === c.book;
-      return '<div class="card list-row" data-c="' + k + '" style="display:block;padding:8px' + (on ? ";border-color:var(--pri)" : "") + '">' + (multi ? '<span class="pill" style="margin-right:6px">' + esc(bookName(c.book)) + "</span>" : "") + "<b>" + esc(c.name) + "</b>" + (on ? ' <span class="tiny muted">지금 고른 곳</span>' : "") +
+      return '<div class="card list-row" data-c="' + k + '" style="display:block;padding:8px' + (on ? ";border-color:var(--pri)" : "") + '">' + (multi ? '<span class="pill" style="margin-right:6px">' + esc(bookName(c.book)) + "</span>" : "") + "<b>" + esc(c.name) + "</b>" + pInvTag(c) + (on ? ' <span class="tiny muted">지금 고른 곳</span>' : "") +
         (c.mobile || c.tel ? '<div class="tiny muted">' + esc(c.mobile || c.tel) + "</div>" : "") + "</div>"; }).join("") || '<div class="small muted">없어요</div>') +
       (other ? '<div class="small muted" style="margin-top:4px">다른 지점에 ' + other + "곳 더 있어요 — [전체]를 눌러 보세요</div>" : "") +
       (pool.filter(function (c) { return tab === "*" || c.book === tab; }).length > l.length ? '<div class="small muted" style="margin-top:4px">앞 40곳만 보여요 — 이름을 더 적어 찾아 주세요</div>' : "");
@@ -2361,11 +2361,18 @@ async function cutSheet(book0) {
 }
 //  📞 전화주문: 거래처 고르기(이름 · 전화번호) → 그 거래처가 최근 산 품목 → 수량 → 확인 → 바로 매출 전표(외상).
 //   폰에서 바로 넣지 못하는 거래처(결제방법이 현금 · 통장 등 · 지점 연결 · 마감일)는 매출 초안으로 보내고 장부가 넣어요(18-095 와 같은 길)
+//  (장부 19-20) 계산서 꼬리표 — 장부 invTagOf 와 같은 규칙: 계산서 · 미발행 · 번호없음 · 카드 · ⚠ 번호필요(발행인데 사업자번호 없음). 입고처 · 본점 연결 거래처는 없음
+function pInvTag(d) {
+  if (!d || d.group === "입고처" || d.linkBook || d.headLink) return "";
+  const ok = String(d.bizNo || "").replace(/\D/g, "").length === 10, m = d.invMode || "";
+  const t = m === "카드" ? ["카드", "#7a4fb0"] : m === "미발행" ? [ok ? "미발행" : "번호없음", "#5a6472"] : ok ? ["계산서", "#1f5fae"] : ["⚠ 번호필요", "#c0392b"];
+  return ' <span style="display:inline-block;margin-left:4px;padding:0 6px;border:1px solid currentColor;border-radius:8px;font-size:12px;font-weight:600;color:' + t[1] + '">' + t[0] + "</span>";
+}
 async function poCustList(book) {
   const out = [];
   for (let off = 0; off < 10000; off += 1000) {
-    const rows = (await api("/rest/v1/customers?select=n:data->>name,t:data->>tel,mb:data->>mobile,g:data->>group&deleted=eq.false" + pBookQ(book) + "&order=name&limit=1000&offset=" + off)) || [];
-    rows.forEach(function (x) { if (x.n) out.push({ name: x.n, tel: String(x.t || ""), mobile: String(x.mb || ""), group: String(x.g || "") }); });
+    const rows = (await api("/rest/v1/customers?select=n:data->>name,t:data->>tel,mb:data->>mobile,g:data->>group,iv:data->>invMode,bz:data->>bizNo,lk:data->>linkBook,hl:data->>headLink&deleted=eq.false" + pBookQ(book) + "&order=name&limit=1000&offset=" + off)) || [];
+    rows.forEach(function (x) { if (x.n) out.push({ name: x.n, tel: String(x.t || ""), mobile: String(x.mb || ""), group: String(x.g || ""), invMode: String(x.iv || ""), bizNo: String(x.bz || ""), linkBook: x.lk || "", headLink: x.hl === "true" }); });
     if (rows.length < 1000) break;
   }
   return out;
@@ -2743,7 +2750,7 @@ PAGES.cust = async function () {
       $("cuTabs2").querySelectorAll("[data-tab]").forEach(function (b) { b.addEventListener("click", function () { custTab = b.dataset.tab; draw(); }); });
     }
     const l = mine.filter(function (c) { return (custTab === "*" || c.book === custTab) && (!q || c.name.indexOf(q) !== -1 || String(c.d.addr || "").indexOf(q) !== -1); }).slice(0, 60);
-    $("cuList").innerHTML = l.map(function (c, i) { return '<div class="card list-row" data-i="' + i + '" style="display:block">' + (multi ? '<span class="pill" style="margin-right:6px">' + esc(bookName(c.book)) + "</span>" : "") + "<b>" + esc(c.name) + '</b><div class="small muted">' + esc(c.d.addr || "") + "</div></div>"; }).join("") || '<div class="empty">없어요</div>';
+    $("cuList").innerHTML = l.map(function (c, i) { return '<div class="card list-row" data-i="' + i + '" style="display:block">' + (multi ? '<span class="pill" style="margin-right:6px">' + esc(bookName(c.book)) + "</span>" : "") + "<b>" + esc(c.name) + "</b>" + pInvTag(c.d) + '<div class="small muted">' + esc(c.d.addr || "") + "</div></div>"; }).join("") || '<div class="empty">없어요</div>';
     $("cuList").querySelectorAll("[data-i]").forEach(function (el) { el.addEventListener("click", function () { custSheet(l[Number(el.dataset.i)]); }); });
   };
   $("cuQ").addEventListener("input", draw);
