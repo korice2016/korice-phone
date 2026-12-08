@@ -1018,14 +1018,35 @@ async function openSaleDraft(c) {
 const KIND_TXT = { collect: "💵 현장 수금", sms: "💬 문자 주문", bank: "🏦 은행 문자", memo: "📝 영업 기록", sale: "🧾 매출 초안", return: "↩ 반품" };
 async function refreshInboxCount() {
   if (!me || roleKey() === "staff") { inboxWait = 0; return; }
-  try { const r = await api("/rest/v1/phone_inbox?select=id&status=eq.wait&data->>dupOf=is.null&limit=200"); inboxWait = (r || []).length; } catch (e) { inboxWait = 0; }
+  try { const r = await api("/rest/v1/phone_inbox?select=id,src,at&status=eq.wait&data->>dupOf=is.null&order=at.desc&limit=200"); inboxWait = (r || []).filter(ibRecent).length; } catch (e) { inboxWait = 0; }
   drawTabs();
 }
 let inboxRows = [];
+//  (장부 19-16 · 팀장 피드백 12-08) 폰 받은 정보함은 어제 · 오늘 들어온 것만 — 그 전 것은 지우지 않고 '지난 것'(장부 받은 정보함 [지난 것 보기])
+//   기준은 문자가 들어온 날(at, 이 폰 시각). 대표 폰 은행 문자(가계부)는 그대로 다 보여요
+let inboxOld = 0;
+//   (교차검증) '어제' = 그 앞 평일 — 월요일엔 금 · 토 · 일 것도 보여요(금 · 토 · 일 주문은 월요일 배송). 폰에서 승인만 해 두고 아직 전표가 안 된 줄도 늘 보여요. 장부 pi20IsOld 와 같은 규칙
+function ibCutIso() { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - 1); while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() - 1); return d.toISOString(); }
+function ibRecent(r) { if (!r || r.src === "boss" || (r.data && r.data.approve)) return true; const t = Date.parse(r.at || ""); return !t || t >= Date.parse(ibCutIso()); }
+async function ibOldCount() {
+  try { const r = await api("/rest/v1/phone_inbox?select=id&status=eq.wait&data->>dupOf=is.null&or=(src.is.null,src.neq.boss)&data->approve=is.null&at=lt." + encodeURIComponent(ibCutIso()) + "&limit=1000"); return (r || []).length; }
+  catch (e) { return -1; }   // 못 셌음 — 안내 줄에 '지난 것은 PC에서'만
+}
 //  (12-07 종류 단추 · 지점 팀장 피드백) 받은 정보함 종류 단추 — 장부 19-07 PI_GROUPS 와 같은 이름 · 같은 순서(출고마감은 장부에만 있어 폰에는 안 나와요)
-const IB_GROUPS = [["all", "전체"], ["close", "📦 출고마감"], ["sms", "💬 문자 주문"], ["bank", "🏦 입금 · 은행 문자"], ["draft", "🧾 매출 · 반품 초안"], ["collect", "💵 현장 수금"], ["memo", "📝 영업 기록"]];
+const IB_GROUPS = [["all", "전체"], ["close", "📦 출고마감"], ["sms", "💬 문자 주문"], ["etc", "💭 기타"], ["bank", "🏦 입금 · 은행 문자"], ["draft", "🧾 매출 · 반품 초안"], ["collect", "💵 현장 수금"], ["memo", "📝 영업 기록"]];
 let ibKind = "all";
-function ibGroupOf(r) { return r.kind === "sale" || r.kind === "return" ? "draft" : r.kind; }
+function ibGroupOf(r) { return r.kind === "sale" || r.kind === "return" ? "draft" : r.kind === "sms" && aiEtc(r) ? "etc" : r.kind; }
+//  (장부 19-16) 문자 초안 AI 도우미가 '주문 아님'(답장 · 부탁 · 입금 이야기 · 광고)으로 본 문자 — 종류 '💭 기타'. 문자는 그대로 남고, 주문이면 [고쳐서 넣기]
+function aiEtc(r) { const d = (r && r.data) || {}; return !d.approve && !!d.draft && !!d.draft.aiEtc; }
+const AI_KIND_TXT = { reply: "답장 · 부탁 · 문의", spam: "광고 · 안내", bank: "입금 · 돈 이야기", order: "주문", fail: "" };
+function aiLine(r) {
+  const d = (r && r.data) || {}, a = d.ai;
+  if (!a || a.kind === "fail" || d.approve) return "";
+  if (aiEtc(r)) return '<div class="small" style="margin-top:6px;padding:6px 8px;border-radius:8px;background:#f3f0fa">🤖 AI: <b>' + esc(AI_KIND_TXT[a.kind] || "주문 아님") + "</b> — 주문 초안을 만들지 않았어요" + (a.note ? ' <span class="tiny muted">(' + esc(a.note) + ")</span>" : "") + '<div class="tiny muted">주문이면 [고쳐서 넣기] · 아니면 [반려]</div></div>';
+  if (!a.used) return "";
+  const rd = d.ruleDraft || {}, ri = (rd.items || []).map(function (it) { return it.name + " " + it.qty; }).join(", ");
+  return '<div class="tiny muted" style="margin-top:4px">🤖 AI 판' + (a.diff ? ' · <b style="color:#b26a00">규칙과 다름</b> (규칙: ' + esc(ri || "품목 못 읽음") + (rd.date && rd.date !== (d.draft || {}).date ? " · " + esc(String(rd.date).slice(5)) : "") + ")" : "") + "</div>";
+}
 function ibKindsHtml() {
   const cnt = { all: inboxRows.length };
   inboxRows.forEach(function (r) { const g = ibGroupOf(r); cnt[g] = (cnt[g] || 0) + 1; });
@@ -1067,6 +1088,8 @@ PAGES.inbox = async function () {
     }
     if (auto) toast("자동승인 " + auto + "건을 가계부에 넣었어요");
   }
+  inboxRows = inboxRows.filter(ibRecent);
+  inboxOld = await ibOldCount();
   inboxWait = inboxRows.length; drawTabs();
   drawInbox();
 };
@@ -1133,11 +1156,12 @@ async function pTelNames(book, sender) {
 function smsDraftOf(r) { const d = r.data || {}; return (d.approve && d.approve.draft) || d.draft || null; }
 function smsCanOk(r) {
   const d = r.data || {}, dr = d.draft;
-  return canAll() && !d.approve && !d.needBook && !d.bookErr && !!dr && !!dr.cust && Array.isArray(dr.items) && dr.items.length > 0;
+  return canAll() && !d.approve && !d.needBook && !d.bookErr && !!dr && !dr.aiEtc && !!dr.cust && Array.isArray(dr.items) && dr.items.length > 0;   // (장부 19-16) AI 가 주문 아님으로 본 문자는 [승인] 없이 [고쳐서 넣기]
 }
 function smsDraftHtml(r) {
   const dr = smsDraftOf(r);
   if (!dr) return "";
+  if (r.kind === "sms" && aiEtc(r)) return aiLine(r);   // (장부 19-16) 주문 아님 — 규칙이 읽은 품목은 안 보여요(헷갈리지 않게)
   //  (장부 18-095) 매출 초안은 단가를 장부가 정해요 — 단가가 없으면 수량만
   //  (장부 18-107) it.g = 장부가 '그 거래처가 최근에 산 품목'으로 짐작한 줄 · dr.miss = 못 읽은 품목 말의 수
   const its = (dr.items || []).map(function (it) { return "<div>" + esc(it.name) + (it.spec ? " " + esc(it.spec) : "") + ' <b class="num">' + esc(String(it.qty)) + "</b>" + (Number(it.price) > 0 ? " × " + won(it.price) : "") + (it.g ? ' <b style="color:#c62828">(짐작)</b>' : "") + (it.rs ? ' <span class="tiny muted">(최근매출가)</span>' : "") + (it.np && !(Number(it.price) > 0) ? ' <b style="color:#c62828">(단가를 넣어 주세요)</b>' : "") + "</div>"; }).join("") +
@@ -1150,7 +1174,7 @@ function smsDraftHtml(r) {
   return '<div class="small" style="margin-top:6px;padding:6px 8px;border-radius:8px;background:#eef5ff">→ <b>' + esc(who) + "</b> · " + esc(String(dr.date || "").slice(5)) + (r.kind === "return" ? " 반품" : " 배송") +
     (dr.dwhy ? (dr.dchk && !dr.dateOk ? ' <b style="color:#c62828">(⚠ 날짜 확인 — ' + esc(dr.dwhy) + ")</b>" : ' <span class="tiny muted">(' + esc(dr.dwhy) + ")</span>") : "") +   // (장부 18-125) 배송일 까닭
     (its || "<div>품목을 못 읽었어요 — " + (fix ? "아래 단추에서 넣어요" : "장부에서 넣어요") + "</div>") + (dr.memo ? '<div class="muted">' + esc(dr.memo) + "</div>" : "") +
-    (tot > 0 ? '<div><b class="num">합계 ' + won(r.kind === "sms" ? dr.total : tot) + "원</b>" + (r.kind === "sms" ? "" : ' <span class="tiny muted">(단가는 장부가 다시 셈해요)</span>') + "</div>" : '<div class="tiny muted">단가는 장부가 지금 가격으로 넣어요</div>') + "</div>";
+    (tot > 0 ? '<div><b class="num">합계 ' + won(r.kind === "sms" ? dr.total : tot) + "원</b>" + (r.kind === "sms" ? "" : ' <span class="tiny muted">(단가는 장부가 다시 셈해요)</span>') + "</div>" : '<div class="tiny muted">단가는 장부가 지금 가격으로 넣어요</div>') + (r.kind === "sms" ? aiLine(r) : "") + "</div>";
 }
 //  (장부 18-125) 같은 날 · 같은 거래처 매출 전표가 이미 있으면 승인 · 저장 전에 한 번 더 묻기 — 손으로 친 전표가 있는데 같은 문자 줄을 또 승인해 두 장 들어가지 않게.
 //   첫 누름 = 있으면 빨간 칸에 그 전표들을 보이고 단추가 [그래도 ○○]로 바뀌어요(돌아가기 · 취소 = 안 함). 한 번 더 누르면 진행하고, 그 전표 id 를 초안 dupOk 에 적어요
@@ -1255,7 +1279,8 @@ function drawInbox() {
     return '<div class="card" data-g="' + ibGroupOf(r) + '"><div class="row"><span class="pill">' + (r.kind === "bank" && r.src !== "boss" ? "💰 수금 초안" : KIND_TXT[r.kind]) + '</span><span class="grow"></span><span class="tiny muted">' + esc(mdhm(r.at || "")) + "</span></div>" +
       '<div style="margin:8px 0">' + body + '</div><div class="tiny muted">' + ((r.kind === "sms" || (r.kind === "bank" && r.src !== "boss")) && r.data && r.data.phone != null ? esc(inboxWhere(r)) : esc(r.by_name || "") + (r.book ? " · " + esc(bookName(r.book)) : "")) + '</div><div class="seg" style="margin-top:8px">' + acts + "</div></div>";
   }).join("") + '<div class="empty" id="ibEmpty"></div>';
-  $("main").innerHTML = '<div class="row" style="margin-bottom:8px"><b class="grow" id="ibHead"></b><button class="btn sec2" type="button" id="ibReload" style="min-height:40px">새로</button></div>' + ibKindsHtml() + h;
+  $("main").innerHTML = '<div class="row" style="margin-bottom:8px"><b class="grow" id="ibHead"></b><button class="btn sec2" type="button" id="ibReload" style="min-height:40px">새로</button></div>' +
+    (inboxOld !== 0 ? '<div class="tiny muted" style="margin:-4px 0 8px">' + (inboxOld < 0 ? "지난 것은" : "지난 것 " + inboxOld + (inboxOld >= 1000 ? "건 넘게" : "건") + " —") + " PC에서 볼 수 있어요</div>" : "") + ibKindsHtml() + h;
   { const kb = $("ibKinds"); if (kb) kb.addEventListener("click", function (e) { const b = e.target.closest("button[data-k]"); if (!b || b.dataset.k === ibKind) return; ibKind = b.dataset.k; ibApply(); }); }
   ibApply();
   //  (장부 19-04) 팀장 · 대표: [📞 전화주문 전표입력] · 하루를 나누는 시각
@@ -1786,6 +1811,7 @@ function deDraft(seen) {   // 지금 화면의 초안 (seen = 짐작을 사람�
   if (de.d0.srv) dr.srv = 1;
   if (de.weak && !seen) dr.weak = 1;
   if (de.edited) dr.edited = me.name;
+  if (de.d0.ai) dr.ai = 1;   // (장부 19-16) AI 판에서 시작한 초안(기록용)
   return dr;
 }
 function deConfirm() {
