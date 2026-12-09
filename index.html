@@ -1511,6 +1511,7 @@ function drawInbox() {
       : '<div class="small muted">읽지 못한 문자예요 — 원문:</div><div style="white-space:pre-wrap">' + esc(r.raw || "") + "</div>";
     else if (r.kind === "bank") body = p.ok ? '<b class="num">' + esc(p.bank) + " " + esc(p.io) + " " + won(p.amount) + "원</b> · " + esc(p.who || "") + (p.balance != null ? '<div class="tiny muted">잔액 ' + won(p.balance) + "원 · " + esc(p.date) + " " + esc(p.time) + "</div>" : "") +
       (p.io === "입금" && bankNames[p.who] ? '<div class="small">→ 거래처 <b>' + esc(bankNames[p.who].cust) + "</b> 수금(장부에서 승인)</div>" : "") : '<div class="small muted">읽지 못한 문자예요 — 원문:</div><div style="white-space:pre-wrap">' + esc(r.raw || "") + "</div>";
+    if (r.kind === "bank" && r.src !== "boss") body += pPayLine(r);   // (장부 19-26) 🤖 자동수금 넣을 차례 · ⚠ 끊긴 까닭
     let acts = '<button class="btn ghost" type="button" data-act="no" data-i="' + i + '">반려</button>';
     if (r.kind === "memo") acts += '<button class="btn ok" type="button" data-act="seen" data-i="' + i + '">확인</button>';
     else if (r.kind === "bank" && r.src !== "boss") acts += bankCanOk(r) ? '<button class="btn ok" type="button" data-act="bankok" data-i="' + i + '">수금 저장</button>'   // (장부 18-118) 팀장 · 대표만
@@ -1584,8 +1585,8 @@ function ibSum(r) {
   if (d.needBook || d.bookErr) o.flags.push("⚠ 지점 확인 필요");
   if (d.photo) o.flags.push("📷 사진 문자 — 폰 문자함 확인");
   if (d.trunc) o.flags.push("⚠ 글이 잘렸어요");
-  if (d.approve) o.flags.push(d.approve.auto ? "🤖 자동승인" : "✓ 승인함");
-  else if (r.kind === "sms" && d.auto && d.auto.st === "stop") o.flags.unshift("⚠ 끊김 — " + ((d.auto.why || [])[0] || "특이사항"));   // (장부 19-21) 자동승인이 멈춘 까닭
+  if (d.approve) o.flags.push(d.approve.auto ? (r.kind === "bank" ? "🤖 자동수금" : "🤖 자동승인") : "✓ 승인함");   // (장부 19-26) 은행 입금 줄은 자동수금
+  else if ((r.kind === "sms" || (r.kind === "bank" && d.auto && d.auto.pay)) && d.auto && d.auto.st === "stop") o.flags.unshift("⚠ 끊김 — " + String((d.auto.why || [])[0] || "특이사항").replace(/^⚠\s*/, ""));   // (장부 19-21) 자동승인이 멈춘 까닭
   return o;
 }
 function ibWhen(at) { const md = mdhm(at || ""), td = mdhm(new Date().toISOString()).slice(0, 5); return md.slice(0, 5) === td ? md.slice(6) : md; }   // 오늘이면 시각만, 그 앞 날이면 날짜 + 시각
@@ -2166,10 +2167,15 @@ function pAutoLine(r) {
 }
 //  오늘 자동으로 들어간 것(팀장 · 대표) — 받은 정보함 맨 위 묶음 + 새로 들어온 것은 한 줄 알림
 let autoToday = [], autoMore = false;   // autoMore = 100건이 넘어 다 못 받음
-function pAutoItems(dr) { return ((dr && dr.items) || []).map(function (it) { return String(it.name || "").slice(0, 8) + " " + it.qty; }).join(" "); }
+function pAutoItems(dr) { if (dr && dr.pay) return "수금 " + won(dr.total) + "원"; return ((dr && dr.items) || []).map(function (it) { return String(it.name || "").slice(0, 8) + " " + it.qty; }).join(" "); }
 //  한 줄에 보일 내용 — 저장된 전표가 있으면 그 전표(장부가 넣을 때의 값 · 그 뒤 고친 값), 못 찾으면 자동 승인본
 function pAutoShown(r) {
   const d = (r && r.data) || {}, dr = (d.approve && d.approve.draft) || {}, s = r && r._slip;
+  if (r && r.kind === "bank") {   // (장부 19-26) 자동수금 — 저장된 수금 전표가 있으면 그 값, 못 찾으면 자동 승인본
+    const py = (d.approve && d.approve.pay) || {};
+    return s && s.data ? { cust: s.data.customer || py.cust || "", date: s.date || s.data.date || py.date || "", items: [], total: Math.round(pNum(s.data.amount)), no: s.data.no || "", slip: true, pay: true }
+      : { cust: py.cust || "", date: py.date || "", items: [], total: Math.round(pNum(py.amount)), no: "", slip: false, pay: true };
+  }
   if (s && s.data) return { cust: s.data.customer || dr.cust || "", date: s.date || s.data.date || dr.date || "", items: (s.data.items || []).filter(function (it) { return it && it.name; }), total: pCalc(s.data).total, no: s.data.no || "", slip: true };
   const items = dr.items || [];
   return { cust: dr.cust || "", date: dr.date || "", items: items, total: dr.total != null ? pNum(dr.total) : items.reduce(function (a, it) { return a + pRound(pNum(it.qty) * pNum(it.price)); }, 0), no: (d.done && d.done.slip) || "", slip: false };
@@ -2179,18 +2185,31 @@ async function pAutoTodayLoad() {
   if (!canAll()) return;   // (교차검증) 전체 스위치를 꺼도 오늘 이미 들어간 것은 보여요
   try {
     const d0 = new Date(); d0.setHours(0, 0, 0, 0);
-    const got = (await api("/rest/v1/phone_inbox?select=id,book,raw,data,at,done_at,done_by&kind=eq.sms&status=eq.ok&data->approve->>auto=eq.1&done_at=gte." + pEnc(d0.toISOString()) + "&order=done_at.desc&limit=101")) || [];
+    const got = (await api("/rest/v1/phone_inbox?select=id,kind,book,raw,data,at,done_at,done_by&kind=in.(sms,bank)&status=eq.ok&data->approve->>auto=eq.1&done_at=gte." + pEnc(d0.toISOString()) + "&order=done_at.desc&limit=101")) || [];   // (장부 19-26) 은행 입금 자동수금도 같이
     autoMore = got.length > 100;
     autoToday = got.slice(0, 100);
   } catch (e) { autoToday = []; return; }
   if (!autoToday.length) return;
   //  저장된 전표(금액 · 품목은 전표 기준) — 못 받으면 승인본으로 보여요
   try {
-    const ss = (await api("/rest/v1/slips?select=id,date,data&deleted=eq.false&data->>smsId=in.(" + autoToday.map(function (r) { return "pi" + r.id; }).join(",") + ")&limit=200")) || [];
+    const smsRows = autoToday.filter(function (r) { return r.kind !== "bank"; });
+    const ss = smsRows.length ? (await api("/rest/v1/slips?select=id,date,data&deleted=eq.false&data->>smsId=in.(" + smsRows.map(function (r) { return "pi" + r.id; }).join(",") + ")&limit=200")) || [] : [];
     const by = {};
     ss.forEach(function (s) { if (s && s.data && s.data.smsId) by[s.data.smsId] = s; });
-    autoToday.forEach(function (r) { r._slip = by["pi" + r.id] || null; });
+    smsRows.forEach(function (r) { r._slip = by["pi" + r.id] || null; });
   } catch (e) { /* 승인본으로 */ }
+  //  (장부 19-26) 자동수금 줄의 수금 전표(inboxId) — 사람이 [수금 저장] · 장부 F5 로 넣은 것(전표에 자동 표시가 없음)은 이 묶음에서 빼요
+  try {
+    const bankRows = autoToday.filter(function (r) { return r.kind === "bank"; });
+    if (bankRows.length) {
+      const bs = (await api("/rest/v1/slips?select=id,date,data&deleted=eq.false&data->>inboxId=in.(" + bankRows.map(function (r) { return r.id; }).join(",") + ")&limit=200")) || [];
+      const byIn = {};
+      bs.forEach(function (s) { if (s && s.data && s.data.inboxId != null) byIn[String(s.data.inboxId)] = s; });
+      bankRows.forEach(function (r) { r._slip = byIn[String(r.id)] || null; });
+      autoToday = autoToday.filter(function (r) { return r.kind !== "bank" || !r._slip || !!(r._slip.data.auto && r._slip.data.auto.pay); });
+    }
+  } catch (e) { /* 승인본으로 */ }
+  if (!autoToday.length) return;
   const day = todayStr(), seen = pref.autoSeen && pref.autoSeen.day === day ? pref.autoSeen.ids || [] : [];
   const fresh = autoToday.filter(function (r) { return seen.indexOf(r.id) === -1; });
   if (fresh.length) {
@@ -2202,7 +2221,7 @@ async function pAutoTodayLoad() {
 }
 function pAutoTodayHtml() {
   if (!autoToday.length) return "";
-  return '<details class="card" id="atBox" style="margin-bottom:8px;border:1px solid #efb7b0;background:#fff8f7"><summary><b>🤖 오늘 자동 ' + autoToday.length + (autoMore ? "건+" : "건") + '</b> <span class="tiny muted">자동승인으로 들어간 전표 — 누르면 펼쳐요</span></summary>' +
+  return '<details class="card" id="atBox" style="margin-bottom:8px;border:1px solid #efb7b0;background:#fff8f7"><summary><b>🤖 오늘 자동 ' + autoToday.length + (autoMore ? "건+" : "건") + '</b> <span class="tiny muted">자동승인 · 자동수금으로 들어간 전표 — 누르면 펼쳐요</span></summary>' +
     autoToday.map(function (r, i) {
       const v = pAutoShown(r);
       return '<div class="list-row small" data-at="' + i + '" role="button" tabindex="0" style="cursor:pointer"><span class="grow">🤖 <b>' + esc(v.cust) + "</b> " + esc(pAutoItems(v)) + ' — 자동 등록</span><span class="tiny muted">' + won(v.total) + "원 · " + esc(mdhm(r.done_at || r.at || "").slice(-5)) + "</span></div>";
@@ -2216,11 +2235,15 @@ function pAutoTodayWire() {
       const r = autoToday[Number(el.dataset.at)];
       if (!r) return;
       const v = pAutoShown(r);
-      openSheet("<h2>🤖 자동 등록 — " + esc(v.cust) + '</h2><div class="card"><div class="small muted">문자</div><div style="white-space:pre-wrap">' + esc(r.raw || "") + "</div></div>" +
-        '<div class="card"><div class="small">' + esc(String(v.date || "").slice(5)) + " 배송" + (v.no ? " · 전표 " + esc(String(v.no)) : "") + (r.book ? " · " + esc(bookName(r.book)) : "") + (v.slip ? "" : ' <span class="tiny muted">(전표를 못 찾아 자동 승인본으로 보여요)</span>') + "</div>" +
+      //  (장부 19-26 · 교차검증) 은행 입금 줄은 문자 원문을 보이지 않아요(계좌 자리가 들어 있어요) — 은행 · 금액 · 입금자 · 날짜만
+      const pp = (r.data && r.data.parsed) || {};
+      const src = r.kind === "bank" ? '<div class="card"><div class="small muted">은행 입금</div><div>' + esc(String(pp.bank || "") + " 입금 " + won(Math.round(pNum(pp.amount))) + "원 · 입금자 " + String(pp.who || "") + (pp.date ? " · " + String(pp.date).slice(5) : "")) + "</div></div>"
+        : '<div class="card"><div class="small muted">문자</div><div style="white-space:pre-wrap">' + esc(r.raw || "") + "</div></div>";
+      openSheet("<h2>🤖 자동 등록 — " + esc(v.cust) + "</h2>" + src +
+        '<div class="card"><div class="small">' + esc(String(v.date || "").slice(5)) + (v.pay ? " 입금(수금)" : " 배송") + (v.no ? " · 전표 " + esc(String(v.no)) : "") + (r.book ? " · " + esc(bookName(r.book)) : "") + (v.slip ? "" : ' <span class="tiny muted">(전표를 못 찾아 자동 승인본으로 보여요)</span>') + "</div>" +
         v.items.map(function (it) { return '<div class="row small" style="margin-top:4px"><span class="grow">' + esc(it.name) + (it.spec ? " " + esc(it.spec) : "") + '</span><span class="num">' + esc(String(it.qty)) + " × " + won(it.price) + "</span></div>"; }).join("") +
         '<div class="row" style="margin-top:6px"><span class="grow">합계</span><b class="num">' + won(v.total) + "원</b></div></div>" +
-        '<p class="small muted">틀렸으면 PC 장부의 <b>문자 · 전표 검토 → 🤖 자동승인</b>에서 전표를 열어 고치거나 지워요(지우기 = 휴지통). 폰에서는 보기만 해요.</p>' +
+        '<p class="small muted">틀렸으면 PC 장부의 <b>문자 · 전표 검토 → ' + (v.pay ? "🤖 자동수금" : "🤖 자동승인") + '</b>에서 전표를 열어 고치거나 지워요(지우기 = 휴지통). 폰에서는 보기만 해요.</p>' +
         '<button class="btn wide" type="button" id="atX">닫기</button>');
       $("atX").addEventListener("click", closeSheet);
     };
@@ -2238,12 +2261,110 @@ async function pAutoAfter(st) {
     toast("🤖 " + st.cust + " — 자동승인을 켰어요. 다음 문자부터 특이사항이 없으면 저절로 전표가 돼요");
   } catch (e) { toast("이번 주문은 들어갔지만 자동승인은 켜지 못했어요 — " + e.message); }
 }
+// ─── (장부 19-26 · 써니 12-09 '은행입금-자동수금') 은행 입금 자동수금 ───
+//  거래처마다 켜요(거래처 data 의 payAuto = { on, by, byName, at }) · 입금자명 = 거래처 data 의 payers = ["홍길동", …](장부 거래처 창 「입금자명」 칸).
+//  수금 초안을 [확인](저장)하면 그 입금자 이름이 그 거래처 입금자명에 저절로 더해져요. [자동수금](빨강 · 팀장 · 대표만)을 누르면 이번 입금이 들어간 뒤 그 거래처를 켜요.
+//  켜 두면: 은행 입금 문자가 올 때 서버가 조건(입금자 이름이 입금자명과 똑같은지 · 미수보다 많은지 · 미수가 없는지 · 평소의 2배 이상인지 · 같은 금액이 또 왔는지 · 날짜)을 보고
+//   통과 = 자동 승인 표시(data.approve.auto + pay) → 장부 컴퓨터가 수금 전표로 넣어요 / 걸림 = data.auto.st "stop" + 까닭(끊김 — 초안으로 남아 [확인]).
+//  전체 스위치 = 장부 환경설정 → 추가 기능 '은행 입금 자동수금'(settings.features.bankAuto, 처음 꺼짐 · 문자 주문 자동승인과 따로). 조건 규칙은 장부 ba26Why 한 곳(서버가 그대로 복사).
+function pPayOn() { return !!(settings && settings.features && settings.features.bankAuto === true); }
+function pPayCustOn(d) { return !!(d && d.payAuto && d.payAuto.on === true); }
+function pPayers(d) {   // 입금자명 목록 — 장부 ba26Payers 와 같은 다듬기
+  const out = [];
+  (d && Array.isArray(d.payers) ? d.payers : []).forEach(function (x) { x = pPayName(x); if (x.length >= 2 && out.indexOf(x) === -1) out.push(x); });
+  return out;
+}
+function pPayName(x) { return pPayerNorm(x).slice(0, 40); }   // 입금자명 한 개의 모양 — 장부 ba26Name · 서버 payerName 과 같아요(빈칸 다듬고 40자까지 · 저장할 때도 견줄 때도)
+//  (교차검증) 입고처인지 — 장부 isBuyGroup 처럼 고객그룹 목록(meta custGroups)의 그룹구분으로 봐요(이름이 '입고처'가 아닌 입고처 그룹도). 5분 기억
+let pGroups = null, pGroupsAt = 0;
+async function pGroupsLoad() {
+  if (pGroups && Date.now() - pGroupsAt < 300000) return;
+  const g = await metaGet("custGroups");
+  pGroups = Array.isArray(g) ? g : [];
+  pGroupsAt = Date.now();
+}
+function pIsBuy(g) { const x = (pGroups || []).find(function (q) { return q && q.name === g; }); return x ? x.type === "입고처" : g === "입고처"; }
+function pPayTag(d) { return pPayOn() && pPayCustOn(d) ? ' <span style="display:inline-block;margin-left:4px;padding:0 6px;border:1px solid currentColor;border-radius:8px;font-size:12px;font-weight:600;color:#c62828">🤖 수금</span>' : ""; }
+//  입금자 이름이 입금자명과 글자까지 똑같은 그 지점 거래처들(입고처 빼고) — 장부 ba26Match 와 같은 규칙
+//   (교차검증) 입금자명이 적힌 그 지점 거래처를 모두 받아 **다듬어서** 견줘요(예전에 다듬지 않고 적힌 값도 · 입고처도 세요) → [{ name, buy }]. 못 읽으면 오류를 던져요(빈 목록으로 넘기지 않아요)
+async function pPayExact(book, who) {
+  who = pPayName(who);
+  if (who.length < 2) return [];
+  await pGroupsLoad();
+  const rows = (await api("/rest/v1/customers?select=data&deleted=eq.false&data->payers=not.is.null" + pBookQ(book) + "&order=name&limit=1000")) || [];
+  if (rows.length >= 1000) throw new Error("입금자명이 적힌 거래처가 너무 많아 다 확인하지 못했어요.");
+  return rows.map(function (x) { return x.data; }).filter(function (d) { return d && d.name && pPayers(d).indexOf(who) !== -1; }).map(function (d) { return { name: d.name, buy: pIsBuy(d.group) }; });
+}
+//  입금자 이름을 그 거래처 입금자명에 더하고(이미 있으면 그대로 · 10개까지), turnOn 이면 자동수금도 켜요 — 서버의 지금 거래처 줄을 읽어 그 칸만 바꿔요(읽은 뒤 장부가 고쳤으면 한 번 더)
+async function pPayLearn(book, name, who, turnOn) {
+  who = pPayName(who);
+  if (turnOn) await pGroupsLoad();
+  const key = (book !== "" && book != null ? book + "|" : "") + name;
+  for (let k = 0; k < 2; k++) {
+    const rows = (await api("/rest/v1/customers?select=name,data,updated_at&deleted=eq.false&name=eq." + pEnc(key))) || [];
+    if (!rows.length || !rows[0].data) throw new Error("거래처를 찾지 못했어요.");
+    const d = Object.assign({}, rows[0].data), list = pPayers(d), out = { added: false, on: false, full: false };
+    if (list.indexOf(who) === -1) { if (list.length >= 10) out.full = true; else { d.payers = list.concat([who]); out.added = true; } }
+    if (turnOn && !out.full && !pPayCustOn(d) && !pIsBuy(d.group) && !d.linkBook && !d.headLink) { d.payAuto = { on: true, by: me.login_id, byName: me.name, at: new Date().toISOString() }; out.on = true; }
+    if (!out.added && !out.on) return out;
+    const got = await api("/rest/v1/customers?name=eq." + pEnc(key) + "&deleted=eq.false&updated_at=eq." + pEnc(rows[0].updated_at), { method: "PATCH", headers: { Prefer: "return=representation" }, body: { data: d } });
+    if (Array.isArray(got) && got.length) { custAll = null; return out; }   // 거래처 탭 목록은 다음에 새로 받아요
+  }
+  throw new Error("그 사이 장부에서 이 거래처를 고쳤어요.");
+}
+//  그 지점 그 거래처의 자동수금 끄기(책임자 이상) — pAutoSet 과 같은 방식
+async function pPayOff(book, name) {
+  if (!pAutoBoss()) throw new Error("자동수금은 책임자 이상만 바꿀 수 있어요.");
+  const key = (book !== "" && book != null ? book + "|" : "") + name;
+  for (let k = 0; k < 2; k++) {
+    const rows = (await api("/rest/v1/customers?select=name,data,updated_at&deleted=eq.false&name=eq." + pEnc(key))) || [];
+    if (!rows.length || !rows[0].data) throw new Error("거래처를 찾지 못했어요.");
+    const d = Object.assign({}, rows[0].data), a = { on: false, by: me.login_id, byName: me.name, at: new Date().toISOString() };
+    d.payAuto = a;
+    const got = await api("/rest/v1/customers?name=eq." + pEnc(key) + "&deleted=eq.false&updated_at=eq." + pEnc(rows[0].updated_at), { method: "PATCH", headers: { Prefer: "return=representation" }, body: { data: d } });
+    if (Array.isArray(got) && got.length) { custAll = null; return a; }
+  }
+  throw new Error("그 사이 장부에서 이 거래처를 고쳤어요 — 한 번 더 눌러 주세요.");
+}
+//  수금 초안 카드 아래 한 줄 — 자동 승인 표시 / 끊긴 까닭
+function pPayLine(r) {
+  const d = (r && r.data) || {};
+  if (d.approve && d.approve.auto && d.approve.pay && !pPayOn()) return '<div style="color:#c62828;font-weight:600">⏸ 자동수금 스위치가 꺼져 있어 저절로 안 들어가요 — [수금 저장]으로 확인해 주세요</div>';   // (교차검증) 스위치를 끈 뒤 남은 줄
+  if (d.approve && d.approve.auto && d.approve.pay) return '<div style="color:#c62828;font-weight:600">🤖 자동수금 — 장부 컴퓨터가 켜져 있으면 저절로 수금 전표가 돼요</div>';
+  if (!d.approve && d.auto && d.auto.pay && d.auto.st === "stop") return '<div style="color:#c62828;font-weight:600">⚠ ' + esc((d.auto.why || []).map(function (x) { return String(x).replace(/^⚠\s*/, ""); }).join(" · ") || "특이사항이 있어요") + ' — 자동수금이 멈췄어요</div>';
+  return "";
+}
+//  수금 전표가 들어간 뒤: 입금자명 기억 + ([켜기]를 골랐으면) 자동수금 켜기 → 알림 글에 덧붙일 말
+async function pPayAfter(st, book, cust) {
+  const on = !!st.autoOn, was = !!st.autoWas;
+  st.autoOn = false; st.autoWas = false;
+  if (!pPayOn()) return "";
+  const who = pPayName(st.p && st.p.who);
+  if (who.length < 2) return "";
+  const lost = was && !on ? " · 자동수금은 켜지 않았어요(다시 물어본 뒤의 저장 — 켜려면 다음 입금에서 [자동수금])" : "";
+  //  (교차검증) 배우기 · 켜기 바로 앞에 서버의 지금 스위치를 다시 봐요(그 사이 껐으면 아무것도 안 해요)
+  try { const s2 = await metaGet("settings"); if (!(s2 && s2.features && s2.features.bankAuto === true)) return ""; }
+  catch (e) { return on ? " · ⚠ 자동수금은 켜지 못했어요(스위치를 확인하지 못했어요)" : ""; }
+  try {
+    const res = await pPayLearn(book, cust, who, on && pAutoBoss());
+    if (res.on) return " · 🤖 자동수금을 켰어요(다음부터 특이사항이 없으면 저절로)";
+    if (res.added) return " · 입금자명 '" + who + "' 기억" + lost;
+    if (res.full) return " · ⚠ 입금자명이 10개로 꽉 차서 기억하지 못했어요(장부 거래처 창에서 정리)";
+    return lost;
+  } catch (e) { return on ? " · ⚠ 자동수금은 켜지 못했어요(" + e.message + ")" : ""; }
+}
 function deConfirm() {
   const r = de.r, total = deTotal(), why = pDirectWhy(de.c, de.date);
   const isSms = !de.po && !!r && r.kind === "sms", goLab = why ? (de.po ? "초안 보내기" : isSms ? "확인" : "승인") : isSms ? "확인" : "저장";   // (장부 19-21) 문자 주문 확인 화면 = [닫기] [확인] [자동승인]
   //   번호만으로 거래처가 한 곳으로 안 정해지는 문자(같은 번호 여러 곳 · 이름으로만 찾음 · 지난번 고른 기억)는 켜도 저절로 안 들어가서 단추를 안 보여요 (교차검증)
   const dq = de.d0 || {};
   const canAuto = isSms && pAutoOn() && pAutoBoss() && !!de.c && de.book != null && !de.c.linkBook && !de.c.headLink && de.c.group !== "입고처" && (pAutoCustOn(de.c) || !(pNum(dq.cands) > 1 || dq.ncust || dq.mcust));
+  //  (12-09 밤 — 코4 팀장 '단추가 안 보여요') 문자 주문인데 단추가 없으면 까닭을 작은 글씨 한 줄로 — 스위치 · 권한 · 거래처 가운데 무엇 때문인지 폰에서 바로 보이게
+  const noAuto = !isSms || canAuto ? "" : !pAutoOn() ? "장부 환경설정의 '문자 주문 자동승인' 스위치가 꺼져 있어요"
+    : !pAutoBoss() ? "자동승인은 책임자 · 관리자 계정만 켤 수 있어요(이 계정: " + ((me && me.role) || "—") + ")"
+    : !de.c ? "거래처가 아직 정해지지 않았어요" : de.book == null ? "지점이 아직 정해지지 않았어요"
+    : (de.c.linkBook || de.c.headLink) ? "지점 연결 거래처는 자동승인을 하지 않아요" : de.c.group === "입고처" ? "입고처는 자동승인을 하지 않아요"
+    : "이 문자는 번호만으로 거래처가 한 곳으로 정해지지 않아요(같은 번호 여러 곳 · 이름으로 찾음 · 지난번 고른 기억) — 한 번 저장하면 다음부터 정해져요";
   const gN = de.items.filter(function (it) { return it.g; }).length, need = gN > 0 || de.miss > 0 || de.weak || (de.dchk && !de.dateSet);   // (장부 18-125) 배송일 확인도
   const past = !de.dateSet && /^\d{4}-\d{2}-\d{2}$/.test(de.date) && de.date < todayStr();   // (장부 19-00) 며칠 지난 초안 — 장부처럼 날짜를 골라야 넘어가요 (Fable 검수)
   const lim = pNum(de.c && de.c.creditLimit), after = de.bal == null || why ? null : de.bal + total;   // 바로 저장이 아니면 결제방법은 장부에서 정해요 — 미수를 미리 더해 보이지 않아요
@@ -2260,7 +2381,8 @@ function deConfirm() {
       '<div class="seg"><button class="btn" type="button" id="dcToday">오늘(' + esc(todayStr().slice(5)) + ')로 바꾸기</button><button class="btn ghost" type="button" id="dcKeep">' + esc(de.date.slice(5)) + " 그대로 쓰기</button></div>" : "") +
     '<div id="dcAsk"></div>' +
     '<div class="seg"><button class="btn ghost" type="button" id="dcBack">' + (de.fromOk ? "닫기" : "돌아가기") + '</button><button class="btn ok" type="button" id="dcGo">' + goLab + "</button>" +
-      (canAuto ? '<button class="btn" type="button" id="dcAuto" style="background:#c62828;border-color:#a11919;color:#fff" title="이번 주문을 확인하고, 이 거래처는 앞으로 특이사항이 없으면 저절로 전표가 되게 해요">자동승인</button>' : "") + '</div><div class="msg err" id="dcMsg"></div>');
+      (canAuto ? '<button class="btn" type="button" id="dcAuto" style="background:#c62828;border-color:#a11919;color:#fff" title="이번 주문을 확인하고, 이 거래처는 앞으로 특이사항이 없으면 저절로 전표가 되게 해요">자동승인</button>' : "") + '</div>' +
+    (noAuto ? '<p class="tiny muted" style="margin-top:4px">🤖 [자동승인] 단추가 없는 까닭: ' + esc(noAuto) + "</p>" : "") + '<div class="msg err" id="dcMsg"></div>');
   //  (장부 19-21) [자동승인] = 이번 주문 확인 + 이 거래처는 앞으로 저절로. 처음 켤 때 한 번 물어요([켜기] Enter · [이번만 확인])
   //   (교차검증) [켜기]를 골라도 거래처는 '이번 주문이 저장 · 승인된 뒤'에 켜져요(de.autoOn → pAutoAfter). 누르는 동안 단추는 잠겨요
   if ($("dcAuto")) $("dcAuto").addEventListener("click", function () {
@@ -2678,7 +2800,7 @@ async function bkSetCust(b, name) {
   if (st.setSeq !== seq) return;
   st.loading = false;
   if (bk !== st || !$("sheetBg")) return;
-  st.book = b; st.cust = name; st.c = c; st.bal = bal; st.dup = ""; st.force = false;
+  st.book = b; st.cust = name; st.c = c; st.bal = bal; st.dup = ""; st.force = false; st.autoOn = false;   // (장부 19-26) 거래처를 바꾸면 [켜기]도 처음부터
   bkDraw();
 }
 //  (18-120) 입금자 이름 기억 — 따로 적는 목록 없이 수금 전표 자체: 받은 정보함 입금 문자로 만든 수금 전표(inboxId)의 입금자 이름(payer,
@@ -2738,6 +2860,21 @@ async function openBankOk(r) {
       else if (bd.mem) st.cust = "";   // (코덱스 검토) 서버 초안은 기억으로 골랐는데 지금은 그 기억이 없어요(그 전표를 지웠거나 거래처를 고침) → 비워 두고 고르게
       mem.slice().reverse().forEach(function (x) { if (!hasCand(x)) st.cands.unshift(x); });
     } catch (e) { st.mem = 0; st.memKeys = []; if (bd.mem) st.cust = ""; }   // 기억을 다시 확인하지 못했으면 기억으로 고른 거래처는 믿지 않아요(사람이 골라요)
+    //  (장부 19-26) 거래처 「입금자명」이 입금자 이름과 글자까지 똑같은 거래처 — 스위치가 켜져 있을 때만 · 한 지점 폰 줄의 그 지점에서.
+    //   한 곳이면 그 거래처가 먼저(지난 수금 기억이 다른 거래처를 가리키면 비워 두고 고르게) · 두 곳 이상이면 비워 두고 고르게. 장부 piWbMatch · 서버와 같은 규칙
+    //   (교차검증) 입고처도 세요(한 곳뿐인 입고처면 정하지 않아요 · 출고처 + 입고처면 '여러 곳') · 입금자명을 못 읽었으면(payErr) [자동수금] 켜기를 막아요(그냥 확인은 돼요)
+    st.payEx = []; st.payErr = false;
+    if (pPayOn() && !bkRowMulti(r)) {
+      try {
+        const exo = await pPayExact(rb, p.who), ex = exo.map(function (x) { return x.name; });
+        st.payEx = ex;
+        const one = exo.length === 1 && !exo[0].buy;
+        const clash = one && (st.memKeys || []).some(function (k) { return k !== rb + "|" + ex[0]; });
+        if (one && !clash) { st.cust = ex[0]; st.mem = 0; }
+        else if (ex.length) { st.cust = ""; }
+        exo.filter(function (x) { return !x.buy; }).map(function (x) { return x.name; }).reverse().forEach(function (n) { if (!hasCand({ book: rb, name: n })) st.cands.unshift({ book: rb, name: n }); });
+      } catch (e) { st.payEx = []; st.payErr = true; }
+    }
     //  여러 지점을 맡은 사람에게는 입금자 이름이 거래처 이름과 겹치는 곳도 후보로(맡은 지점 모두에서 · 모두 8곳까지 — 고르는 것은 사람). 같은 이름이 두 지점에 있으면 둘 다 보여요
     if (bkMulti(st)) {
       try {
@@ -2759,14 +2896,16 @@ function bkKeep() {
   if ($("bkAmt")) bk.amount = Math.round(pNum($("bkAmt").value));
   if ($("bkDate") && /^\d{4}-\d{2}-\d{2}$/.test($("bkDate").value)) bk.date = $("bkDate").value;
 }
+function bkCanAuto(st) { return pPayOn() && pAutoBoss() && !bkRowMulti(st.r); }   // (장부 19-26) [자동수금] — 팀장 · 대표만 · 한 지점 폰 줄만
 function bkDraw() {
-  const p = bk.p, after = bk.bal == null ? null : bk.bal - bk.amount;
+  const p = bk.p, after = bk.bal == null ? null : bk.bal - bk.amount, goLab = pPayOn() ? "확인" : "저장";   // (장부 19-26) 스위치를 켜면 [닫기] [확인] [자동수금]
   sheetSet("<h2>💰 수금 저장</h2>" +
     '<div class="card"><b class="num">' + esc(p.bank || "") + " 입금 " + won(p.amount) + "원</b> · 입금자 <b>" + esc(p.who || "(이름 없음)") + '</b><div class="tiny muted">' + esc(p.date || "") + " " + esc(p.time || "") + (p.acct ? " · 계좌 끝 " + esc(p.acct) : "") + "</div></div>" +
     //  (장부 19-10) 거래처 [찾기] = 맡은 지점 전체 거래처(지점 이름표) — 고르면 지점도 같이 정해져요
     '<div class="sec">거래처' + (bkMulti(bk) ? " · 지점" : "") + '</div><div class="row"><b class="grow">' + (bkMulti(bk) && bk.book != null ? '<span class="pill" style="margin-right:6px">' + esc(bookName(bk.book)) + "</span>" : "") +
       (bk.cust ? esc(bk.cust) : '<span style="color:#c62828">거래처 확인 필요' + (bkMulti(bk) ? " — 지점도 같이 정해져요" : "") + "</span>") + '</b><button class="btn sec2" type="button" id="bkCu" style="min-height:40px">' + (bk.cust ? "바꾸기" : "찾기") + "</button></div>" +
-    (bk.cust && (bk.memKeys || []).indexOf(bk.book + "|" + bk.cust) !== -1 ? '<div class="tiny muted">지난번에 이 입금자 이름으로 저장한 거래처예요 (기억)</div>' : bk.mem === 2 && !bk.cust ? '<div class="tiny" style="color:#c62828">같은 입금자 이름으로 저장한 거래처가 여러 곳이에요 — 골라 주세요</div>'
+    (bk.cust && (bk.payEx || []).indexOf(bk.cust) !== -1 && !bkOffBook(bk) ? '<div class="tiny muted">입금자 이름이 이 거래처의 입금자명과 똑같아요' + (pPayCustOn(bk.c) ? " · 🤖 자동수금 켜짐" : "") + "</div>"
+      : bk.cust && (bk.memKeys || []).indexOf(bk.book + "|" + bk.cust) !== -1 ? '<div class="tiny muted">지난번에 이 입금자 이름으로 저장한 거래처예요 (기억)</div>' : bk.mem === 2 && !bk.cust ? '<div class="tiny" style="color:#c62828">같은 입금자 이름으로 저장한 거래처가 여러 곳이에요 — 골라 주세요</div>'
       : bk.mem === 3 && !bk.cust ? '<div class="tiny" style="color:#c62828">지난번에 저장한 거래처가 있어요 — 아래 (기억) 단추가 맞으면 눌러 주세요(지점을 꼭 봐 주세요)</div>'
       : bk.book == null ? '<div class="tiny" style="color:#c62828">어느 지점 돈인지 아직 몰라요 — [찾기]에서 지점이 붙은 거래처를 골라 주세요</div>' : "") +
     (bk.cands.length > 1 || (!bk.cust && bk.cands.length) ? '<div class="tiny muted">입금자 이름과 맞는 거래처</div><div class="chips" style="flex-wrap:wrap">' + bk.cands.map(function (x, k) { return '<button class="chip" type="button" data-cd="' + k + '" aria-pressed="' + (x.name === bk.cust && x.book === bk.book) + '">' + (bkMulti(bk) ? "[" + esc(bookName(x.book)) + "] " : "") + esc(x.name) + ((bk.memKeys || []).indexOf(x.book + "|" + x.name) !== -1 ? " (기억)" : "") + "</button>"; }).join("") + "</div>" : "") +
@@ -2780,7 +2919,38 @@ function bkDraw() {
       '<div class="row"><span class="grow">저장 뒤 미수</span><b class="num" id="bkAfter">' + (after == null ? "—" : pMinus(after) + "원") + "</b></div>" +
       (after != null && after < 0 ? '<div class="small" style="color:#c62828">미수보다 많이 들어왔어요 — 남는 돈은 선입금으로 잡혀요</div>' : "") + "</div>" +
     '<p class="small muted">저장하면 수금 전표(통장)가 바로 장부에 들어가요. 컴퓨터가 꺼져 있어도 돼요.</p>' +
-    '<div class="seg"><button class="btn ghost" type="button" id="bkBack">닫기</button><button class="btn ok" type="button" id="bkGo">저장</button></div><div class="msg err" id="bkMsg"></div>');
+    '<div id="bkAsk"></div>' +
+    '<div class="seg"><button class="btn ghost" type="button" id="bkBack">닫기</button><button class="btn ok" type="button" id="bkGo">' + goLab + "</button>" +
+      (bkCanAuto(bk) ? '<button class="btn" type="button" id="bkAuto" style="background:#c62828;border-color:#a11919;color:#fff" title="이번 입금을 확인하고, 이 거래처는 앞으로 특이사항이 없으면 은행 입금이 저절로 수금 전표가 되게 해요">자동수금</button>' : "") + '</div><div class="msg err" id="bkMsg"></div>');
+  //  (장부 19-26) [자동수금] = 이번 입금 확인 + 이 거래처는 앞으로 저절로. 처음 켤 때 한 번 물어요([켜기] · [이번만 확인]) — 거래처는 '이번 입금이 수금 전표로 들어간 뒤'에 켜져요(bk.autoOn → pPayAfter)
+  if ($("bkAuto")) $("bkAuto").addEventListener("click", function () {
+    const st = bk, say = function (t) { $("bkMsg").textContent = t; };
+    bkKeep();
+    const who = pPayerNorm(st.p.who);
+    if (st.book == null || !st.cust || !st.c) { say("먼저 거래처를 골라 주세요."); return; }
+    if (st.loading) { say("거래처를 불러오는 중이에요 — 잠깐 뒤 다시 눌러 주세요."); return; }
+    if (bkOffBook(st)) { say("그 폰의 지점이 아닌 장부에 넣는 입금은 자동수금을 켤 수 없어요 — [" + goLab + "]으로 넣어 주세요."); return; }
+    if (st.payErr) { say("입금자명을 확인하지 못했어요(인터넷) — 닫고 다시 열어 주세요. 그냥 [" + goLab + "]은 돼요."); return; }   // (교차검증) 못 읽었는데 켜지 않게
+    if (pIsBuy(st.c.group) || st.c.linkBook || st.c.headLink) { say("입고처 · 지점 연결 거래처는 자동수금을 쓰지 않아요."); return; }
+    if (who.length < 2) { say("입금자 이름이 없는 문자라 자동수금을 켤 수 없어요."); return; }
+    const other = (st.payEx || []).filter(function (n) { return n !== st.cust; });
+    if (other.length) { say("이 입금자 이름은 다른 거래처(" + other[0] + ")의 입금자명이기도 해요 — 장부 거래처 창에서 입금자명을 정리한 뒤 켜 주세요."); return; }
+    say("");
+    const go = function (on) {
+      st.autoOn = !!on;
+      const a = $("bkAsk");
+      if (a) a.innerHTML = on ? '<div class="small" style="color:#c62828;margin-bottom:6px">🤖 이번 입금이 들어가면 ' + esc(st.cust) + " 자동수금을 켜요.</div>" : "";
+      if ($("bkGo")) $("bkGo").click();
+    };
+    if (pPayCustOn(st.c)) { go(false); return; }   // 이미 켠 거래처(끊긴 초안을 다시 [자동수금]) — 이번 입금만 확인
+    $("bkAsk").innerHTML = '<div class="card" style="border:2px solid #c62828"><b>앞으로 ' + esc(st.cust) + " 의 은행 입금(입금자 '" + esc(who) + "')은 특이사항이 없으면 저절로 수금 전표가 돼요. 켤까요?</b>" +
+      '<div class="small muted" style="margin-top:4px">입금자 이름이 입금자명과 똑같을 때만 넣어요. 미수보다 많이 들어옴 · 미수가 없음 · 평소의 2배 이상 · 같은 금액이 또 옴 · 날짜가 오늘이 아니면 멈추고 초안으로 남아요. 미수보다 적은 입금(부분 입금)은 그대로 넣어요.</div>' +
+      '<div class="seg" style="margin-top:8px"><button class="btn" type="button" id="bkAutoOn" style="background:#c62828;border-color:#a11919;color:#fff">켜기</button><button class="btn ghost" type="button" id="bkAutoOnce">이번만 확인</button></div></div>';
+    $("bkAutoOn").focus();
+    $("bkAutoOn").addEventListener("click", function () { if (bk === st) go(true); });
+    $("bkAutoOnce").addEventListener("click", function () { if (bk === st) go(false); });
+    $("bkAsk").scrollIntoView({ block: "nearest" });
+  });
   const root = $("sheetBg");
   root.querySelectorAll("[data-cd]").forEach(function (b) { b.addEventListener("click", function () { const x = bk.cands[Number(b.dataset.cd)]; bkSetCust(x.book, x.name); }); });
   $("bkAmt").addEventListener("input", function () { const a = bk.bal == null ? null : bk.bal - Math.round(pNum(this.value)); $("bkAfter").textContent = a == null ? "—" : pMinus(a) + "원"; });
@@ -2804,8 +2974,8 @@ function bkDraw() {
     try {
       const res = await bkSave(st);
       if (bk !== st || !$("sheetBg") || !btn.isConnected) return;   // (교차검증) 기다리는 사이 창을 닫았거나 다른 줄을 열었으면 그 창은 건드리지 않아요(결과는 알림 글로)
-      if (res === "ask") { bk.force = true; say("다른 곳(장부 · 다른 폰)에서 이 입금을 넣는 중일 수 있어요. 잠깐 뒤 [새로]를 눌러 보고, 그대로 남아 있으면 [저장]을 한 번 더 눌러 주세요."); btn.disabled = false; return; }
-      if (res === "dup") { say("이미 있어요 — " + (bkMulti(bk) ? "[" + bookName(bk.book) + "] " : "") + bk.cust + " · " + bk.date + " · " + won(bk.amount) + "원 수금 전표(" + bk.dupNo + "). 그래도 저장하려면 [저장]을 한 번 더 눌러 주세요."); btn.disabled = false; return; }
+      if (res === "ask") { bk.force = true; say("다른 곳(장부 · 다른 폰)에서 이 입금을 넣는 중일 수 있어요. 잠깐 뒤 [새로]를 눌러 보고, 그대로 남아 있으면 [" + goLab + "]을 한 번 더 눌러 주세요."); btn.disabled = false; return; }
+      if (res === "dup") { say("이미 있어요 — " + (bkMulti(bk) ? "[" + bookName(bk.book) + "] " : "") + bk.cust + " · " + bk.date + " · " + won(bk.amount) + "원 수금 전표(" + bk.dupNo + "). 그래도 저장하려면 [" + goLab + "]을 한 번 더 눌러 주세요."); btn.disabled = false; return; }
       closeSheet(); go("inbox");
     } catch (e) { say(e.message); btn.disabled = false; }
   });
@@ -2830,7 +3000,13 @@ function pBookAcc(accs, book, old) {
   const o = list.find(function (a) { return a.code === old; });
   return o && o.autoBook == null ? o : null;
 }
+//  (교차검증) [켜기]를 고른 저장이 '다른 곳에서 넣는 중' · '같은 수금이 있음' · 오류로 멈추면 [켜기]는 풀어요 — 한 번 더 눌러 저장해도 저절로 켜지지 않게(알림 글에 알려요)
 async function bkSave(st) {
+  const drop = function () { if (st.autoOn) { st.autoOn = false; st.autoWas = true; if (bk === st && $("bkAsk")) $("bkAsk").innerHTML = ""; } };
+  try { const k = await bkSave0(st); if (k !== "saved") drop(); return k; }
+  catch (e) { drop(); throw e; }
+}
+async function bkSave0(st) {
   //  (교차검증) 저장을 누른 순간의 값(줄 · 지점 · 거래처 · 날짜 · 금액 · 통장)을 묶어 두고 끝까지 그 값만 써요 — 기다리는 사이 다른 줄을 열거나 거래처가 바뀌어도 섞이지 않게
   const r = st.r, book = String(st.book || ""), v = { cust: st.cust, date: st.date, amount: st.amount, acc: st.acc };   // (장부 19-10) 고른 지점 장부에 넣어요
   const n = await rpc("next_number", { p_key: "bankok:" + r.id, p_min: 1 });
@@ -2838,8 +3014,12 @@ async function bkSave(st) {
   if (Number(n) !== 1 && !st.force && !tkMine["bankok:" + r.id]) return "ask";
   const cur = (await api("/rest/v1/phone_inbox?select=id,status,data&id=eq." + r.id)) || [];
   if (!cur[0] || cur[0].status !== "wait") { toast("그 사이 다른 폰 · 장부에서 처리했어요"); return "gone"; }
-  const mark = async function (no, id) {
-    await api("/rest/v1/phone_inbox?id=eq." + r.id + "&status=eq.wait", { method: "PATCH", headers: { Prefer: "return=minimal" }, body: { status: "ok", done_at: new Date().toISOString(), done_by: me.name + " (폰)", slip_id: id, note: "수금 전표 " + no } });
+  //  (장부 19-26 · 교차검증) mine = 이 폰이 방금 넣은 전표로 승인 — 자동 승인 표시(approve.auto)가 붙은 줄이었으면 그 표시를 떼요(사람이 넣은 것 — '자동수금' 전표로 세지 않게)
+  const d0 = cur[0].data || {}, wasAuto = !!(d0.approve && d0.approve.auto && d0.approve.pay);
+  const mark = async function (no, id, mine) {
+    const body = { status: "ok", done_at: new Date().toISOString(), done_by: me.name + " (폰)", slip_id: id, note: "수금 전표 " + no };
+    if (mine && wasAuto) { const nd = Object.assign({}, d0); delete nd.approve; nd.auto = { v: 1, st: "man", why: ["사람이 직접 확인했어요"], k: ["man"], at: new Date().toISOString(), by: "폰", pay: 1 }; body.data = nd; }
+    await api("/rest/v1/phone_inbox?id=eq." + r.id + "&status=eq.wait", { method: "PATCH", headers: { Prefer: "return=minimal" }, body: body });
   };
   const made = (await api("/rest/v1/slips?select=id,no:data->>no&deleted=eq.false&data->>inboxId=eq." + r.id + "&limit=1")) || [];
   if (made[0]) { await mark(made[0].no, made[0].id); toast("이 입금으로 만든 전표(" + made[0].no + ")가 이미 있어요 — 표시만 승인으로 바꿨어요"); return "made"; }
@@ -2860,8 +3040,9 @@ async function bkSave(st) {
     toast(dupe.stuck ? "⚠ 같은 입금으로 전표가 두 장 생겼어요(" + dupe.no + " · " + s.no + ") — 장부에서 한 장을 지워 주세요" : "다른 곳에서 같은 입금을 먼저 넣었어요(전표 " + dupe.no + ") — 이 폰이 넣은 것은 지웠어요");
     return "made";
   }
-  try { await mark(s.no, s.id); } catch (e) { toast("수금 전표 " + s.no + " 는 저장됐어요. 받은 정보함 표시는 [새로] 뒤 한 번 더 누르면 정리돼요."); return "saved"; }
-  toast("수금 전표 " + s.no + " 저장했어요 · " + (bkMulti(st) ? "[" + bookName(book) + "] " : "") + v.cust + " " + won(v.amount) + "원");
+  const learned = await pPayAfter(st, book, v.cust);   // (장부 19-26) 입금자명 기억 · ([켜기]를 골랐으면) 자동수금 켜기 — 전표가 들어간 뒤에만
+  try { await mark(s.no, s.id, true); } catch (e) { toast("수금 전표 " + s.no + " 는 저장됐어요. 받은 정보함 표시는 [새로] 뒤 한 번 더 누르면 정리돼요." + learned); return "saved"; }
+  toast("수금 전표 " + s.no + " 저장했어요 · " + (bkMulti(st) ? "[" + bookName(book) + "] " : "") + v.cust + " " + won(v.amount) + "원" + learned);
   return "saved";
 }
 //  카드의 '지금 미수' — 거래처가 정해진 수금 초안 몇 장만(화면을 그린 뒤 채워요)
@@ -2906,7 +3087,7 @@ PAGES.cust = async function () {
       $("cuTabs2").querySelectorAll("[data-tab]").forEach(function (b) { b.addEventListener("click", function () { custTab = b.dataset.tab; draw(); }); });
     }
     const l = mine.filter(function (c) { return (custTab === "*" || c.book === custTab) && (!q || c.name.indexOf(q) !== -1 || String(c.d.addr || "").indexOf(q) !== -1); }).slice(0, 60);
-    $("cuList").innerHTML = l.map(function (c, i) { return '<div class="card list-row" data-i="' + i + '" style="display:block">' + (multi ? '<span class="pill" style="margin-right:6px">' + esc(bookName(c.book)) + "</span>" : "") + "<b>" + esc(c.name) + "</b>" + pInvTag(c.d) + pAutoTag(c.d) + '<div class="small muted">' + esc(c.d.addr || "") + "</div></div>"; }).join("") || '<div class="empty">없어요</div>';
+    $("cuList").innerHTML = l.map(function (c, i) { return '<div class="card list-row" data-i="' + i + '" style="display:block">' + (multi ? '<span class="pill" style="margin-right:6px">' + esc(bookName(c.book)) + "</span>" : "") + "<b>" + esc(c.name) + "</b>" + pInvTag(c.d) + pAutoTag(c.d) + pPayTag(c.d) + '<div class="small muted">' + esc(c.d.addr || "") + "</div></div>"; }).join("") || '<div class="empty">없어요</div>';
     $("cuList").querySelectorAll("[data-i]").forEach(function (el) { el.addEventListener("click", function () { custSheet(l[Number(el.dataset.i)]); }); });
   };
   $("cuQ").addEventListener("input", draw);
@@ -2933,6 +3114,19 @@ function custSheet(c) {
       b.disabled = true;
       try { c.d.autoOk = await pAutoSet(c.book, c.name, false); closeSheet(); toast(c.name + " — 자동승인을 껐어요"); go("cust"); }
       catch (e) { b.disabled = false; $("atMsg").textContent = e.message; }
+    });
+  }
+  //  (장부 19-26) 은행 입금 자동수금을 켠 거래처 — 입금자명 · 누가 · 언제 + [자동수금 끄기](책임자 이상). 켜는 곳은 수금 초안 확인 화면의 [자동수금]
+  if (pPayCustOn(c.d)) {   // 전체 스위치가 꺼져 있어도 보이고 끌 수 있어요
+    const a = c.d.payAuto, py = pPayers(c.d);
+    ($("sheetRoot").querySelector(".sheet") || $("sheetRoot")).insertAdjacentHTML("beforeend", '<div class="card" style="margin-top:10px;border:1px solid #efb7b0;background:#fff8f7"><div class="small">🤖 <b>은행 입금 자동수금 켜짐</b> <span class="tiny muted">' + esc((a.byName || a.by || "") + " · " + mdhm(a.at || "")) + "</span></div>" +
+      '<div class="tiny muted">입금자명: ' + (py.length ? esc(py.join(", ")) : "(없음 — 저절로 안 들어가요)") + " · " + (pPayOn() ? "입금자 이름이 똑같고 특이사항이 없는 입금은 저절로 수금 전표가 돼요." : "지금은 전체 스위치(장부 환경설정 → 추가 기능)가 꺼져 있어 저절로 안 들어가요.") + "</div>" +
+      (pAutoBoss() ? '<button class="btn ghost wide" type="button" id="pyOff" style="margin-top:6px;color:#c62828">자동수금 끄기</button>' : "") + '<div class="msg err" id="pyMsg"></div></div>');
+    if ($("pyOff")) $("pyOff").addEventListener("click", async function () {
+      const b = this;
+      b.disabled = true;
+      try { c.d.payAuto = await pPayOff(c.book, c.name); closeSheet(); toast(c.name + " — 자동수금을 껐어요"); go("cust"); }
+      catch (e) { b.disabled = false; $("pyMsg").textContent = e.message; }
     });
   }
   if ($("mmGo")) $("mmGo").addEventListener("click", async function () {
