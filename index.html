@@ -172,6 +172,9 @@ details.cut-d > summary { cursor: pointer; font-size: 14px; color: var(--muted);
 /* 설정 칸 */
 .sk-set .chips { flex-wrap: wrap; }
 .sk-set .lab { font-weight: 800; font-size: 14px; margin: 10px 0 4px; }
+/* (12-11 대표님) 첫 화면 위 단추 색 — 🧭 영업 나침반 = 늘 녹색, ⏰ 주문공백 = 아직 안 본 새 공백이 있으면 주황(한 번 눌러 열면 꺼짐). 크림 · 어두운 테마에서도 흰 글씨가 또렷하게 짙은 색 */
+.hb-line #weekOpen, :root[data-skin="cream"] .hb-line #weekOpen { background: #2e7d32; color: #fff; font-weight: 700; }
+.hb-line #dueOpen.due-new, :root[data-skin="cream"] .hb-line #dueOpen.due-new, .hb-line #hbMore.due-new, :root[data-skin="cream"] .hb-line #hbMore.due-new { background: #c2410c; color: #fff; font-weight: 700; }
 </style>
 </head>
 <body>
@@ -542,7 +545,7 @@ function slBookDef(code) {
   if (!code) return false;
   const b = (branches || []).find(function (x) { return x && x.code === code; });
   if (!b || b.agency) return false;
-  return /코\s*0?[456](\D|$)/.test(String(b.name || "") + " " + String(b.corp || ""));
+  return /코(?:라이스)?\s*0?[456](\D|$)/.test(String(b.name || "") + " " + String(b.corp || ""));   // (19-38) '코라이스04' 모양도 — 예전 규칙은 '코4'만 찾아 실제 지점 이름이 하나도 안 맞았어요(처음 값이 모두 꺼짐)
 }
 function slBookOn(code, v) { const bs = v.books && typeof v.books === "object" ? v.books : null; return bs && Object.prototype.hasOwnProperty.call(bs, code || "") ? !!bs[code || ""] : slBookDef(code || ""); }
 function slHome() {
@@ -3367,6 +3370,7 @@ async function openDue() {
   let list;
   try { list = await pDueLoad(); } catch (e) { if ($("dueList")) $("dueList").innerHTML = '<div class="msg err">못 불러왔어요 — ' + esc(e.message) + "</div>"; return; }
   if (!$("dueList")) return;
+  dueMarkSeen(list); duePaint(list);   // (12-11) 한 번 열어 봤으면 주황을 꺼요 — 숫자는 그대로 (창이 닫혔으면 위에서 이미 돌아갔어요)
   const multi = (pPickBooks().length ? pPickBooks() : [myBook()]).length > 1;
   $("dueList").innerHTML = (list.length ? '<div class="tiny muted" style="margin-bottom:4px">모두 ' + list.length + "곳" + (list.length > 80 ? " · 먼저 80곳" : "") + (dueCut ? " · ⚠ 전표가 아주 많아 최근 것만 봤어요" : "") + "</div>" : "") +
     (list.length ? list.slice(0, 80).map(function (x, i) {
@@ -3379,7 +3383,41 @@ async function openDue() {
 //  팀장 첫 화면(받은 정보함) 맨 위 한 줄 · 거래처 탭 맨 위 단추
 //  (장부 19-29 · 19-31) 첫 화면 위 단추 — [⏰ 주문공백 N] [🧭 오늘] [📝 오늘 한 줄] + 우리 팀 이번 주 한 줄
 //   (19-31) 대표가 끈 기능은 단추가 없어요. 본인은 단추를 **길게 눌러** 순서를 바꾸고 접어요(접힌 것은 맨 끝 [더 보기] 안) — 이 폰 · 사람마다(korice-phone.btns.v1)
-const HB_KEY = "korice-phone.btns.v1", HB_ALL = [["due", "dueOpen", "⏰ 주문공백"], ["week", "weekOpen", "🧭 오늘"], ["day", "dayOpen", "📝 오늘 한 줄"]];
+const HB_KEY = "korice-phone.btns.v1", HB_ALL = [["due", "dueOpen", "⏰ 주문공백"], ["week", "weekOpen", "🧭 영업 나침반"], ["day", "dayOpen", "📝 오늘 한 줄"]];
+//  (12-11 대표님) ⏰ 주문공백 '본 것' — 이 폰 · 사람마다(서버 없이). 열쇠 = 장부|거래처|마지막 주문 날: 그 거래처가 주문한 뒤 다시 공백이 생기면 새 공백이에요
+const DUE_SEEN_KEY = "korice-phone.dueSeen.v1";
+const DUE_SEEN_MAX = 5000;   // 보관 한도 — 보는 것도 같은 한도까지만 (코덱스 · 안티그래비티 검토: 한도가 달라 주황이 안 꺼질 수 있었음)
+function dueKeyOf(x) { return JSON.stringify([x.book || "", x.cust || "", x.last || ""]); }   // 이름에 | 가 있어도 안 섞이게
+function dueSeenAll() { const a = loadLocal(DUE_SEEN_KEY, {}); return a && typeof a === "object" && !Array.isArray(a) ? a : {}; }
+function dueSeenGet() { const v = sess && sess.uid ? dueSeenAll()[sess.uid] : null; return Array.isArray(v) ? v : []; }
+function dueUnseen(list) {
+  if (!sess || !sess.uid) return 0;   // 누군지 모르면 색을 켜지 않아요(눌러도 못 끄니까)
+  const s = new Set(dueSeenGet());
+  return (Array.isArray(list) ? list.slice(0, DUE_SEEN_MAX) : []).filter(function (x) { return !s.has(dueKeyOf(x)); }).length;
+}
+function dueMarkSeen(list) {   // 지금 목록을 모두 '봤다'로 — 목록에서 빠진 것은 잊어요(커지지 않게)
+  if (!sess || !sess.uid || !Array.isArray(list)) return;
+  const a = dueSeenAll();
+  a[sess.uid] = list.slice(0, DUE_SEEN_MAX).map(dueKeyOf);
+  saveLocal(DUE_SEEN_KEY, a);
+}
+function duePaint(list, uid) {
+  const b = $("dueOpen");
+  if (!b || !Array.isArray(list)) return;
+  if (uid !== undefined && (!sess || sess.uid !== uid)) return;   // 기다리는 사이 다른 사람으로 바뀌었으면 안 그려요
+  b.textContent = "⏰ 주문공백 " + list.length;
+  const n = dueUnseen(list);
+  b.classList.toggle("due-new", n > 0);
+  b.title = n > 0 ? "새 주문공백 " + n + "곳 — 눌러서 보면 색이 꺼져요" : "";
+  const more = $("hbMore");   // 주문공백 단추를 [더 보기] 안에 접어 두었으면 [더 보기]도 주황으로
+  if (more) more.classList.toggle("due-new", n > 0 && !!b.closest("#hbFold"));
+}
+function dueRefresh(force) {   // 다시 볼 때(폰 화면으로 돌아옴) — 2분 기억이 지났으면 새로 받아 색을 맞춰요
+  if (!$("dueOpen")) return;
+  const uid = sess && sess.uid;
+  pDueLoad(force).then(function (l) { duePaint(l, uid); }).catch(function () { /* 그대로 */ });
+}
+document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") dueRefresh(); });
 let hbCut = 0;
 function hbGet() { const a = loadLocal(HB_KEY, {}), v = a && sess && a[sess.uid]; return v && typeof v === "object" ? { order: Array.isArray(v.order) ? v.order : [], fold: v.fold && typeof v.fold === "object" ? v.fold : {} } : { order: [], fold: {} }; }
 function hbSet(v) { if (!sess || !sess.uid) return; const a = loadLocal(HB_KEY, {}) || {}; a[sess.uid] = v; saveLocal(HB_KEY, a); }
@@ -3412,7 +3450,7 @@ function dueLineWire(light) {
     rcqFlush();
     if (sl("day")) dayNotePaint();
   }
-  if ($("dueOpen")) pDueLoad().then(function (l) { const b = $("dueOpen"); if (b && Array.isArray(l)) b.textContent = "⏰ 주문공백 " + l.length; }).catch(function () { /* 숫자만 빠짐 */ });
+  dueRefresh();   // 숫자 · 색 (못 받으면 그대로)
 }
 function hbRedraw() {   // 그 자리에서 단추만 바꿔요
   const old = document.querySelector(".hb-line");
@@ -3911,7 +3949,7 @@ async function teamLinePaint() {
 let weekDay = "", weekDayAt = 0;
 async function openWeek() {
   const seq = ++sheetSeq;
-  openSheet('<h2>🧭 오늘</h2><details class="card" style="margin:6px 0"><summary class="small"><b>공략집</b> (눌러서 펼치기)</summary><div class="small" style="margin-top:6px;line-height:1.7">' + PR_TIPS.map(esc).join("<br>") + "</div></details>" +
+  openSheet('<h2>🧭 영업 나침반</h2><details class="card" style="margin:6px 0"><summary class="small"><b>공략집</b> (눌러서 펼치기)</summary><div class="small" style="margin-top:6px;line-height:1.7">' + PR_TIPS.map(esc).join("<br>") + "</div></details>" +
     '<div id="wkTop"></div><div class="chips" id="wkTabs" style="flex-wrap:wrap;margin:6px 0"></div><div id="wkList"><div class="empty">불러오는 중이에요…</div></div>' +
     '<div class="seg" style="margin-top:8px"><button class="btn sec2" type="button" id="wkHere">＋ 여기 기록</button><button class="btn sec2" type="button" id="wkPros">영업 대상 전체</button></div><button class="btn sec2 wide" type="button" id="wkMent" style="margin-top:6px">⭐ 좋은 멘트 올리기</button><button class="btn ghost wide" type="button" id="wkClose" style="margin-top:8px">닫기</button>');
   $("wkClose").addEventListener("click", closeSheet);
