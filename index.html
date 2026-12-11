@@ -934,7 +934,7 @@ function drawShip() {
   h += '<div class="card"><div class="row"><b class="grow" style="font-size:20px">' + (multi ? "오늘 완료 " + todayDone + " / " + todayN + "곳" : "오늘 완료 " + done + " / " + list.length + "곳") + "</b>" +
     '<button class="btn sec2" type="button" id="shReload" style="min-height:40px">새로</button></div>' +
     '<label class="tog"><input type="checkbox" id="shNavNext"' + (pref.navNext ? " checked" : "") + "> 완료하면 다음 곳 길안내 켜기</label>" +
-    shipSentHtml() + "</div>";
+    shipSentHtml() + fx40AlertHtml(all) + "</div>";
   h += list.length ? list.map(function (st, i) {
     const items = stopItems(st);
     const memo = MEMO_KEYS.map(function (k) { return st.c[k[0]] ? "<b>" + k[1] + "</b> " + esc(st.c[k[0]]) : ""; }).filter(Boolean);
@@ -957,11 +957,13 @@ function drawShip() {
         (feat("collect") ? '<button class="btn sec2" type="button" data-act="collect" data-i="' + i + '">💵 수금</button>' : '<span></span>') +
         (feat("photo") ? '<button class="btn sec2" type="button" data-act="photo" data-i="' + i + '">📷 사진</button>' : "") +
         (feat("ret") ? '<button class="btn sec2" type="button" data-act="ret" data-i="' + i + '">↩ 반품</button>' : "") +
+        (fx40Can() ? '<button class="btn sec2" type="button" data-act="fix" data-i="' + i + '">✏ 고치기</button>' : "") +
         (st.done ? "" : '<button class="btn ok' + (feat("photo") ? "" : " full") + '" type="button" data-act="done" data-i="' + i + '">✓ 완료</button>') +
       "</div></div></div>";
   }).join("") : '<div class="empty">' + (shipData.sendErr ? "배송 목록을 못 불러왔어요.<br><span class=small>인터넷을 확인하고 [새로]를 눌러 주세요.</span>" : !shipData.sent || shipData.sent.length ? "오늘 배송이 없어요." + (canAll() ? "" : "<br><span class=small>(팀장이 보낸 목록에 내 담당 전표가 없어요)</span>") : "아직 오늘 배송 목록을 받지 않았어요.<br><span class=small>팀장이 장부 일괄인쇄 창에서 [📱 배송 앱으로 보내기]를 누르면 떠요.</span>") + "</div>";
   $("main").innerHTML = h;
   $("shReload").addEventListener("click", function () { go("ship"); });
+  if ($("fx40Alert")) $("fx40Alert").addEventListener("click", function () { fx40AlertOpen(all); });
   $("shNavNext").addEventListener("change", function () { pref.navNext = this.checked; savePref(); });
   document.querySelectorAll(".chip[data-who]").forEach(function (b) { b.addEventListener("click", function () { shipWho = b.dataset.who; drawShip(); }); });
   // 길게 누르기 = 완료 취소
@@ -988,6 +990,7 @@ function drawShip() {
       else if (act === "photo") openPhotoSheet(st);   // (19-34) 찍은 뒤 놓은 곳 · 받은 분 · [거래처에 보내기]
       else if (act === "note") openNote(st);
       else if (act === "ret") openReturn(st);
+      else if (act === "fix") openFix40(st);
       else if (act === "eye") openEye(st, b.dataset.eye);
     });
   });
@@ -1045,6 +1048,183 @@ function undoToast(text, fn) {
   const gone = setTimeout(function () { t.remove(); }, 5000);
   t.querySelector("button").addEventListener("click", function () { clearTimeout(gone); t.remove(); fn(); });
 }
+// ─────────────────────────────────────────────
+// (장부 19-40 · 써니 12-12) ✏ 그 자리 고치기 — 배송하다가 수량이 바뀌거나 반품이 생기면 그 전표만 그 자리에서
+//  · 할 수 있는 것: 수량 바꾸기 · 반품 줄 넣기(이 전표에 있는 품목만, − 수량) · 품목 빼기(수량 0) · 메모 한 줄
+//  · 막는 것: 단가 · 할인 · 날짜 · 거래처 · 새 품목 · 전표 지우기 · 지점과 연결된 전표 · 마감된 날짜 → 팀장(장부)에서
+//  · 바로 저장(반품 초안 → 팀장 승인 길과 따로) — 서버 규칙상 전표 고치기는 책임자 이상만 돼요(일반사원은 남이 넣은 전표를 못 고침)
+//  · 전표에 남기는 것: fieldFix[] = { at, by, byId, ch[전 → 후 글], memo, before, after } · 재고가 이미 반영된 전표면 phoneFix = { prev(처음 고치기 전 품목), at }
+//     → 장부 컴퓨터가 켜지면 재고를 '고치기 전 → 고친 뒤'로 맞추고 phoneFix 를 떼요(장부 19-40 fx40Run — 폰 새 전표의 phoneNew 와 같은 방식)
+//  · 팀장 알림: 남이 고친 것을 아직 안 본 전표(fixSeen.at < 마지막 고친 때) → [오늘 배송] 위 한 줄 · 장부 대시보드 한 줄
+// ─────────────────────────────────────────────
+function fx40Can() { return canAll() && feat("ship"); }
+function fx40Last(s) { const a = Array.isArray(s && s.fieldFix) ? s.fieldFix : []; return a.length ? a[a.length - 1] : null; }
+function fx40Unseen(s) { const l = fx40Last(s); return !!l && String(l.at || "") > String((s.fixSeen && s.fixSeen.at) || "") && l.byId !== (me && me.login_id); }
+function fx40Label(it) { return String(it.name || "") + (it.spec ? " " + it.spec : ""); }
+function fx40Why(s) {
+  if (!s) return "전표를 못 찾았어요.";
+  if (s.kind !== "매출") return "매출 전표만 고칠 수 있어요.";
+  if (s.link || s.linkTo || s.buyReq || s.outGen) return "지점과 이어진 전표라 여기서는 못 고쳐요 — 팀장에게(장부) 부탁해 주세요.";
+  if (pLocked(s.date)) return "마감된 날짜의 전표예요 — 팀장에게 부탁해 주세요.";
+  if (!(s.items || []).some(function (it) { return pNum(it.qty) !== 0 && String(it.name || "").trim(); })) return "품목이 없는 전표예요.";
+  return "";
+}
+function openFix40(st) {
+  if (!st || !fx40Can()) return;
+  const live = st.slips;
+  if (live.length === 1) { fx40Open(live[0].id, st); return; }
+  openSheet("<h2>✏ 고치기 — " + esc(st.name) + '</h2><p class="small muted">이 곳 전표가 ' + live.length + "장이에요. 고칠 전표를 골라요.</p>" +
+    live.map(function (s, i) { return '<button class="btn sec2 wide" type="button" data-fx="' + i + '" style="margin-top:6px;text-align:left">' + esc(s.no || "") + " · " + won(pCalc(s).total) + "원 · " + esc((s.items || []).slice(0, 3).map(fx40Label).join(", ")) + "</button>"; }).join("") +
+    '<button class="btn ghost wide" type="button" id="fxNo" style="margin-top:10px">닫기</button>');
+  $("fxNo").addEventListener("click", closeSheet);
+  document.querySelectorAll("[data-fx]").forEach(function (b) { b.addEventListener("click", function () { fx40Open(live[Number(b.dataset.fx)].id, st); }); });
+}
+let fx40 = null;   // { id, stop, row(서버 줄), s(그때 전표), lines[{ it, q0, q, ret }], memo, busy }
+async function fx40Open(id, stop) {
+  let row = null;
+  try { const r = await api("/rest/v1/slips?select=id,kind,date,data,updated_at,deleted&id=eq." + pEnc(id)); row = Array.isArray(r) && r[0] ? r[0] : null; }
+  catch (e) { toast("전표를 못 불러왔어요 — " + e.message); return; }
+  if (!row || row.deleted) { toast("그 전표가 없어졌어요 — [새로]를 눌러 주세요."); return; }
+  const s = Object.assign({}, row.data, { id: row.id, kind: row.kind, date: row.date });
+  const why = fx40Why(s);
+  if (why) { toast(why); return; }
+  fx40 = { id: row.id, stop: stop, row: row, s: s, memo: "", busy: false,
+    //  (안티그래비티 검토) 이미 있는 반품 줄(− 수량)은 반품 줄로 — 다시 열어도 − 그대로, 그 품목의 반품 줄을 또 넣지 않게(from)
+    lines: (s.items || []).map(function (it) { const q = pNum(it.qty); return { it: it, q0: q, q: q, ret: q < 0 }; }) };
+  fx40.lines.forEach(function (l) { if (!l.ret) return; const k = fx40Key(l.it); const i = fx40.lines.findIndex(function (x) { return !x.ret && fx40Key(x.it) === k; }); if (i !== -1) l.from = i; });
+  fx40Draw();
+}
+function fx40Step(q, d) { const n = Math.round((pNum(q) + d) * 1000) / 1000; return n; }
+function fx40Key(it) { return (String(it.code || "").trim() || String(it.name || "") + "|" + String(it.spec || "")) + "|" + pNum(it.price); }
+function fx40Draw() {
+  const F = fx40;
+  if (!F) return;
+  const s = F.s, cand = [];
+  F.lines.forEach(function (l, i) { if (!l.ret && l.q0 > 0 && String(l.it.name || "").trim() && !F.lines.some(function (x) { return x.ret && x.from === i; })) cand.push(i); });
+  const rowH = function (l, i) {
+    const name = (l.ret ? '<b style="color:var(--bad,#c33)">↩ 반품</b> ' : "") + esc(fx40Label(l.it));
+    const chg = l.q !== l.q0 || l.ret;
+    return '<div class="list-row" style="align-items:center;gap:6px' + (chg ? ";background:#fff7d6" : "") + '"><div class="grow small">' + name + '<br><span class="tiny muted">' + won(l.it.price) + "원" + (l.ret ? "" : " · 처음 " + won(l.q0)) + "</span></div>" +
+      '<button class="btn sec2" type="button" data-q="' + i + '" data-d="-1" style="min-width:52px;min-height:52px;font-size:24px">−</button>' +
+      '<input class="input" data-qi="' + i + '" value="' + esc(String(l.q)) + '" style="width:74px;text-align:center;font-size:20px">' +
+      '<button class="btn sec2" type="button" data-q="' + i + '" data-d="1" style="min-width:52px;min-height:52px;font-size:24px">+</button></div>';
+  };
+  openSheet("<h2>✏ 그 자리 고치기 — " + esc(s.customer || "") + '</h2><p class="tiny muted">' + esc(s.no || "") + " · 단가 · 날짜 · 거래처는 못 바꿔요. 0 = 그 품목 빼기. 반품은 이 전표에 있는 품목만.</p>" +
+    F.lines.map(rowH).join("") +
+    (cand.length ? '<div class="row" style="margin-top:8px;gap:6px"><select class="input grow" id="fxRet">' + cand.map(function (i) { return '<option value="' + i + '">' + esc(fx40Label(F.lines[i].it)) + "</option>"; }).join("") + '</select><button class="btn sec2" type="button" id="fxRetAdd">↩ 반품 줄 넣기</button></div>' : "") +
+    '<textarea class="input" id="fxMemo" rows="2" maxlength="120" placeholder="메모 (예: 김치 1통 터져서 반품)" style="margin-top:8px">' + esc(F.memo) + "</textarea>" +
+    '<div class="small" style="margin-top:6px">합계 ' + won(pCalc(s).total) + ' → <b id="fxTot">' + won(pCalc(fx40New().s).total) + "</b>원</div>" +
+    '<div class="seg" style="margin-top:10px"><button class="btn ghost" type="button" id="fxCancel">취소</button><button class="btn ok" type="button" id="fxSave">저장</button></div>');
+  document.querySelectorAll("[data-q]").forEach(function (b) { b.addEventListener("click", function () { const l = F.lines[Number(b.dataset.q)]; const n = fx40Step(l.q, Number(b.dataset.d)); if (l.ret ? n > 0 : n < 0) return; l.q = n; fx40Draw(); }); });
+  //  (안티그래비티 검토) 숫자를 치는 동안은 창을 다시 그리지 않아요 — 다시 그리면 바로 누른 [저장]이 씹혀요. 합계 글만 고쳐요
+  document.querySelectorAll("[data-qi]").forEach(function (el) {
+    const set = function () { const l = F.lines[Number(el.dataset.qi)]; const n = pNum(el.value); l.q = l.ret ? -Math.abs(n) : Math.max(0, n); if ($("fxTot")) $("fxTot").textContent = won(pCalc(fx40New().s).total); };
+    el.addEventListener("input", set);
+    el.addEventListener("change", function () { set(); el.value = String(F.lines[Number(el.dataset.qi)].q); });
+  });
+  if ($("fxRetAdd")) $("fxRetAdd").addEventListener("click", function () { const i = Number($("fxRet").value), src = F.lines[i]; if (!src) return; F.lines.push({ it: src.it, q0: 0, q: -1, ret: true, from: i }); fx40Draw(); });
+  $("fxMemo").addEventListener("input", function () { F.memo = this.value; });
+  $("fxCancel").addEventListener("click", function () { fx40 = null; closeSheet(); });
+  $("fxSave").addEventListener("click", function () { fx40Ask(); });
+}
+//  고친 뒤 전표 (단가 · 원가 칸은 원래 줄 그대로 — 반품 줄은 그 품목 줄을 본떠서)
+function fx40New() {
+  const F = fx40, s = F.s, items = [], ch = [];
+  F.lines.forEach(function (l) {
+    if (l.ret) { if (l.q < 0) { items.push(Object.assign({}, l.it, { qty: l.q })); ch.push("반품 " + fx40Label(l.it) + " " + won(-l.q)); } return; }
+    if (l.q !== l.q0) ch.push((l.q === 0 ? "빼기 " : "") + fx40Label(l.it) + " " + won(l.q0) + " → " + won(l.q));
+    if (l.q !== 0) items.push(Object.assign({}, l.it, { qty: l.q }));
+  });
+  const n = Object.assign({}, s, { items: items });
+  const t0 = pCalc(s).total, t1 = pCalc(n).total;
+  //  결제금액: 외상이 아니고 결제 = 예전 합계였으면 새 합계를 따라가요(장부 18-073 가격 바꾸기와 같은 규칙) · 내부정산은 늘 합계
+  //   (안티그래비티 검토) 일부만 받은 전표가 합계보다 큰 결제로 남지 않게 — 새 합계를 넘으면 새 합계까지
+  if (s.payMethod === "내부정산" || (s.payMethod !== "외상" && pNum(s.payAmount) === t0)) n.payAmount = t1;
+  else if (s.payMethod !== "외상" && pNum(s.payAmount) > t1) n.payAmount = Math.max(0, t1);
+  return { s: n, ch: ch, t0: t0, t1: t1 };
+}
+function fx40Ask() {
+  const F = fx40;
+  if (!F || F.busy) return;
+  const r = fx40New(), memo = String(F.memo || "").trim();
+  if (!r.ch.length && !memo) { toast("바뀐 것이 없어요."); return; }
+  if (!r.s.items.some(function (it) { return pNum(it.qty) > 0; })) { toast("품목을 모두 빼면 전표가 비어요 — 전표 지우기는 팀장에게 부탁해 주세요."); return; }
+  if (r.t1 < 0) { toast("반품이 출고보다 많아요 — 팀장에게(반입 전표) 부탁해 주세요."); return; }
+  //  (두 직원 검토) 품목마다도 — 같은 품목(코드 · 단가)의 출고 + 반품이 0 아래면 막아요(다른 품목 매출이 가려 주지 않게)
+  const net = {};
+  r.s.items.forEach(function (it) { const k = fx40Key(it); net[k] = (net[k] || 0) + pNum(it.qty); });
+  const over = r.s.items.find(function (it) { return net[fx40Key(it)] < -1e-9; });
+  if (over) { toast(fx40Label(over) + " 반품이 이 전표의 출고보다 많아요 — 팀장에게(반입 전표) 부탁해 주세요."); return; }
+  openSheet("<h2>이렇게 바꿀까요?</h2>" + '<div class="card" style="font-size:17px">' + (r.ch.length ? r.ch.map(function (c) { return "· " + esc(c); }).join("<br>") : "(수량은 그대로)") + (memo ? "<br>· 메모: " + esc(memo) : "") + "</div>" +
+    '<p>합계 ' + won(r.t0) + " → <b>" + won(r.t1) + "원</b></p>" + '<p class="tiny muted">저장하면 팀장 폰 · 장부에 \'배송 중 고친 전표\'로 알려요.</p>' +
+    '<div class="seg"><button class="btn ghost" type="button" id="fxBack">다시 고치기</button><button class="btn ok" type="button" id="fxGo">저장</button></div>');
+  $("fxBack").addEventListener("click", fx40Draw);
+  $("fxGo").addEventListener("click", function () { fx40Save(this); });
+}
+async function fx40Save(btn) {
+  const F = fx40;
+  if (!F || F.busy) return;
+  F.busy = true; if (btn) btn.disabled = true;
+  try {
+    //  그 사이 장부 · 다른 폰이 바꿨으면 덮지 않아요(서버 줄의 updated_at 이 연 때와 같을 때만)
+    const r = fx40New(), memo = String(F.memo || "").trim(), now = new Date().toISOString(), s0 = F.row.data || {};
+    if (pLocked(F.s.date)) { toast("그 사이 이 날짜가 마감됐어요 — 팀장에게 부탁해 주세요."); return; }
+    const d = Object.assign({}, s0, { items: r.s.items, updatedAt: now });
+    if ("payAmount" in r.s) d.payAmount = r.s.payAmount;
+    if (memo) d.memo = ((String(s0.memo || "").trim() ? String(s0.memo).trim() + " · " : "") + "[배송 중] " + memo).slice(-500);
+    //  재고 맞추기 표시는 품목이 바뀌었을 때만(메모만 고친 것은 재고와 상관없어요)
+    if (r.ch.length && !s0.phoneNew && !s0.phoneFix && s0.stockApplied !== false) d.phoneFix = { prev: (s0.items || []).map(function (it) { return Object.assign({}, it); }), at: now };
+    d.fieldFix = (Array.isArray(s0.fieldFix) ? s0.fieldFix : []).concat([{ at: now, by: me.name, byId: me.login_id, ch: r.ch, memo: memo, before: r.t0, after: r.t1 }]).slice(-20);
+    const got = await api("/rest/v1/slips?id=eq." + pEnc(F.id) + "&updated_at=eq." + pEnc(F.row.updated_at), { method: "PATCH", headers: { Prefer: "return=representation" }, body: { data: d } });
+    if (!Array.isArray(got) || !got.length) { toast("그 사이 이 전표가 바뀌었어요 — 다시 열어서 고쳐 주세요."); fx40 = null; closeSheet(); try { await loadShip(); drawShip(); } catch (e) {} return; }
+    fx40 = null; closeSheet();
+    toast("✓ 고쳤어요 — 합계 " + won(r.t1) + "원");
+    try { await loadShip(); drawShip(); } catch (e) {}
+  } catch (e) { toast("저장하지 못했어요 — " + e.message); }
+  finally { F.busy = false; if (btn) btn.disabled = false; }
+}
+//  팀장: 남이 고친 것을 아직 안 본 전표 — [오늘 배송] 위 한 줄
+function fx40List(stops) { const out = []; (stops || []).forEach(function (st) { st.slips.forEach(function (s) { if (fx40Unseen(s)) out.push({ s: s, st: st }); }); }); return out; }
+function fx40AlertHtml(stops) {
+  if (!canAll()) return "";
+  const l = fx40List(stops);
+  return l.length ? '<button class="btn sec2 wide" type="button" id="fx40Alert" style="margin-top:6px;border-color:#e0a800;background:#fff7d6">✏ 배송 중 고친 전표 ' + l.length + "건 — 눌러서 확인</button>" : "";
+}
+function fx40AlertOpen(stops) {
+  const l = fx40List(stops);
+  openSheet("<h2>✏ 배송 중 고친 전표</h2>" + l.map(function (x, i) {
+    const f = fx40Last(x.s);
+    return '<div class="card"><b>' + esc(x.s.customer || "") + '</b> <span class="tiny muted">' + esc(x.s.no || "") + " · " + esc((f.by || "") + " " + hm(f.at)) + "</span><br>" +
+      '<span class="small">' + (f.ch || []).map(esc).join("<br>") + (f.memo ? "<br>메모: " + esc(f.memo) : "") + "</span><br>" +
+      '<span class="small">합계 ' + won(f.before) + " → <b>" + won(f.after) + '원</b></span><button class="btn ok wide" type="button" data-fxs="' + i + '" style="margin-top:6px">확인했어요</button></div>';
+  }).join("") + '<button class="btn ghost wide" type="button" id="fxaNo">닫기</button>');
+  $("fxaNo").addEventListener("click", closeSheet);
+  document.querySelectorAll("[data-fxs]").forEach(function (b) { b.addEventListener("click", async function () {
+    const x = l[Number(b.dataset.fxs)], f = fx40Last(x.s);
+    b.disabled = true;
+    try {
+      await fx40See(x.s.id, f.at); b.textContent = "✓ 확인함";
+      x.s.fixSeen = { at: f.at };   // 화면의 알림 줄도 바로 줄여요
+      const left = fx40List(stops).length, al = $("fx40Alert");
+      if (al) { if (left) al.textContent = "✏ 배송 중 고친 전표 " + left + "건 — 눌러서 확인"; else al.remove(); }
+    } catch (e) { b.disabled = false; toast(e.message); }
+  }); });
+}
+//  본 것 표시 = 전표에 fixSeen { at(본 고치기의 시각), by, seenAt } — 서버의 지금 줄 위에(updated_at 조건)
+async function fx40See(id, at) {
+  for (let k = 0; k < 3; k++) {
+    const r = await api("/rest/v1/slips?select=data,updated_at&id=eq." + pEnc(id));
+    const row = Array.isArray(r) && r[0] ? r[0] : null;
+    if (!row) return;
+    const was = String((row.data && row.data.fixSeen && row.data.fixSeen.at) || "");
+    if (was >= String(at)) return;   // 누가 이미 그보다 뒤 것까지 봤으면 그대로 (코덱스 검토 — 옛 값으로 덮지 않게)
+    const d = Object.assign({}, row.data || {}, { fixSeen: { at: at, by: me.name, seenAt: new Date().toISOString() } });
+    const got = await api("/rest/v1/slips?id=eq." + pEnc(id) + "&updated_at=eq." + pEnc(row.updated_at), { method: "PATCH", headers: { Prefer: "return=representation" }, body: { data: d } });
+    if (Array.isArray(got) && got.length) return;
+  }
+  throw new Error("다른 곳에서 같이 고치는 중이에요 — 잠시 뒤 다시 눌러 주세요.");
+}
+
 // (18-089) [✏ 메모] — 특이사항 한 줄(200자). 서버 10번 ship_note 가 그 곳의 첫 전표에 남겨요 → 장부 전표관리 [배송담당] 칸에 ✏
 //  [완료]는 그대로 한 번 누르기 — 메모는 쓰고 싶을 때만
 function openNote(st) {
