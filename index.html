@@ -2644,8 +2644,12 @@ async function pCutLoad(book, fresh) {
   if (!fresh && pCutMemo[k] && Date.now() - pCutMemo[k].t < 60000) return pCutMemo[k];
   const rows = (await api("/rest/v1/branch_meta?select=value,updated_at&book=eq." + pEnc(k) + "&key=eq.local")) || [];
   const v = (rows[0] && rows[0].value) || {}, h = Number(v.smsCut);
-  return (pCutMemo[k] = { h: h >= 1 && h <= 6 ? Math.floor(h) : 0, by: String(v.smsCutBy || ""), at: String(v.smsCutAt || ""), t: Date.now() });
+  return (pCutMemo[k] = { h: h >= 1 && h <= 6 ? Math.floor(h) : 0, by: String(v.smsCutBy || ""), at: String(v.smsCutAt || ""), x: pOcXNorm(v.ocX), t: Date.now() });
 }
+//  (장부 19-39) ⏰ 주문공백 배수 = 같은 local 줄의 ocX(1.2 · 1.5 · 2 · 2.5 · 3, 처음 1.5) — 장부 ocXNorm · ocXOf 와 같은 규칙(바꾸면 둘 다). 바꾸기는 장부 환경설정 [이 지점]에서만
+const OC_XS = [1.2, 1.5, 2, 2.5, 3], OC_X_DEF = 1.5;
+function pOcXNorm(v) { const n = Number(v); return OC_XS.indexOf(n) !== -1 ? n : OC_X_DEF; }
+async function pOcXOf(book) { try { return (await pCutLoad(book)).x; } catch (e) { return OC_X_DEF; } }   // 못 읽으면 처음 값
 function pCutText(h) { return pad(h) + ":00"; }
 function pCutCan() { return !!me && (me.role === "책임자" || me.role === "관리자"); }   // 서버 규칙 5번: local 줄은 그 장부 책임자 · 관리자만 써요
 function pAddDay(D, n) { const d = new Date(D + "T00:00:00"); d.setDate(d.getDate() + n); return ymd(d); }
@@ -3293,7 +3297,8 @@ function pDayN(a, b) { return Math.round((new Date(b + "T00:00:00") - new Date(a
 function pAddDays(d, n) { const x = new Date(d + "T00:00:00"); x.setDate(x.getDate() + n); return ymd(x); }
 function pMedian(a) { const s = a.slice().sort(function (x, y) { return x - y; }), n = s.length; return !n ? 0 : n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; }
 const OC_N = 8, OC_MIN = 3, OC_X = 1.5, OC_MAX = 90, OC_WIN = 120;
-function pOcRule(days, sums, asOf) {
+function pOcRule(days, sums, asOf, xv) {
+  const X = Number(xv) > 0 ? Number(xv) : OC_X;   // (장부 19-39) 그 지점 배수
   const k = [], from = pAddDays(asOf, -OC_WIN);
   for (let i = 0; i < days.length; i++) if (days[i] <= asOf && days[i] >= from) k.push(i);
   if (k.length < OC_MIN) return null;
@@ -3301,8 +3306,8 @@ function pOcRule(days, sums, asOf) {
   for (let j = 1; j < use.length; j++) gaps.push(pDayN(days[use[j - 1]], days[use[j]]));
   const mid = Math.max(1, pMedian(gaps)), usual = Math.max(1, Math.round(mid));   // 견주기는 가운데 값 그대로, 보이는 숫자만 반올림(장부와 같게)
   const last = days[use[use.length - 1]], gone = pDayN(last, asOf);
-  if (gone <= mid * OC_X || gone > OC_MAX) return null;
-  return { last: last, usual: usual, days: gone, amt: Math.round(pMedian(use.map(function (i) { return sums[i]; }))) };
+  if (gone <= mid * X || gone > OC_MAX) return null;
+  return { last: last, usual: usual, days: gone, x: X, amt: Math.round(pMedian(use.map(function (i) { return sums[i]; }))) };
 }
 let dueCache = null, dueAt = 0, dueKey = "", dueRun = null, dueCut = false;
 function pDueLoad(force) {
@@ -3331,6 +3336,8 @@ async function pDueFetch(books, key) {
   let pkOk = false;
   try { (await loadProds()).forEach(function (p) { pk[String(p.code || "").trim()] = pKindOf(p); }); pkOk = Object.keys(pk).length > 0; } catch (e) { /* 제품을 못 받으면 '안 사는 것'을 안 보여요(전부 안 산 것처럼 보이지 않게) */ }
   let cut = false;
+  const xs = {};
+  (await Promise.all(books.map(pOcXOf))).forEach(function (x, i) { xs[books[i]] = x; });   // (장부 19-39) 지점마다 정한 배수 — 같이 읽어요(못 읽은 지점은 처음 값 1.5)
   for (const b of books) {
     let off = 0;
     for (; off < 30000; off += 1000) {   // 최근 것부터 — 아주 많아 끝까지 못 받아도 최근 주문 · 앞날짜 주문은 꼭 들어와요
@@ -3357,7 +3364,7 @@ async function pDueFetch(books, key) {
     gr.set(o.book + "|" + o.cust, { g: pGrLetter(o.amt30), amt: o.amt30, miss: o.any && pkOk ? CS_KINDS.filter(function (x) { return !o.kinds[x[0]]; }).map(function (x) { return x[1]; }) : null });
     const days = Object.keys(o.by).filter(function (d) { return o.by[d] > 0; }).sort(), sums = days.map(function (d) { return o.by[d]; });
     if (days.some(function (d) { return d > today; })) return;   // 앞날짜 주문이 이미 있어요
-    const r = pOcRule(days, sums, today);
+    const r = pOcRule(days, sums, today, xs[o.book]);
     if (r) out.push(Object.assign({ book: o.book, cust: o.cust, c: c }, r));
   });
   out.sort(function (a, b) { return (Number(b.amt) || 0) - (Number(a.amt) || 0) || (Number(b.days) || 0) - (Number(a.days) || 0); });   // (장부 19-31) 평소 금액 큰 곳부터, 같으면 지난 날 많은 곳 — 장부 ocList 와 같게
@@ -3365,13 +3372,16 @@ async function pDueFetch(books, key) {
   return out;
 }
 async function openDue() {
-  openSheet('<h2>⏰ 주문공백</h2><div class="small muted">평소 간격의 1.5배가 지나도 주문이 없는 거래처예요. 눌러서 전화 · 영업 결과를 남겨요.</div><div id="dueList" style="margin-top:8px"><div class="empty">불러오는 중이에요…</div></div><button class="btn ghost wide" type="button" id="dueClose" style="margin-top:8px">닫기</button>');
+  openSheet('<h2>⏰ 주문공백</h2><div class="small muted">평소 간격의 <span id="dueX">정한 배수</span>가 지나도 주문이 없는 거래처예요. 눌러서 전화 · 영업 결과를 남겨요.</div><div id="dueList" style="margin-top:8px"><div class="empty">불러오는 중이에요…</div></div><button class="btn ghost wide" type="button" id="dueClose" style="margin-top:8px">닫기</button>');
   $("dueClose").addEventListener("click", closeSheet);
   let list;
   try { list = await pDueLoad(); } catch (e) { if ($("dueList")) $("dueList").innerHTML = '<div class="msg err">못 불러왔어요 — ' + esc(e.message) + "</div>"; return; }
   if (!$("dueList")) return;
   dueMarkSeen(list); duePaint(list);   // (12-11) 한 번 열어 봤으면 주황을 꺼요 — 숫자는 그대로 (창이 닫혔으면 위에서 이미 돌아갔어요)
   const multi = (pPickBooks().length ? pPickBooks() : [myBook()]).length > 1;
+  //  (장부 19-39) 배수 글 — 한 지점이면 그 값, 여러 지점이면 '지점마다'
+  if (multi) $("dueX").textContent = "지점마다 정한 배수(처음 1.5배)";
+  else { const xb = pPickBooks().length ? pPickBooks()[0] : myBook(), box = $("dueX"); pOcXOf(xb).then(function (x) { if (box.isConnected) box.textContent = x.toFixed(1) + "배"; }); }
   $("dueList").innerHTML = (list.length ? '<div class="tiny muted" style="margin-bottom:4px">모두 ' + list.length + "곳" + (list.length > 80 ? " · 먼저 80곳" : "") + (dueCut ? " · ⚠ 전표가 아주 많아 최근 것만 봤어요" : "") + "</div>" : "") +
     (list.length ? list.slice(0, 80).map(function (x, i) {
       const done = dueDone[(x.book || "") + "|" + x.cust], staff = x.c && x.c.d && x.c.d.staff ? String(x.c.d.staff) : "";
