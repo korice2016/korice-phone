@@ -143,13 +143,14 @@ html, body { font-size: var(--fs); }
 /* 로그인 — 그달 그림이 화면을 채우고 왼쪽 위 시간 · 날씨 카드, 가운데 로그인 상자, 아래 인사 띠 (PC 로그인과 같은 결) */
 body.sk-login header.top { display: none; }
 body.sk-login main { padding: 0; max-width: none; }
-.lgw { position: relative; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; padding: calc(16px + env(safe-area-inset-top)) 16px calc(18px + env(safe-area-inset-bottom)); gap: 14px; }
+body.sk-login { padding-bottom: 0; min-height: 0; }   /* (써니 12-13) 로그인 화면엔 아래 탭 줄이 없어요 — 76px 여백이 붙어 화면보다 길어지고, 당겨서 새로 고치면 아래가 잘렸어요 */
+.lgw { position: relative; min-height: 100vh; min-height: 100dvh; box-sizing: border-box; display: flex; flex-direction: column; padding: calc(16px + env(safe-area-inset-top)) 16px calc(18px + env(safe-area-inset-bottom)); gap: 14px; }
 .lgw .lg-bg { position: fixed; inset: 0; z-index: 0; background: var(--sk-img, none) 38% center / cover no-repeat, var(--bg); }
 .lgw > :not(.lg-bg) { position: relative; z-index: 1; }
 .lgw .lg-clock { align-self: flex-start; background: rgba(250,240,205,.94); border-radius: 16px; padding: 10px 16px; box-shadow: 0 3px 10px rgba(0,0,0,.12); color: var(--ink); }
 .lgw .lg-clock b { display: block; font-size: 34px; line-height: 1.05; font-weight: 800; font-variant-numeric: tabular-nums; }
 .lgw .lg-clock span { font-size: 13px; color: var(--muted); }
-.lgw .lg-box { margin: auto 0 0; background: rgba(255,250,240,.93); border: 0; border-radius: 18px; padding: 18px; box-shadow: 0 6px 18px rgba(0,0,0,.16); }
+.lgw .lg-box { margin: 0; background: rgba(255,250,240,.93); border: 0; border-radius: 18px; padding: 18px; box-shadow: 0 6px 18px rgba(0,0,0,.16); }
 .lgw .lg-brand { font-weight: 900; font-size: 22px; color: #1c2f5e; letter-spacing: .5px; }
 .lgw .lg-sub { font-size: 13px; color: var(--muted); margin-bottom: 10px; }
 .lgw .lg-box .input { background: #fff; }
@@ -191,7 +192,7 @@ details.cut-d > summary { cursor: pointer; font-size: 14px; color: var(--muted);
 <script>
 "use strict";
 //  (써니 12-12 22:26) 앱 판 번호 · 만든 날 — 업무폰 앱을 올릴 때마다 이 두 값만 고쳐요(로그인 화면 아래 · 제목 밑 두 곳이 같이 바뀌어요)
-const APP_VER = "19-46", APP_DATE = "2026-12-12";
+const APP_VER = "19-46", APP_DATE = "2026-12-13";
 try { document.getElementById("topVer").textContent = APP_VER + " · " + APP_DATE.slice(5); } catch (_e) { /* 글자만 */ }
 // ─────────────────────────────────────────────
 // 0. 작은 도우미
@@ -5338,6 +5339,9 @@ function wlpPut(p, L) { if (!sess || !sess.uid) return false; const o = wlpAll()
 function wlpOwn(o, k) { return o && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined; }
 function wlpApply(p) {
   const main = $("main"); if (!main || !WLP_PAGES[p] || page !== p) return;
+  if (!sess || document.body.classList.contains("sk-login") || main.querySelector(".lgw, #lId")) {   // (써니 12-13) 로그인 · 처음 설정 화면엔 편집기를 붙이지 않아요 — 붙으면 '✎ 편집' 줄만큼 밀려 로그인 카드 아래가 잘렸어요
+    const t0 = main.querySelector(":scope > .wlp-tool"); if (t0) t0.remove(); main.classList.remove("wlp-editing"); return;
+  }
   main.classList.toggle("wlp-editing", wlpEdit === p);
   const L = wlpGet(p);
   let tool = main.querySelector(":scope > .wlp-tool");
