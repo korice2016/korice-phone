@@ -38,6 +38,7 @@ body { padding-bottom: calc(76px + env(safe-area-inset-bottom)); min-height: 100
 button, input, select, textarea { font: inherit; color: inherit; }
 .hidden { display: none !important; }
 header.top { position: sticky; top: 0; z-index: 20; background: var(--pri); color: #fff; display: flex; align-items: center; gap: 8px; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; }
+header.top #topVer { position: absolute; left: 12px; bottom: 1px; font-size: 8.5px; line-height: 1; opacity: .6; pointer-events: none; letter-spacing: .02em; }
 header.top h1 { font-size: 18px; margin: 0; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 header.top .who { font-size: 13px; opacity: .9; }
 header.top .who.btnish { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }   /* (19-09) 이름을 누르면 [로그아웃] */
@@ -54,6 +55,11 @@ main { padding: 12px; max-width: 720px; margin: 0 auto; }
 .btn { border: 0; border-radius: 12px; min-height: var(--tap); padding: 0 16px; font-weight: 800; background: var(--pri); color: #fff; display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; }
 .btn.sec2 { background: var(--pri-bg); color: var(--pri); }
 .btn.ok { background: var(--ok); } .btn.bad { background: var(--bad); } .btn.ghost { background: transparent; color: var(--pri); border: 1px solid var(--line); }
+.due-xbtn { font: inherit; font-weight: 800; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--pri); padding: 2px 8px; }
+.due-xpop { margin: 4px 0 2px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; display: inline-flex; flex-direction: column; min-width: 120px; background: var(--card, #fff); box-shadow: 0 6px 16px rgba(0,0,0,.15); }
+.due-xpop[hidden] { display: none; }
+.due-xpop button { border: 0; background: none; font: inherit; text-align: left; padding: 10px 14px; color: inherit; min-height: 40px; }
+.due-xpop button + button { border-top: 1px solid var(--line); }
 .btn.wide { width: 100%; }
 .btn:disabled { opacity: .45; }
 .input { width: 100%; min-height: var(--tap); border: 1px solid var(--line); border-radius: 12px; padding: 0 12px; background: var(--card); }
@@ -178,12 +184,15 @@ details.cut-d > summary { cursor: pointer; font-size: 14px; color: var(--muted);
 </style>
 </head>
 <body>
-<header class="top" id="topBar"><h1 id="topTitle">코라이스 업무폰</h1><span id="skChip"></span><span class="who" id="topWho"></span><button type="button" class="fbbtn hidden" id="fbBtn">💬 피드백</button></header>
+<header class="top" id="topBar"><h1 id="topTitle">코라이스 업무폰</h1><span id="topVer" aria-hidden="true"></span><span id="skChip"></span><span class="who" id="topWho"></span><button type="button" class="fbbtn hidden" id="fbBtn">💬 피드백</button></header>
 <main id="main"></main>
 <nav class="tabs hidden" id="tabs"></nav>
 <div id="sheetRoot"></div>
 <script>
 "use strict";
+//  (써니 12-12 22:26) 앱 판 번호 · 만든 날 — 업무폰 앱을 올릴 때마다 이 두 값만 고쳐요(로그인 화면 아래 · 제목 밑 두 곳이 같이 바뀌어요)
+const APP_VER = "19-46", APP_DATE = "2026-12-12";
+try { document.getElementById("topVer").textContent = APP_VER + " · " + APP_DATE.slice(5); } catch (_e) { /* 글자만 */ }
 // ─────────────────────────────────────────────
 // 0. 작은 도우미
 // ─────────────────────────────────────────────
@@ -501,7 +510,11 @@ document.addEventListener("visibilitychange", async function () {
   if (!sess || sess.uid !== s0.uid || !w || w.uid !== s0.uid) return;   // (교차검증) 기다리는 사이 로그아웃 · 다른 아이디로 들어왔으면 그만
   if (!w.active) { signOut(); drawLogin("사용이 멈춘 아이디예요."); return; }
   if (pwChanged(w)) { signOut(); drawLogin("비밀번호가 바뀌었어요 — 새 비밀번호로 다시 로그인해 주세요."); return; }
+  //  (19-43) 대표가 사람별 관리판에서 바꾼 것 — 다시 로그인하지 않아도 폰을 다시 볼 때 따라가요
+  //   지금 보는 화면 · 열린 창도 새 설정으로 — 숨긴 단추가 그 자리에 남지 않게 (두 직원 검토)
+  if (JSON.stringify(uiOf(w)) !== JSON.stringify(uiOf(me))) { me.info = w.info; drawWho(); closeSheet(); go(tabsFor().some(function (x) { return x[0] === page; }) ? page : tabsFor()[0][0]); }
 });
+function drawWho() { if (!me) return; $("topWho").textContent = whoText(me) + " ▾"; $("topWho").setAttribute("aria-label", whoText(me) + " — 눌러서 로그아웃"); }
 // meta 한 칸 읽기 (settings · routeMemo · custShip · geoCache · bossTodo · feedback …)
 async function metaGet(key) {
   const rows = await api("/rest/v1/meta?select=value,updated_at&key=eq." + encodeURIComponent(key));
@@ -524,6 +537,18 @@ function feat(name) {
   const p = settings && settings.phone && settings.phone[name];
   return !!(p && p.on && p[roleKey()]);
 }
+//  (장부 19-43 · 대표님 결재 12-12) 👥 사람별 관리판 — 사원 줄 staff.info.phoneUi = { title, hide: { 키: true }, fix: { qty|ret|memo: false }, at, by }
+//   · 폰 화면에서만 숨겨요(커튼 — PC 장부 · 서버는 권한 등급 그대로). 대표(관리자)는 늘 모두 · 바꾸기도 대표만(서버 규칙: staff 고치기 = 관리자)
+//   · 처음 값 = 지금 모습 그대로(아무것도 안 숨김 · 호칭은 권한 이름)
+const UI_KEYS = [["inbox", "📥 받은 정보함"], ["approve", "✅ 승인 · 고쳐서 넣기"], ["collect", "💵 수금"], ["disc", "＋ 할인"], ["ship", "🚚 오늘 배송"], ["cust", "👥 거래처"], ["req", "📮 요청"], ["week", "🧭 영업 나침반"], ["psend", "📷 사진 거래처에 보내기"], ["fix", "✏ 고치기"]];
+const UI_FIX = [["qty", "수량 바꾸기 · 빼기"], ["ret", "↩ 반품 줄"], ["memo", "메모"]];
+const UI_TITLES = ["팀장", "과장", "대리", "주임", "사원"];
+function uiOf(u) { const p = u && u.info && u.info.phoneUi; return p && typeof p === "object" ? p : {}; }
+function ui(key) { if (!me || me.role === "관리자") return true; const h = uiOf(me).hide; return !(h && h[key]); }
+function uiFix(key) { if (!me || me.role === "관리자") return true; const f = uiOf(me).fix; return !(f && f[key] === false); }
+function uiTitle(u) { const t = uiOf(u).title; return typeof t === "string" ? t : null; }   // null = 처음대로(권한 이름)
+function roleLabelOf(u) { return !u ? "" : u.role === "관리자" ? "대표" : (u.role === "책임자" || u.role === "중간관리자") ? "팀장" : "배송"; }
+function whoText(u) { const t = uiTitle(u); return t === null ? u.name + " · " + roleLabelOf(u) : t ? u.name + " " + t : u.name + " 님"; }
 function myBooks() {
   if (!me) return [];
   if (me.role === "관리자") return null;   // 모두
@@ -557,6 +582,8 @@ function slHome() {
 function sl(key) {
   if (!me || me.role === "재고조회전용") return false;
   if (me.role === "관리자") return true;
+  if (key === "psend" && !ui("psend")) return false;   // (19-43) 사람별 관리판에서 끈 것
+  if (key === "today" && !ui("week")) return false;    //  영업 나침반을 끄면 그 안에 있는 것(이번 주 · 좋은 멘트 · 영업 대상)도 같이
   const v = slRead();
   if (key === "req" ? !slReqOn(slHome(), v) : key === "psend" ? !slPsOn(slHome(), v) : !slBookOn(slHome(), v)) return false;
   const rk = roleKey();
@@ -594,7 +621,7 @@ function tabsFor() {
     if (sl("req")) t.push(["req", "📮", "요청"]);
   }
   t.push(["fb", "💬", "피드백"]);
-  return t;
+  return t.filter(function (x) { return x[0] === "fb" || x[0] === "boss" || x[0] === "house" || ui(x[0]); });   // (19-43) 사람별 관리판에서 끈 탭
 }
 function drawTabs() {
   const t = tabsFor();
@@ -636,6 +663,8 @@ function drawConnect() {
   if ($("cBack")) $("cBack").addEventListener("click", function () { const p = loadLocal(CONN_PREV_KEY, null); if (!p || !p.url || !p.key) return; conn = { url: p.url, key: p.key }; if (!saveLocal(CONN_KEY, conn)) { $("cMsg").textContent = "폰에 저장하지 못했어요. 다시 눌러 주세요."; $("cMsg").className = "msg err"; return; } try { localStorage.removeItem(CONN_PREV_KEY); } catch (x) { /* 그대로 */ } drawLogin("지우기 전 서버 주소로 되돌렸어요. 다시 로그인해 주세요."); });
   $("cSave").addEventListener("click", function () {
     const url = $("cUrl").value.trim(), key = $("cKey").value.trim();
+    if (!url) { $("cMsg").textContent = "서버 주소를 먼저 넣어 주세요."; $("cMsg").className = "msg err"; $("cUrl").focus(); return; }
+    if (!key) { $("cMsg").textContent = "공개 키를 넣어 주세요."; $("cMsg").className = "msg err"; $("cKey").focus(); return; }
     if (!/^https:\/\/[^\s]+$/.test(url) || key.length < 20) { $("cMsg").textContent = "주소(https://…)와 키를 확인해 주세요."; $("cMsg").className = "msg err"; return; }
     if (/service_role|sb_secret/i.test(key)) { $("cMsg").textContent = "비밀 키(service_role · secret)는 넣으면 안 돼요. 공개 키를 넣어 주세요."; $("cMsg").className = "msg err"; return; }
     conn = { url: url, key: key }; if (!saveLocal(CONN_KEY, conn)) { $("cMsg").textContent = "폰에 저장하지 못했어요. 다시 눌러 주세요."; $("cMsg").className = "msg err"; return; } try { localStorage.removeItem(CONN_PREV_KEY); } catch (x) { /* 그대로 */ } drawLogin();
@@ -690,7 +719,8 @@ function drawLogin(msg) {
     '<div class="field"><label for="lPw">비밀번호</label><input class="input" id="lPw" type="password" autocomplete="current-password"></div>' +
     '<label class="tog"><input type="checkbox" id="lKeep"' + (pref.keep ? " checked" : "") + '> 이 폰에서 로그인 유지 — [로그아웃]을 누르기 전까지 (내 폰일 때만)</label>' +
     '<button class="btn wide" type="button" id="lGo">들어가기</button><div class="msg err" id="lMsg">' + esc(msg || "") + "</div>" +
-    '<p class="tiny muted" style="margin-top:18px;font-size:11px;opacity:.55">서버를 바꿀 때만: <a href="#" id="lConn" style="color:inherit">서버 주소 다시 넣기</a></p>';
+    '<p class="tiny muted" style="margin-top:18px;font-size:11px;opacity:.55">서버를 바꿀 때만: <a href="#" id="lConn" style="color:inherit">서버 주소 다시 넣기</a></p>' +
+    '<p class="tiny muted" id="lVer" style="margin:8px 0 0;font-size:11px;opacity:.55;text-align:center">판 ' + APP_VER + ' · ' + APP_DATE + '</p>';
   //  (19-18) 포근한 크림 = 그달 그림이 화면을 채우고 왼쪽 위 시간 · 날씨 카드, 가운데 로그인 상자, 아래 인사 띠 (칸 · 단추 · 순서는 그대로)
   document.body.classList.toggle("sk-login", skOn());
   $("main").innerHTML = skOn()
@@ -736,7 +766,7 @@ async function afterLogin() {
   me = w;
   try { settings = (await metaGet("settings")) || {}; } catch (e) { settings = {}; }
   try { branches = (await metaGet("branches")) || []; } catch (e) { branches = []; }
-  $("topWho").textContent = me.name + " · " + (roleKey() === "boss" ? "대표" : roleKey() === "mgr" ? "팀장" : "배송") + " ▾";
+  drawWho();   // (19-43) 호칭 — 대표가 사람별 관리판에서 정한 것(없으면 권한 이름)
   $("topWho").classList.add("btnish"); $("topWho").setAttribute("role", "button"); $("topWho").setAttribute("tabindex", "0"); $("topWho").setAttribute("aria-label", me.name + " — 눌러서 로그아웃");
   $("topTitle").textContent = "코라이스 업무폰";
   const t = tabsFor();
@@ -952,10 +982,12 @@ function drawShip() {
       (canAll() && st.who ? '<div class="tiny muted" style="margin-top:4px">담당 ' + esc(st.who) + "</div>" : "") +
       (st.done ? '<div class="small" style="color:var(--ok);font-weight:800;margin-top:6px">완료 ' + esc(hm(st.doneAt)) + ' <span class="tiny muted">(길게 누르면 완료 취소)</span></div>' : "") +
       (st.done && feat("ship") && sl("eye") ? eyeChipsHtml(i) : "") +
+      (feat("photo") && sl("psend") && st45Sent(st) ? '<div class="small" style="color:var(--ok);margin-top:4px">📄 ✓ 보냄</div>' : "") +
       '<div class="acts">' +
         '<button class="btn sec2" type="button" data-act="nav" data-i="' + i + '">🧭 길안내</button>' +
-        (feat("collect") ? '<button class="btn sec2" type="button" data-act="collect" data-i="' + i + '">💵 수금</button>' : '<span></span>') +
+        (feat("collect") && ui("collect") ? '<button class="btn sec2" type="button" data-act="collect" data-i="' + i + '">💵 수금</button>' : '<span></span>') +
         (feat("photo") ? '<button class="btn sec2" type="button" data-act="photo" data-i="' + i + '">📷 사진</button>' : "") +
+        (feat("photo") && sl("psend") ? '<button class="btn sec2" type="button" data-act="stmt" data-i="' + i + '">📄 명세서</button>' : "") +
         (feat("ret") ? '<button class="btn sec2" type="button" data-act="ret" data-i="' + i + '">↩ 반품</button>' : "") +
         (fx40Can() ? '<button class="btn sec2" type="button" data-act="fix" data-i="' + i + '">✏ 고치기</button>' : "") +
         (st.done ? "" : '<button class="btn ok' + (feat("photo") ? "" : " full") + '" type="button" data-act="done" data-i="' + i + '">✓ 완료</button>') +
@@ -988,6 +1020,7 @@ function drawShip() {
       else if (act === "done") doneStop(st);
       else if (act === "collect") openCollect(st);
       else if (act === "photo") openPhotoSheet(st);   // (19-34) 찍은 뒤 놓은 곳 · 받은 분 · [거래처에 보내기]
+      else if (act === "stmt") openStmt45(st);   // (장부 19-45) 장부가 올려 둔 명세서 그림 보내기
       else if (act === "note") openNote(st);
       else if (act === "ret") openReturn(st);
       else if (act === "fix") openFix40(st);
@@ -1057,7 +1090,7 @@ function undoToast(text, fn) {
 //     → 장부 컴퓨터가 켜지면 재고를 '고치기 전 → 고친 뒤'로 맞추고 phoneFix 를 떼요(장부 19-40 fx40Run — 폰 새 전표의 phoneNew 와 같은 방식)
 //  · 팀장 알림: 남이 고친 것을 아직 안 본 전표(fixSeen.at < 마지막 고친 때) → [오늘 배송] 위 한 줄 · 장부 대시보드 한 줄
 // ─────────────────────────────────────────────
-function fx40Can() { return canAll() && feat("ship"); }
+function fx40Can() { return canAll() && feat("ship") && ui("fix") && (uiFix("qty") || uiFix("ret") || uiFix("memo")); }   // (19-43) 사람별 관리판
 function fx40Last(s) { const a = Array.isArray(s && s.fieldFix) ? s.fieldFix : []; return a.length ? a[a.length - 1] : null; }
 function fx40Unseen(s) { const l = fx40Last(s); return !!l && String(l.at || "") > String((s.fixSeen && s.fixSeen.at) || "") && l.byId !== (me && me.login_id); }
 function fx40Label(it) { return String(it.name || "") + (it.spec ? " " + it.spec : ""); }
@@ -1104,6 +1137,7 @@ function fx40Draw() {
   const rowH = function (l, i) {
     const name = (l.ret ? '<b style="color:var(--bad,#c33)">↩ 반품</b> ' : "") + esc(fx40Label(l.it));
     const chg = l.q !== l.q0 || l.ret;
+    if (!(l.ret ? uiFix("ret") : uiFix("qty"))) return '<div class="list-row" style="align-items:center;gap:6px"><div class="grow small">' + name + '<br><span class="tiny muted">' + won(l.it.price) + "원</span></div><b class=\"num\" style=\"font-size:20px\">" + won(l.q) + "</b></div>";   // (19-43) 수량을 못 바꾸는 사람
     return '<div class="list-row" style="align-items:center;gap:6px' + (chg ? ";background:#fff7d6" : "") + '"><div class="grow small">' + name + '<br><span class="tiny muted">' + won(l.it.price) + "원" + (l.ret ? "" : " · 처음 " + won(l.q0)) + "</span></div>" +
       '<button class="btn sec2" type="button" data-q="' + i + '" data-d="-1" style="min-width:52px;min-height:52px;font-size:24px">−</button>' +
       '<input class="input" data-qi="' + i + '" value="' + esc(String(l.q)) + '" style="width:74px;text-align:center;font-size:20px">' +
@@ -1111,8 +1145,8 @@ function fx40Draw() {
   };
   openSheet("<h2>✏ 그 자리 고치기 — " + esc(s.customer || "") + '</h2><p class="tiny muted">' + esc(s.no || "") + " · 단가 · 날짜 · 거래처는 못 바꿔요. 0 = 그 품목 빼기. 반품은 이 전표에 있는 품목만.</p>" +
     F.lines.map(rowH).join("") +
-    (cand.length ? '<div class="row" style="margin-top:8px;gap:6px"><select class="input grow" id="fxRet">' + cand.map(function (i) { return '<option value="' + i + '">' + esc(fx40Label(F.lines[i].it)) + "</option>"; }).join("") + '</select><button class="btn sec2" type="button" id="fxRetAdd">↩ 반품 줄 넣기</button></div>' : "") +
-    '<textarea class="input" id="fxMemo" rows="2" maxlength="120" placeholder="메모 (예: 김치 1통 터져서 반품)" style="margin-top:8px">' + esc(F.memo) + "</textarea>" +
+    (cand.length && uiFix("ret") ? '<div class="row" style="margin-top:8px;gap:6px"><select class="input grow" id="fxRet">' + cand.map(function (i) { return '<option value="' + i + '">' + esc(fx40Label(F.lines[i].it)) + "</option>"; }).join("") + '</select><button class="btn sec2" type="button" id="fxRetAdd">↩ 반품 줄 넣기</button></div>' : "") +
+    (uiFix("memo") ? '<textarea class="input" id="fxMemo" rows="2" maxlength="120" placeholder="메모 (예: 김치 1통 터져서 반품)" style="margin-top:8px">' + esc(F.memo) + "</textarea>" : "") +
     '<div class="small" style="margin-top:6px">합계 ' + won(pCalc(s).total) + ' → <b id="fxTot">' + won(pCalc(fx40New().s).total) + "</b>원</div>" +
     '<div class="seg" style="margin-top:10px"><button class="btn ghost" type="button" id="fxCancel">취소</button><button class="btn ok" type="button" id="fxSave">저장</button></div>');
   document.querySelectorAll("[data-q]").forEach(function (b) { b.addEventListener("click", function () { const l = F.lines[Number(b.dataset.q)]; const n = fx40Step(l.q, Number(b.dataset.d)); if (l.ret ? n > 0 : n < 0) return; l.q = n; fx40Draw(); }); });
@@ -1123,7 +1157,7 @@ function fx40Draw() {
     el.addEventListener("change", function () { set(); el.value = String(F.lines[Number(el.dataset.qi)].q); });
   });
   if ($("fxRetAdd")) $("fxRetAdd").addEventListener("click", function () { const i = Number($("fxRet").value), src = F.lines[i]; if (!src) return; F.lines.push({ it: src.it, q0: 0, q: -1, ret: true, from: i }); fx40Draw(); });
-  $("fxMemo").addEventListener("input", function () { F.memo = this.value; });
+  if ($("fxMemo")) $("fxMemo").addEventListener("input", function () { F.memo = this.value; });
   $("fxCancel").addEventListener("click", function () { fx40 = null; closeSheet(); });
   $("fxSave").addEventListener("click", function () { fx40Ask(); });
 }
@@ -1627,7 +1661,7 @@ async function pTelNames(book, sender) {
 function smsDraftOf(r) { const d = r.data || {}; return (d.approve && d.approve.draft) || d.draft || null; }
 function smsCanOk(r) {
   const d = r.data || {}, dr = d.draft;
-  return canAll() && !d.approve && !d.needBook && !d.bookErr && !!dr && !dr.aiEtc && !!dr.cust && Array.isArray(dr.items) && dr.items.length > 0;   // (장부 19-16) AI 가 주문 아님으로 본 문자는 [승인] 없이 [고쳐서 넣기]
+  return canAll() && ui("approve") && !d.approve && !d.needBook && !d.bookErr && !!dr && !dr.aiEtc && !!dr.cust && Array.isArray(dr.items) && dr.items.length > 0;   // (장부 19-16) AI 가 주문 아님으로 본 문자는 [승인] 없이 [고쳐서 넣기]
 }
 function smsDraftHtml(r) {
   const dr = smsDraftOf(r);
@@ -2088,7 +2122,7 @@ function pMinus(n) { return n < 0 ? "선입금 " + won(-n) : won(n); }
 //  (장부 19-05) 지점을 모르는 줄(needBook)도 그 폰의 지점을 **모두** 볼 수 있는 사람(관리자 · 여러 지점 팀장)이면 폰에서 지점을 골라 넣어요 (12-03 규칙 그대로)
 function smsCanEdit(r) {
   const d = r.data || {};
-  if (r.kind !== "sms" || !canAll() || d.approve || d.bookErr) return false;
+  if (r.kind !== "sms" || !canAll() || !ui("approve") || d.approve || d.bookErr) return false;
   if (d.needBook) { const bs = Array.isArray(d.books) ? d.books.map(String) : []; return bs.length > 1 && pRowBooks(r).length === bs.length; }
   return true;
 }
@@ -2324,10 +2358,11 @@ function deDraw() {
     '<div class="sec">품목 더하기</div>' + (hl.length ? '<div class="tiny muted">이 거래처가 사던 품목</div><div class="chips" style="flex-wrap:wrap">' + hl.map(function (h) { return '<button class="chip" type="button" data-hc="' + esc(h.code) + '">' + esc(h.name) + "</button>"; }).join("") + "</div>" : "") +
     '<input class="input" id="deQ" placeholder="품목 이름으로 찾기" autocomplete="off" style="margin-top:6px"><div id="deHits" style="margin-top:6px"></div>' +
     //  (장부 19-31 · 코4 팀장) 할인 줄 — [＋ 할인]을 누르면 금액 / % 와 칸이 나와요. 금액에 − 를 적으면 추가금액(장부와 같음)
-    (de.disc ? '<div class="sec">할인</div><div class="row" style="gap:6px"><div class="seg" style="flex:0 0 auto"><button class="btn' + (de.disc.t === "퍼센트" ? " ghost" : "") + '" type="button" data-dt="금액" style="min-height:40px">금액</button><button class="btn' + (de.disc.t === "퍼센트" ? "" : " ghost") + '" type="button" data-dt="퍼센트" style="min-height:40px">%</button></div>' +
+    (de.disc && !ui("disc") ? '<div class="sec">할인</div><div class="small">' + esc(de.disc.t === "퍼센트" ? String(de.disc.v) + "%" : won(de.disc.v) + "원") + ' <span class="muted">(할인은 팀장님이 고쳐요)</span></div>' :   // (19-43) 할인을 끈 사람 — 들어 있던 할인은 보기만 (안티그래비티 검토)
+    de.disc ? '<div class="sec">할인</div><div class="row" style="gap:6px"><div class="seg" style="flex:0 0 auto"><button class="btn' + (de.disc.t === "퍼센트" ? " ghost" : "") + '" type="button" data-dt="금액" style="min-height:40px">금액</button><button class="btn' + (de.disc.t === "퍼센트" ? "" : " ghost") + '" type="button" data-dt="퍼센트" style="min-height:40px">%</button></div>' +
       '<input class="input num" id="deDiscV" autocomplete="off" style="flex:1;min-width:0" value="' + esc(String(de.disc.v == null ? "" : de.disc.v)) + '" placeholder="' + (de.disc.t === "퍼센트" ? "예: 5" : "예: 3000  (− 면 추가금액)") + '" aria-label="할인">' +
       '<button class="btn ghost" type="button" id="deDiscX" style="min-height:40px" aria-label="할인 빼기">✕</button></div><div class="small" style="color:#c62828" id="deDiscMsg"></div>'
-      : '<button class="btn ghost" type="button" id="deDiscAdd" style="margin-top:8px;min-height:40px">＋ 할인</button>') +
+      : ui("disc") ? '<button class="btn ghost" type="button" id="deDiscAdd" style="margin-top:8px;min-height:40px">＋ 할인</button>' : "") +
     '<div class="card" style="margin-top:10px"><div class="row"><span class="grow">합계</span><b class="num"><span id="deTot"></span>원</b></div></div>' +
     '<div class="seg" style="margin-top:8px"><button class="btn ghost" type="button" id="deBack">닫기</button><button class="btn ok" type="button" id="deNext">다음 — 확인</button></div><div class="msg err" id="deMsg"></div>');
   deLive();
@@ -2998,7 +3033,7 @@ function canMoney() { return !!me && (me.role === "관리자" || me.role === "�
 function bankCanOk(r) {
   const d = r.data || {}, p = d.parsed || {};
   //  (장부 19-10) 여러 지점을 받는 폰의 입금 문자도 폰에서 — 거래처를 고를 때 지점이 같이 정해져요. 단, 그 폰의 지점을 **모두** 볼 수 있는 사람만(문자 주문 smsCanEdit 와 같은 규칙)
-  return r.kind === "bank" && r.src !== "boss" && canAll() && canMoney() && pDirectOn() && !!p.ok && p.io === "입금" && pNum(p.amount) > 0 && !d.bookErr && bkRowOk(r);
+  return r.kind === "bank" && r.src !== "boss" && canAll() && ui("collect") && canMoney() && pDirectOn() && !!p.ok && p.io === "입금" && pNum(p.amount) > 0 && !d.bookErr && bkRowOk(r);
 }
 function bkRowMulti(r) { const d = (r && r.data) || {}; return Array.isArray(d.books) && d.books.length > 1; }
 function bkRowOk(r) { return !bkRowMulti(r) || r.data.books.every(function (b) { return bookOk(String(b || "")); }); }
@@ -3551,6 +3586,51 @@ async function pDueFetch(books, key) {
   dueCache = out; dueAt = Date.now(); dueKey = key; dueCut = cut; pGr = gr;
   return out;
 }
+//  (장부 19-43 · 대표님 12-12) 배수를 이 화면에서 바로 — [1.5배 ▾] 를 누르면 아래로 펼쳐져요(장부 [파일] 메뉴처럼). 고르면 저장 + 다시 셈.
+//   같은 값 = 그 지점 설정 local.ocX(장부 환경설정 [이 지점] · 장부 대시보드와 하나). 바꾸기 = 책임자 · 관리자(서버 규칙 5번) — 나머지는 숫자만
+let dueXSeq = 0;
+function dueXDraw(box, book, x) {
+  if (!pCutCan()) { box.textContent = x.toFixed(1) + "배"; return; }
+  box.innerHTML = '<button type="button" id="dueXBtn" class="due-xbtn" aria-haspopup="listbox" aria-expanded="false">' + x.toFixed(1) + "배 ▾</button>";
+  const old = $("dueXPop"); if (old) old.remove();
+  const pop = document.createElement("div");
+  pop.id = "dueXPop"; pop.className = "due-xpop"; pop.hidden = true; pop.setAttribute("role", "listbox");
+  pop.innerHTML = OC_XS.map(function (v) { return '<button type="button" role="option" data-x="' + v + '"' + (v === x ? ' aria-selected="true"' : "") + ">" + (v === x ? "✓ " : "　") + v.toFixed(1) + "배</button>"; }).join("");
+  box.parentNode.insertAdjacentElement("afterend", pop);
+  const btn = $("dueXBtn");
+  const shut = function () { pop.hidden = true; btn.setAttribute("aria-expanded", "false"); };
+  btn.addEventListener("click", function (e) { e.stopPropagation(); if (busy) { toast("저장하는 중이에요…"); return; } pop.hidden = !pop.hidden; btn.setAttribute("aria-expanded", pop.hidden ? "false" : "true"); });
+  //  바깥을 누르면 닫혀요 (안티그래비티 검토)
+  const sh = $("sheetBg"); if (sh) sh.addEventListener("click", function (e) { if (!pop.hidden && !pop.contains(e.target) && e.target !== btn) shut(); });
+  let busy = false;
+  pop.querySelectorAll("[data-x]").forEach(function (b) {
+    b.addEventListener("click", async function () {
+      const nx = Number(b.dataset.x);
+      shut();
+      if (nx === x || busy) return;
+      busy = true; btn.textContent = "저장 중…";
+      try { await pOcXSave(book, nx); dueCache = null; toast("저장했어요 — 이 지점 모두에게 적용"); if ($("dueList")) openDue(); }
+      catch (e) { busy = false; btn.textContent = x.toFixed(1) + "배 ▾"; toast("못 바꿨어요 — " + e.message); }
+    });
+  });
+}
+//  local 줄의 ocX 만 바꿔요 — pCutSave 와 같은 방식(읽은 그대로일 때만 고치고, 그 사이 바뀌었으면 다시 읽어 그 위에). 처음 값 1.5 는 칸을 지워요(장부와 같게)
+async function pOcXSave(book, x) {
+  book = book || "";
+  for (let i = 0; i < 3; i++) {
+    const rows = (await api("/rest/v1/branch_meta?select=value,updated_at&book=eq." + pEnc(book) + "&key=eq.local")) || [];
+    const val = Object.assign({}, (rows[0] && rows[0].value) || {}, { _at: new Date().toISOString(), _byName: me.name });
+    if (x === OC_X_DEF) delete val.ocX; else val.ocX = x;
+    if (rows[0]) {
+      const got = await api("/rest/v1/branch_meta?book=eq." + pEnc(book) + "&key=eq.local&updated_at=" + (rows[0].updated_at ? "eq." + pEnc(rows[0].updated_at) : "is.null"), { method: "PATCH", headers: { Prefer: "return=representation" }, body: { value: val } });
+      if (got && got.length) { delete pCutMemo[book]; return; }
+    } else {
+      try { await api("/rest/v1/branch_meta", { method: "POST", headers: { Prefer: "return=minimal" }, body: [{ book: book, key: "local", value: val }] }); delete pCutMemo[book]; return; }
+      catch (e) { if (i === 2) throw e; }
+    }
+  }
+  throw new Error("그 사이 다른 곳에서 지점 설정을 고쳤어요 — 잠깐 뒤 다시 해 주세요.");
+}
 async function openDue() {
   openSheet('<h2>⏰ 주문공백</h2><div class="small muted">평소 간격의 <span id="dueX">정한 배수</span>가 지나도 주문이 없는 거래처예요. 눌러서 전화 · 영업 결과를 남겨요.</div><div id="dueList" style="margin-top:8px"><div class="empty">불러오는 중이에요…</div></div><button class="btn ghost wide" type="button" id="dueClose" style="margin-top:8px">닫기</button>');
   $("dueClose").addEventListener("click", closeSheet);
@@ -3561,7 +3641,7 @@ async function openDue() {
   const multi = (pPickBooks().length ? pPickBooks() : [myBook()]).length > 1;
   //  (장부 19-39) 배수 글 — 한 지점이면 그 값, 여러 지점이면 '지점마다'
   if (multi) $("dueX").textContent = "지점마다 정한 배수(처음 1.5배)";
-  else { const xb = pPickBooks().length ? pPickBooks()[0] : myBook(), box = $("dueX"); pOcXOf(xb).then(function (x) { if (box.isConnected) box.textContent = x.toFixed(1) + "배"; }); }
+  else { const xb = pPickBooks().length ? pPickBooks()[0] : myBook(), box = $("dueX"), seq = ++dueXSeq; pOcXOf(xb).then(function (x) { if (box.isConnected && seq === dueXSeq) dueXDraw(box, xb, x); }).catch(function () { /* 숫자만 빠짐 */ }); }   // 늦게 온 앞 답은 버려요 (안티그래비티 검토)
   $("dueList").innerHTML = (list.length ? '<div class="tiny muted" style="margin-bottom:4px">모두 ' + list.length + "곳" + (list.length > 80 ? " · 먼저 80곳" : "") + (dueCut ? " · ⚠ 전표가 아주 많아 최근 것만 봤어요" : "") + "</div>" : "") +
     (list.length ? list.slice(0, 80).map(function (x, i) {
       const done = dueDone[(x.book || "") + "|" + x.cust], staff = x.c && x.c.d && x.c.d.staff ? String(x.c.d.staff) : "";
@@ -4455,10 +4535,22 @@ function openMent() {
 // 9. 대표 화면 (C-1) — 숫자는 대표님 장부가 올려 둔 요약(boss_store bossSnap, 기준 시각 표시), 할 일 · 살 것은 장부와 같은 자료(meta bossTodo)
 //  · 반복 할 일의 다음 회차 만들기는 장부 규칙이 길어서 폰에서는 반복 없는 것만 끝내요(반복은 "장부에서")
 // ─────────────────────────────────────────────
+//  (장부 19-46 사) 서버 요약 카드 — 지점마다 이번 달 매출 · 매입 · 차액, 등급(A · B · C 곳 수), 7일 배송 완료율, ⏰ 주문공백 곳 수(눌러 펼침). 대표 폰(관리자)만 읽혀요(boss_store)
+function ssSumHtml(ss) {
+  const pct = function (s) { return s && s.n ? Math.round(s.done / s.n * 100) + "%" : "—"; };
+  return '<div class="sec">📊 서버 요약 <span class="tiny muted">' + esc(String(ss.day || "")) + " 기준 · " + esc(mdhm(ss.at || "")) + " 셈 (밤 · 새벽)</span></div>" +
+    '<div class="card">' + ss.books.map(function (b) {
+      const g = b.gr || {}, due = Array.isArray(b.due) ? b.due : [];
+      return '<div class="list-row" style="flex-wrap:wrap"><b class="grow">' + esc(b.name || "") + '</b><span class="small num">매출 ' + won(b.sale) + " · 매입 " + won(b.buy) + " · 차액 " + won((b.sale || 0) - (b.buy || 0)) + "</span></div>" +
+        '<div class="tiny muted" style="margin:0 0 6px">등급 A ' + (g.A || 0) + " · B " + (g.B || 0) + " · C " + (g.C || 0) + "곳 · 배송 완료 " + pct(b.ship) + " (7일 " + ((b.ship && b.ship.n) || 0) + "건)" + ((b.intS || b.intB) ? " · 내부 거래 따로" : "") + "</div>" +
+        (due.length ? '<details style="margin:0 0 8px"><summary class="small">⏰ 주문공백 ' + (b.dueN || due.length) + "곳</summary>" + due.map(function (d) { return '<div class="list-row tiny"><span class="grow">' + esc(d.cust) + '</span><span class="num">' + d.gone + "일째 (평소 " + d.usual + "일) · 평소 " + won(d.amt) + "원</span></div>"; }).join("") + "</details>" : "");
+    }).join("") + "</div>";
+}
 PAGES.boss = async function () {
   $("main").innerHTML = '<div class="empty">불러오는 중이에요…</div>';
   let snap = null, todo = {}, fbs = [];
   try { snap = await bossStoreGet("bossSnap"); } catch (e) { snap = null; }
+  let ss = null; try { ss = await bossStoreGet("srvSum"); } catch (e) { ss = null; }   // (장부 19-46 사) 서버가 밤 · 새벽에 센 요약 — PC 장부가 꺼져 있어도
   try { todo = (await metaGet("bossTodo")) || {}; } catch (e) { todo = {}; }
   try { fbs = (await metaGet("feedback")) || []; } catch (e) { fbs = []; }
   const unread = (Array.isArray(fbs) ? fbs : []).filter(function (f) { return f && !f.deleted && !(f.reads || []).some(function (r) { return r.byId === me.login_id; }) && f.byId !== me.login_id; }).length;
@@ -4469,8 +4561,13 @@ PAGES.boss = async function () {
       return '<div class="card"><div class="small muted">' + x[0] + '</div><div class="v num">' + won(x[1]) + '<span class="small">' + x[2] + "</span></div></div>";
     }).join("") + "</div>";
     h += '<div class="sec">지점별</div><div class="card">' + snap.books.map(function (b) { return '<div class="list-row"><b class="grow">' + esc(b.name) + '</b><span class="small num">출고 ' + won(b.out) + "건 · " + won(b.amt) + "원 · 미수 " + won(b.recv) + "원</span></div>"; }).join("") + "</div>";
+    //  (장부 19-43) 🛒 오늘 발주할 것 — 장부가 요약에 실어 줄 때만(알림을 켰고 저녁 6시가 지났을 때). 발주함 표시는 장부 대표 화면에서
+    if (Array.isArray(snap.order) && snap.order.length) h += '<div class="sec">🛒 오늘 발주할 것</div><div class="card">' + snap.order.map(function (g) {
+      return '<div class="small" style="margin-top:4px"><b>' + esc(g.sup) + "</b></div>" + (g.items || []).map(function (x) { return '<div class="list-row small"' + (x.st === "done" ? ' style="opacity:.55"' : "") + '><span class="grow">' + esc(x.n) + '</span><b class="num">' + String(Math.round((Number(x.q) || 0) * 1000) / 1000) + " " + esc(x.u || "") + "</b>" + (x.st === "done" ? ' <span class="tiny muted">발주함</span>' : x.st === "late" ? ' <span class="tiny" style="color:#c62828">입고 안 됨</span>' : "") + "</div>"; }).join("");
+    }).join("") + "</div>";
     if (Array.isArray(snap.fix) && snap.fix.length) h += '<div class="sec">손봐야 할 것</div><div class="card">' + snap.fix.map(function (t) { return '<div class="list-row small">⚠ ' + esc(t) + "</div>"; }).join("") + "</div>";
   } else h += '<div class="card small muted">숫자 요약이 아직 없어요 — 대표님 장부에서 대표 화면을 한 번 열면 올라와요. (안 읽은 피드백 ' + unread + "건)</div>";
+  if (ss && Array.isArray(ss.books) && ss.books.length) h += ssSumHtml(ss);
   const items = Object.keys(todo).map(function (k) { return todo[k]; }).filter(function (t) { return t && !t.gone && !t.done && (t.kind === "todo" || t.kind === "buy"); })
     .sort(function (a, b) { return String(a.due || "9999").localeCompare(String(b.due || "9999")); });
   const sec = function (title, list) {
@@ -4482,18 +4579,20 @@ PAGES.boss = async function () {
   h += sec("법인 업무", items.filter(function (t) { return t.kind === "todo" && t.cat === "법인"; }));
   h += sec("사야 할 것", items.filter(function (t) { return t.kind === "buy"; }));
   h += '<div class="card"><div class="seg"><button class="btn sec2" type="button" data-add="todo">＋ 할 일</button><button class="btn sec2" type="button" data-add="buy">＋ 살 것</button></div></div>';
+  h += '<button class="btn ghost wide" type="button" id="pplOpen" style="margin-top:4px">👥 사람별 관리 — 호칭 · 보이는 것</button>';   // (19-43)
   $("main").innerHTML = h;
+  $("pplOpen").addEventListener("click", function () { openPeople(); });
   pKaCard($("main"));   // (장부 19-05) 오늘 농산물 시세 — 맨 위에
   bossToday($("main"), todo).catch(function () { /* 📋 오늘 칸만 빠짐 */ });   // (장부 19-36) ⚠ · 일정 · 요청함 · 영업 · 돈 · 시스템 — 기다리지 않아요(아래 단추가 바로 눌리게)
   $("main").querySelectorAll("[data-done]").forEach(function (b) { b.addEventListener("click", function () { bossTodoPut(b.dataset.done, { done: new Date().toISOString(), doneBy: me.login_id, doneName: me.name }); }); });
   $("main").querySelectorAll("[data-add]").forEach(function (b) {
     b.addEventListener("click", function () {
-      openSheet("<h2>" + (b.dataset.add === "buy" ? "살 것" : "할 일") + ' 더하기</h2><textarea class="input" id="tdTxt" maxlength="200"></textarea><div class="field" style="margin-top:8px"><label for="tdDue">기한 (선택)</label><input class="input" id="tdDue" type="date"></div><button class="btn wide" type="button" id="tdGo">넣기</button>');
+      openSheet("<h2>" + (b.dataset.add === "buy" ? "살 것" : "할 일") + ' 더하기</h2><textarea class="input" id="tdTxt" maxlength="200"></textarea>' + (b.dataset.add === "buy" ? "" : '<div class="field" style="margin-top:8px"><label for="tdSlot">칸</label><select class="input" id="tdSlot" style="min-height:44px"><option value="today">오늘</option><option value="week">이번 주</option><option value="later">나중에</option></select><div class="tiny muted">직원 기기에도 내려가요 — 개인적인 메모는 적지 마세요.</div></div>') + '<div class="field" style="margin-top:8px"><label for="tdDue">기한 (선택)</label><input class="input" id="tdDue" type="date"></div><button class="btn wide" type="button" id="tdGo">넣기</button>');
       $("tdGo").addEventListener("click", function () {
         const t = $("tdTxt").value.trim();
         if (!t) return;
         const id = "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-        bossTodoPut(id, { id: id, kind: b.dataset.add, text: t, due: $("tdDue").value || "", slot: "today", by: me.name + " (폰)", made: new Date().toISOString() }, true);
+        bossTodoPut(id, { id: id, kind: b.dataset.add, text: t, due: $("tdDue").value || "", slot: ($("tdSlot") && /^(today|week|later)$/.test($("tdSlot").value)) ? $("tdSlot").value : "today", by: me.name + " (폰)", made: new Date().toISOString() }, true);
         closeSheet();
       });
     });
@@ -4509,6 +4608,96 @@ const BT_WD = ["일", "월", "화", "수", "목", "금", "토"];
 function btSecHtml(icon, title, body, n) {
   if (!body) return "";
   return '<details class="card bt36"' + (n === 0 ? "" : " open") + '><summary class="sec" style="margin:0"><b>' + icon + " " + esc(title) + "</b>" + (n ? ' <span class="small muted">' + n + "</span>" : "") + "</summary>" + body + "</details>";
+}
+// ─────────────────────────────────────────────
+// (장부 19-43 · 대표님 결재 12-12) 👥 사람별 관리 — 대표 폰에서 사람마다 호칭 · 보이는 탭과 단추 · ✏ 고치기 범위
+//  저장 = 사원 줄 staff.info.phoneUi (+ phoneUiLog 최근 20개: 누가 · 언제 · 무엇). 서버의 지금 info 를 읽어 그 위에 이 칸만 바꿔요(updated_at 이 같을 때만 — 장부 사원 저장과 엇갈리지 않게)
+//  처음 값 = 지금 모습. 본인(대표)은 목록에 없어요. 폰에서만 숨겨요 — PC 장부는 권한 등급대로
+// ─────────────────────────────────────────────
+let pplCur = null;   // 지금 열려 있는 사람 (저장이 늦게 끝나도 다른 화면을 덮지 않게)
+async function openPeople() {
+  if (roleKey() !== "boss") return;
+  pplCur = null;
+  openSheet('<h2>👥 사람별 관리</h2><div id="pplList"><div class="empty">불러오는 중이에요…</div></div><p class="tiny muted" style="margin-top:8px">폰에서만 숨겨요 — PC 장부는 권한 등급대로예요.</p><button class="btn ghost wide" type="button" id="pplClose">닫기</button>');
+  $("pplClose").addEventListener("click", closeSheet);
+  const box = $("pplList");
+  let rows;
+  try { rows = (await api("/rest/v1/staff?select=uid,login_id,name,role,active,info&order=name")) || []; }
+  catch (e) { if (box.isConnected) box.innerHTML = '<div class="msg err">못 불러왔어요 — ' + esc(e.message) + "</div>"; return; }
+  if (!box.isConnected) return;   // 기다리는 사이 닫거나 다시 열었으면 그만 (코덱스 검토)
+  const list = rows.filter(function (s) { return s && s.active !== false && s.role !== "관리자" && s.role !== "재고조회전용"; });
+  box.innerHTML = list.length ? list.map(function (s, i) {
+    const p = uiOf(s), off = UI_KEYS.filter(function (k) { return p.hide && p.hide[k[0]]; }).length + (p.hide && p.hide.fix ? 0 : UI_FIX.filter(function (k) { return p.fix && p.fix[k[0]] === false; }).length);
+    return '<button class="card list-row" type="button" data-p="' + i + '" style="display:block;width:100%;text-align:left;font:inherit;color:inherit"><b>' + esc(whoText(s)) + '</b> <span class="tiny muted">' + esc(s.role) + "</span>" +
+      '<div class="small muted">' + (off ? "숨긴 것 " + off + "가지" : "모두 보임") + (p.at ? " · " + esc(mdhm(p.at)) + " " + esc(p.by || "") + " 고침" : "") + "</div></button>";
+  }).join("") : '<div class="empty">사원이 없어요.</div>';
+  box.querySelectorAll("[data-p]").forEach(function (b) { b.addEventListener("click", function () { openPerson(list[Number(b.dataset.p)]); }); });
+}
+function openPerson(s) {
+  pplCur = s;
+  const p = uiOf(s), t0 = uiTitle(s);
+  const st = { title: t0, own: t0 !== null && t0 !== "" && UI_TITLES.indexOf(t0) === -1 ? t0 : "", hide: Object.assign({}, p.hide || {}), fix: Object.assign({}, p.fix || {}) };
+  st.titleOwn = !!st.own;
+  const draw = function () {
+    const tsel = st.titleOwn ? "own" : st.title === null ? "def" : st.title === "" ? "nim" : UI_TITLES.indexOf(st.title) !== -1 ? st.title : "own";
+    const chip = function (v, label) { return '<button class="chip' + (tsel === v ? " on" : "") + '" type="button" data-t="' + esc(v) + '"' + (tsel === v ? ' aria-pressed="true" style="background:var(--pri);color:#fff"' : "") + ">" + esc(label) + "</button>"; };
+    const log = Array.isArray(s.info && s.info.phoneUiLog) ? s.info.phoneUiLog.slice(-5).reverse() : [];
+    openSheet("<h2>" + esc(s.name) + ' <span class="small muted">' + esc(s.role) + "</span></h2>" +
+      '<div class="sec">호칭</div><div class="chips" style="flex-wrap:wrap">' + chip("def", "처음대로(" + roleLabelOf(s) + ")") + chip("nim", "님") + UI_TITLES.map(function (x) { return chip(x, x); }).join("") + chip("own", "직접 쓰기") + "</div>" +
+      (tsel === "own" ? '<input class="input" id="pTitleOwn" maxlength="8" placeholder="예: 실장" value="' + esc(st.own) + '" style="margin-top:6px">' : "") +
+      '<div class="tiny muted">폰 위 이름 옆 · 장부 [영업 기능 보이기] 표에 붙어요. 권한(할 수 있는 일)은 그대로예요.</div>' +
+      '<div class="sec">폰에서 보이는 것</div><div class="card">' + UI_KEYS.map(function (k) {
+        return '<label class="list-row" style="gap:8px"><input type="checkbox" data-k="' + k[0] + '"' + (st.hide[k[0]] ? "" : " checked") + '><span class="grow">' + esc(k[1]) + "</span></label>";
+      }).join("") + "</div>" +
+      '<div class="sec">✏ 고치기에서 할 수 있는 것</div><div class="card">' + UI_FIX.map(function (k) {
+        return '<label class="list-row" style="gap:8px"><input type="checkbox" data-f="' + k[0] + '"' + (st.fix[k[0]] === false ? "" : " checked") + (st.hide.fix ? " disabled" : "") + '><span class="grow">' + esc(k[1]) + "</span></label>";
+      }).join("") + "</div>" +
+      '<p class="tiny muted">폰에서만 숨겨요 — PC 장부는 권한 등급대로예요. 끈 탭이나 단추는 그 사람이 폰을 다시 열 때 사라져요.</p>' +
+      (log.length ? '<div class="sec">고친 기록</div><div class="card">' + log.map(function (x) { return '<div class="small">' + esc(mdhm(x.at)) + " " + esc(x.by || "") + " — " + esc(x.ch || "") + "</div>"; }).join("") + "</div>" : "") +
+      '<div class="seg" style="margin-top:10px"><button class="btn ghost" type="button" id="pBack">목록</button><button class="btn ok" type="button" id="pSave">저장</button></div><div class="msg err" id="pMsg"></div>');
+    const root = $("sheetBg");
+    root.querySelectorAll("[data-t]").forEach(function (b) { b.addEventListener("click", function () { if (busy) return; keep(); const v = b.dataset.t; st.title = v === "def" ? null : v === "nim" ? "" : v === "own" ? st.own : v; if (v === "own") st.titleOwn = true; else st.titleOwn = false; draw(); if (v === "own" && $("pTitleOwn")) $("pTitleOwn").focus(); }); });
+    root.querySelectorAll("[data-k]").forEach(function (c) { c.addEventListener("change", function () { if (busy) { c.checked = !c.checked; return; } keep(); if (c.checked) delete st.hide[c.dataset.k]; else st.hide[c.dataset.k] = true; if (c.dataset.k === "fix") draw(); }); });
+    root.querySelectorAll("[data-f]").forEach(function (c) { c.addEventListener("change", function () { if (busy) { c.checked = !c.checked; return; } if (c.checked) delete st.fix[c.dataset.f]; else st.fix[c.dataset.f] = false; }); });
+    $("pBack").addEventListener("click", function () { if (busy) return; openPeople(); });
+    $("pSave").addEventListener("click", function () { keep(); save(this); });
+  };
+  const keep = function () { const o = $("pTitleOwn"); if (o) { st.own = o.value.trim(); if (st.titleOwn) st.title = st.own; } };
+  let busy = false;
+  const save = async function (btn) {
+    if (busy) return;
+    if (st.titleOwn && !st.own) { $("pMsg").textContent = "직접 쓰는 호칭을 적어 주세요."; return; }
+    busy = true; btn.disabled = true;
+    //  (두 직원 검토) 창을 연 때(was)에서 **내가 바꾼 칸만** 서버의 지금 phoneUi 위에 얹어요 — 그 사이 다른 기기가 바꾼 칸을 덮지 않게. 기록도 서버 값과 견줘서
+    const was = { title: uiTitle(s), hide: Object.assign({}, p.hide || {}), fix: Object.assign({}, p.fix || {}) };
+    const mine = { title: st.title, hide: st.hide, fix: st.fix };
+    const dTitle = was.title !== mine.title, dHide = UI_KEYS.filter(function (k) { return !!was.hide[k[0]] !== !!mine.hide[k[0]]; }), dFix = UI_FIX.filter(function (k) { return (was.fix[k[0]] === false) !== (mine.fix[k[0]] === false); });
+    if (!dTitle && !dHide.length && !dFix.length) { busy = false; btn.disabled = false; toast("바뀐 것이 없어요"); return; }
+    try {
+      for (let i = 0; i < 3; i++) {
+        const cur = ((await api("/rest/v1/staff?select=uid,info,updated_at&uid=eq." + pEnc(s.uid))) || [])[0];
+        if (!cur) throw new Error("그 사원을 서버에서 못 찾았어요");
+        const sp = uiOf(cur), next = { hide: Object.assign({}, sp.hide || {}), fix: Object.assign({}, sp.fix || {}) }, ch = [];
+        const st0 = typeof sp.title === "string" ? sp.title : null;
+        if (dTitle) { if (mine.title !== null) next.title = mine.title; if (st0 !== mine.title) ch.push("호칭 " + (st0 === null ? "처음대로" : st0 || "님") + " → " + (mine.title === null ? "처음대로" : mine.title || "님")); }
+        else if (st0 !== null) next.title = st0;
+        dHide.forEach(function (k) { const b = !!mine.hide[k[0]]; if (!!next.hide[k[0]] !== b) ch.push(k[1].replace(/^\S+\s/, "") + (b ? " 숨김" : " 보임")); if (b) next.hide[k[0]] = true; else delete next.hide[k[0]]; });
+        dFix.forEach(function (k) { const b = mine.fix[k[0]] === false; if ((next.fix[k[0]] === false) !== b) ch.push("고치기 " + k[1] + (b ? " 끔" : " 켬")); if (b) next.fix[k[0]] = false; else delete next.fix[k[0]]; });
+        next.at = new Date().toISOString(); next.by = me.name;
+        const info = Object.assign({}, cur.info || {}, { phoneUi: next });
+        if (ch.length) info.phoneUiLog = (Array.isArray(info.phoneUiLog) ? info.phoneUiLog : []).concat([{ at: next.at, by: me.name, ch: ch.join(" · ") }]).slice(-20);
+        const got = await api("/rest/v1/staff?uid=eq." + pEnc(s.uid) + "&updated_at=" + (cur.updated_at ? "eq." + pEnc(cur.updated_at) : "is.null"), { method: "PATCH", headers: { Prefer: "return=representation" }, body: { info: info } });
+        if (got && got.length) {
+          s.info = got[0].info || info;
+          toast("저장했어요 — " + s.name + "님이 폰을 다시 열면 바뀌어요");
+          if (pplCur === s && $("pSave")) openPeople();   // 그 사이 다른 사람을 열었으면 그 화면은 그대로
+          return;
+        }
+      }
+      throw new Error("그 사이 장부에서 이 사원을 고쳤어요 — 잠깐 뒤 다시 해 주세요");
+    } catch (e) { busy = false; if ($("pSave")) $("pSave").disabled = false; if (pplCur === s && $("pMsg")) $("pMsg").textContent = "못 저장했어요 — " + e.message; }
+  };
+  draw();
 }
 async function bossToday(box, todo) {
   if (roleKey() !== "boss") return;   // 대표 계정만(코덱스 검토 — 탭 목록 말고 여기서도)
@@ -4555,10 +4744,10 @@ async function bossToday(box, todo) {
   tail += btSecHtml("🧭", "영업 오늘", sales.length || (day && day.length) ? '<div class="small">' + (sales.length ? "갈 곳: " + sales.join(" · ") : "오늘 나침반 없음") + " · 오늘 한 줄 " + ((day || []).length) + "개</div>" : "", sales.length || (day || []).length);
   tail += btSecHtml("💳", "돈", lc.length ? '<div class="small">법카 이번 달 ' + won(lcSum) + "원 (" + lc.length + "건" + (lcNo ? ' · <b style="color:#c62828">영수증 없음 ' + lcNo + "</b>" : "") + ")</div>" : "", lc.length);
   tail += btSecHtml("🗄", "시스템", bk ? '<div class="small">매일 백업 ' + (bk.daily ? (bk.daily.ok === false ? "❌ " : "✓ ") + esc(bk.daily.day || "") : "기록 없음") + " · 주간 전표 " + (bk.week ? (bk.week.ok === false ? "❌ " : "✓ ") + esc(bk.week.day || "") : "기록 없음") + "</div>" : "", bk ? 1 : 0);
-  const wrap = document.createElement("div"); wrap.innerHTML = h;
+  const wrap = document.createElement("div"); wrap.id = "btTop"; wrap.innerHTML = h;   // (19-46) 이름 = 폰 편집기가 같은 칸으로 알아보게
   box.insertBefore(wrap, box.firstChild);
-  const wrap2 = document.createElement("div"); wrap2.innerHTML = tail;
-  const addCard = box.querySelector("[data-add]"); const anchor = addCard ? addCard.closest(".card") : null;
+  const wrap2 = document.createElement("div"); wrap2.id = "btTail"; wrap2.innerHTML = tail;
+  const addCard = box.querySelector("[data-add]"); const anchor = addCard ? (addCard.closest(".wlp-b") || addCard.closest(".card")) : null;   // 편집기로 묶여 있으면 그 칸 바깥에
   if (anchor) anchor.after(wrap2); else box.appendChild(wrap2);
   wrap.querySelectorAll("[data-bt-later]").forEach(function (b) { b.addEventListener("click", function () { btLater(b.dataset.btLater); }); });
 }
@@ -4888,7 +5077,7 @@ async function rqSend() {
   }
   //  계좌번호처럼 보이는 숫자는 보내지 않아요 — 숫자(사이의 - · 빈칸 포함)가 12자리 넘게, 또는 01 로 시작하지 않는 11자리(휴대폰 010-1234-5678 은 통과)
   const all = Object.keys(f).map(function (k) { const v = f[k]; return typeof v === "string" ? v : Array.isArray(v) ? v.join(" ") : v && v.name ? v.name : ""; }).join(" ");
-  const acct = (all.match(/\d[\d\- ]{8,}\d/g) || []).some(function (s) { const d = s.replace(/\D/g, ""); return d.length >= 12 || (d.length === 11 && !/^01/.test(d)); });
+  const acct = (all.replace(/\d{4}[-./]\d{1,2}[-./]\d{1,2}/g, " ").match(/\d[\d\- ]{8,}\d/g) || []).some(function (s) { const d = s.replace(/\D/g, ""); return d.length >= 12 || (d.length === 11 && !/^01/.test(d)); });
   if (acct) { rqErr("계좌번호는 적지 마세요 — 숫자가 길게 이어져 있어요."); return; }
   if (c.k === "cinfo" && !(f.nname || f.addr || f.mgr || f.time || f.text)) { rqErr("무엇이 바뀌었는지 한 칸은 적어 주세요."); return; }
   if (c.k === "biz" && !rq.img && !f.text) { rqErr("사업자등록증 사진이나 바뀐 내용을 붙여 주세요."); return; }
@@ -4961,7 +5150,7 @@ async function openPhotoSheet(st) {
   psTake();   // 누른 그 순간에 카메라(폰이 막지 않게 같은 손가락 동작 안에서)
   //  다시 열면 이 배송에 내가 이미 올린 사진도 보여요(3장 세기 · 보내기)
   try {
-    const r = (await api("/rest/v1/phone_photos?select=id,data,kb&slip_id=eq." + st.slips[0].id + "&by_uid=eq." + pEnc(sess.uid) + "&order=at.asc&limit=3")) || [];
+    const r = (await api("/rest/v1/phone_photos?select=id,data,kb&slip_id=eq." + st.slips[0].id + "&by_uid=eq." + pEnc(sess.uid) + "&or=" + encodeURIComponent("(by_name.is.null,by_name.not.like." + ST45_TAG + "*)") + "&order=at.asc&limit=3")) || [];
     if (ps !== mine) return;
     r.forEach(function (x) { if (/^data:image\/jpeg;base64,/.test(x.data || "") && !mine.shots.some(function (y) { return y.id === x.id; })) mine.shots.unshift({ id: x.id, data: x.data, kb: x.kb }); });
     mine.shots.forEach(function (p, i) { if (!p.file) p.file = psFile(p, i); });
@@ -5047,6 +5236,217 @@ function psShare(mine, num) {
   navigator.share(data).catch(function (e) { if (e && e.name !== "AbortError") toast("공유하지 못했어요 — " + e.message); }).then(function () { mine.sending = false; });
   psCopy(psNumText(num), "");   // 받는 사람 칸에 붙여 넣게(공유 창을 먼저 연 뒤 — 복사가 안 되면 알려요)
 }
+
+// (장부 19-45) 📄 명세서 보내기 — 장부가 [📱 배송 앱으로 보내기] 때 올려 둔 명세서 그림(phone_photos, by_name "📄명세서|고친때")을 꺼내 배송 사진과 같은 길로
+//  · 읽기 규칙(9번) = 책임자 이상 또는 올린 사람 — 일반사원 계정이면 그림이 안 와요 → 쉬운 안내만
+// (12-12 써니 · 대표님 "1로") 명세서 "✓ 보냄" — [② 거래처에 보내기]를 누른 전표를 **이 폰 안에만** 기록해요(전표 · 서버에 안 씀, 다른 폰에는 안 보임).
+//   뜻 = "보내기 창을 열었다"(문자 전송 성공은 폰이 알 수 없음). 기록 { 전표id: { pid(그 명세서 그림 줄 id), made(그림을 만든 때의 전표 시각), day(배송일), at } }
+//   전표가 그 뒤 바뀌면(made ≠ 지금 전표 시각 — ⚠ 가 뜨는 경우) · 장부가 새 그림을 올리면(창을 열 때 pid 가 다름) 표시는 지워져요. 배송일이 7일 지난 기록은 지워요.
+const ST45_SENT_KEY = "korice-phone.stSent.v1";
+function st45SentGet() {
+  let o = {};
+  try { o = JSON.parse(localStorage.getItem(ST45_SENT_KEY) || "{}") || {}; } catch (_e) { o = {}; }
+  if (typeof o !== "object" || Array.isArray(o)) o = {};
+  const cut = new Date(Date.now() - 7 * 864e5 + 9 * 36e5).toISOString().slice(0, 10);   // 한국 날짜 기준 7일 전
+  let gone = false;
+  Object.keys(o).forEach(function (k) { const e = o[k]; if (!e || typeof e !== "object" || !e.day || String(e.day) < cut) { delete o[k]; gone = true; } });
+  if (gone) st45SentPut(o);
+  return o;
+}
+function st45SentPut(o) { try { localStorage.setItem(ST45_SENT_KEY, JSON.stringify(o)); } catch (_e) { /* 폰 저장 공간이 가득 — 표시만 안 남음 */ } }
+function st45SlipTime(s) { return String((s && (s.updatedAt || s.createdAt)) || ""); }
+function st45Sent(st) {   // 이 배송(거래처 · 날짜)의 매출 전표 가운데 하나라도 지금 모습 그대로 보낸 기록이 있으면 참
+  if (!st || !st.slips || !st.slips.length) return false;
+  const o = st45SentGet();
+  const ss = st.slips.filter(function (s) { return !s.kind || s.kind === "매출"; });   // (검토) 매출 전표가 모두 지금 모습대로 보낸 기록이 있을 때만
+  return ss.length > 0 && ss.every(function (s) { const e = o[s.id]; return !!e && !!e.made && e.made === st45SlipTime(s); });
+}
+const ST45_TAG = "📄명세서";
+let st45 = null;
+async function openStmt45(st) {
+  if (!st || !st.slips || !st.slips.length) { toast("이 배송에 전표가 없어요"); return; }
+  const mine = st45 = { st: st, items: [], loading: true, err: "", sending: false };
+  st45Draw();
+  try {
+    for (const s of st.slips.filter(function (x) { return !x.kind || x.kind === "매출"; })) {
+      const r = (await api("/rest/v1/phone_photos?select=id,data,by_name,at&slip_id=eq." + s.id + "&by_name=like." + encodeURIComponent(ST45_TAG + "*") + "&order=at.desc&limit=1")) || [];
+      if (st45 !== mine) return;
+      const x = r[0];
+      if (!x || !/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(x.data || "")) { const so0 = st45SentGet(); if (so0[s.id]) { delete so0[s.id]; st45SentPut(so0); mine.redraw = true; } mine.items.push({ s: s, none: true }); continue; }   // (검토) 그림이 없어짐 → 보냄 표시도 지움
+      const made = String(x.by_name || "").split("|")[1] || "", now = String(s.updatedAt || s.createdAt || "");
+      { const so = st45SentGet(); if (so[s.id] && so[s.id].pid !== x.id) { delete so[s.id]; st45SentPut(so); mine.redraw = true; } }   // 장부가 새 그림을 올림 → 예전 보냄 표시 지움
+      const p = { data: x.data };
+      mine.items.push({ s: s, data: x.data, pid: x.id, made: made, file: (function () { const f = psFile(p, mine.items.length); return f ? new File([f], "거래명세서" + (mine.items.length + 1) + ".jpg", { type: "image/jpeg" }) : null; })(), stale: !!(made && now && made !== now) });
+    }
+  } catch (e) { mine.err = e.message || String(e); }
+  mine.loading = false;
+  if (mine.redraw) { try { drawShip(); } catch (_e) { /* 표시만 늦음 */ } }
+  if (st45 === mine && $("st45Root") && $("st45Root").offsetParent !== null) st45Draw();
+}
+function st45Text(st) {
+  const d = String(st.day || todayStr());
+  return psCompany(st.book) + "입니다. " + Number(d.slice(5, 7)) + "월 " + Number(d.slice(8, 10)) + "일 거래명세서 보내 드려요. 감사합니다.";
+}
+function st45Draw() {
+  const m = st45, st = m.st, c = st.c || {}, num = psNum(c), share = !!(navigator.canShare && typeof File === "function");
+  const got = m.items.filter(function (x) { return x.data; }), none = m.items.filter(function (x) { return x.none; });
+  let body;
+  if (m.loading) body = '<div class="small muted">명세서를 불러오는 중…</div>';
+  else if (m.err) body = '<div class="small" style="color:var(--bad)">명세서를 못 불러왔어요. 인터넷을 확인하고 다시 눌러 주세요.</div>';
+  else if (!got.length) body = '<div class="small">' + (canAll() ? "아직 장부에서 명세서를 보내지 않았어요.<br>장부 일괄인쇄 → [📱 배송 앱으로 보내기]를 누르면 명세서도 같이 와요." : "이 계정은 명세서 그림을 볼 수 없어요. 책임자에게 말해 주세요.") + "</div>";
+  else body = got.map(function (x) { return '<img alt="거래명세서" src="' + x.data + '" style="width:100%;border:1px solid var(--line,#dde);border-radius:6px;margin-top:6px">' + (x.stale ? '<div class="small" style="color:var(--bad)">⚠ 전표가 그 뒤 바뀌었어요 — 장부에서 [📱 배송 앱으로 보내기]를 다시 누르면 새 명세서가 와요.</div>' : ""); }).join("") +
+    (none.length ? '<div class="small muted">전표 ' + none.length + "장은 아직 명세서가 없어요.</div>" : "");
+  let send = "";
+  if (got.length) {
+    if (c.photoSend === "off") send = '<div class="small muted">이 거래처는 사진 보내기를 꺼 뒀어요(장부 거래처 칸).</div>';
+    else if (!num) send = '<div class="small muted">번호 없음 — 거래처에 휴대폰(010) 번호가 없어요.</div>';
+    else send = '<div style="margin-top:8px"><div class="small">받는 분 번호</div><div style="font-size:22px;font-weight:800">' + esc(psNumText(num)) + '</div><button type="button" class="btn ghost" id="st45Copy">① 번호 복사</button>' +
+      (share ? '<button type="button" class="btn wide" id="st45Share" style="margin-top:6px;min-height:48px">② 📤 거래처에 보내기 (명세서 + 글)</button>' : '<div class="small muted">이 폰은 그림 공유가 안 돼요 — 그림을 길게 눌러 저장한 뒤 문자에 붙여 주세요.</div>') + "</div>";
+  }
+  sheetSet('<div id="st45Root"><div class="sheet-h"><b>📄 거래명세서 — ' + esc(st.name) + '</b><button type="button" class="btn ghost" id="st45Close">닫기</button></div>' + body + send + "</div>");
+  $("st45Close").addEventListener("click", function () { st45 = null; closeSheet(); });
+  if ($("st45Copy")) $("st45Copy").addEventListener("click", function () { psCopy(psNumText(num), "번호를 복사했어요 — " + psNumText(num)); });
+  if ($("st45Share")) $("st45Share").addEventListener("click", function () {
+    if (m !== st45 || m.sending) return;
+    const files = got.map(function (x) { return x.file; }).filter(Boolean);
+    if (!files.length) { toast("명세서 그림을 파일로 못 만들었어요"); return; }
+    let data = { files: files, text: st45Text(st) };
+    if (!navigator.canShare(data)) { data = { files: files }; if (!navigator.canShare(data)) { toast("이 폰은 그림 공유가 안 돼요 — 그림을 길게 눌러 저장해 주세요"); return; } }
+    const so = st45SentGet(), dDay = String(st.day || todayStr());
+    got.forEach(function (x) { if (x.stale || !x.made) delete so[x.s.id]; else so[x.s.id] = { pid: x.pid, made: x.made, day: dDay, at: new Date().toISOString() }; });
+    st45SentPut(so);
+    m.sending = true;
+    const redraw = function () { try { if (typeof drawShip === "function" && shipData && shipData.stops) drawShip(); } catch (_e) { /* 카드 다시 그리기 실패는 표시만 늦음 */ } };
+    //  (검토) 카드 다시 그리기는 공유 창을 연 **뒤에**(먼저 하면 폰이 '누른 순간'을 놓쳐 공유 창을 막을 수 있어요). 취소(AbortError) = 창은 열었으니 표시 그대로, 그 밖의 실패는 되돌림
+    navigator.share(data).catch(function (e) {
+      if (e && e.name !== "AbortError") { toast("공유하지 못했어요 — " + e.message); const s2 = st45SentGet(); got.forEach(function (x) { if (s2[x.s.id] && s2[x.s.id].pid === x.pid) delete s2[x.s.id]; }); st45SentPut(s2); }
+    }).then(function () { m.sending = false; redraw(); });
+    psCopy(psNumText(num), "");
+  });
+}
+
+// ─── (장부 19-46 다 단계) 폰 위젯 배치 편집기 — 대표 화면(📋 오늘) ───
+//  · 맨 위 [✎ 편집] → 칸마다 ▲▼ 순서 · 크기(작게 = 반 줄 · 크게 = 한 줄) · 숨기기, 아래 [+ 상자 추가] · [원래대로] · [완료].
+//  · 저장 = 이 폰 · 그 사람만 korice-phone.wl.v1 { "uid|page": { order, size, hide } } — PC 배치와 따로, 보이는 모양만(전표 · 자료 안 건드림).
+//  · 저장한 배치가 없으면 예전 화면 그대로. 칸 = #main 의 바로 아래 덩어리(제목 줄은 아래 카드와 한 덩어리).
+const WLP_KEY = "korice-phone.wl.v1", WLP_PAGES = { boss: 1 };
+let wlpEdit = "";
+function wlpAll() { try { return JSON.parse(localStorage.getItem(WLP_KEY) || "{}") || {}; } catch (_e) { return {}; } }
+let wlpChanged = false;   // (검토) 이번 편집에서 정말 바꾼 것이 있을 때만 [완료]가 저장
+function wlpGet(p) { if (!sess || !sess.uid) return null; const o = wlpAll()[sess.uid + "|" + p]; return o && typeof o === "object" && !Array.isArray(o) ? o : null; }
+function wlpPut(p, L) { if (!sess || !sess.uid) return false; const o = wlpAll(), k = sess.uid + "|" + p; if (L) o[k] = L; else delete o[k]; try { localStorage.setItem(WLP_KEY, JSON.stringify(o)); return true; } catch (_e) { toast("폰 저장 공간이 가득해서 배치를 못 남겼어요"); return false; } }
+function wlpOwn(o, k) { return o && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined; }
+function wlpApply(p) {
+  const main = $("main"); if (!main || !WLP_PAGES[p] || page !== p) return;
+  main.classList.toggle("wlp-editing", wlpEdit === p);
+  const L = wlpGet(p);
+  let tool = main.querySelector(":scope > .wlp-tool");
+  if (!tool) { tool = document.createElement("div"); tool.className = "wlp-tool"; }
+  if (main.firstChild !== tool) main.insertBefore(tool, main.firstChild);   // (검토) 늦게 붙는 칸이 앞에 와도 [✎ 편집]은 늘 맨 위
+  tool.innerHTML = wlpEdit === p ? '<span class="tiny muted">편집 중 — ▲▼ 순서 · 크기 · 숨기기</span>' : '<button type="button" class="btn ghost" data-wlp="edit">✎ 편집</button>';
+  if (!L && wlpEdit !== p) return;
+  //  덩어리 만들기 — 카드가 아닌 제목 줄은 바로 아래 칸과 묶어요
+  //  (고침) 늦게 붙는 칸(시세 · 📋 오늘 상자)도 그때그때 묶어요 — #main 이나 grid 에 묶이지 않은 것이 있으면 덩어리로 만들어 넣음
+  let grid = main.querySelector(":scope > .wlp-grid");
+  if (!grid) { grid = document.createElement("div"); grid.className = "wlp-grid"; main.appendChild(grid); }
+  if (window.wlpObs) window.wlpObs.observe(grid, { childList: true });
+  const kids = Array.prototype.slice.call(main.children).filter(function (x) { return x !== tool && x !== grid && !x.classList.contains("wlp-foot"); })
+    .concat(Array.prototype.filter.call(grid.children, function (x) { return !x.classList.contains("wlp-b"); }));
+  const used = {};
+  Array.prototype.forEach.call(grid.children, function (b) { if (b.dataset.k) used[b.dataset.k] = 1; });
+  let i = 0;
+  while (i < kids.length) {
+    const b = document.createElement("div"); b.className = "wlp-b";
+    const x = kids[i], at = x.nextSibling, par = x.parentNode;
+    b.appendChild(x); i++;
+    if (!x.classList.contains("card") && !x.classList.contains("stat") && !x.id && kids[i] && kids[i].parentNode === par) { b.appendChild(kids[i]); i++; }
+    //  열쇠 = 칸 고유 이름(id) → 제목 줄 → 첫 굵은 글의 첫 줄 — 칸 안 내용이 바뀌어도 같은 칸으로 알아보게
+    const idEl = x.id ? x : Array.prototype.find.call(b.children, function (c) { return !!c.id; });   // (검토) 덩어리 바로 아래 것의 id 만 — 안쪽 입력 칸 id 는 안 씀
+    const hd = !x.classList.contains("card") && !x.classList.contains("stat") ? x : (x.querySelector("b,strong,summary,.small") || x);
+    let t = idEl && idEl.id ? "id:" + idEl.id : "";
+    if (!t) t = ((String(hd.textContent || "").split("\n").map(function (s) { return s.trim(); }).filter(Boolean)[0]) || "").replace(/[\s\d,.:·()]+/g, "").replace(/(없어요|갈곳|불러오는).*$/, "").slice(0, 10) || ("b" + i);
+    let t2 = t, n = 2; while (used[t2]) t2 = t + "#" + (n++);
+    used[t2] = 1; b.dataset.k = t2;
+    if (par === grid && at && at.parentNode === grid) grid.insertBefore(b, at); else grid.appendChild(b);   // (검토) 기준 칸이 이미 새 상자로 옮겨졌으면 맨 뒤에
+  }
+  const blocks = Array.prototype.slice.call(grid.children), ord = (L && Array.isArray(L.order)) ? L.order : [];
+  const pos0 = new Map(blocks.map(function (b, i) { return [b, i]; }));   // (검토) 정렬 전 자리를 따로 적어 두고 견줘요
+  blocks.sort(function (a, b) { const x = ord.indexOf(a.dataset.k), y = ord.indexOf(b.dataset.k); return (x < 0 ? 1e4 + pos0.get(a) : x) - (y < 0 ? 1e4 + pos0.get(b) : y); });
+  blocks.forEach(function (b) {
+    const k = b.dataset.k, half = Number(wlpOwn(L && L.size, k)) === 1, hid = !!wlpOwn(L && L.hide, k);
+    b.classList.toggle("wlp-half", half); b.classList.toggle("wlp-hide", hid);
+    let bar = b.querySelector(":scope > .wlp-bar");
+    if (wlpEdit === p) {
+      if (!bar) { bar = document.createElement("div"); bar.className = "wlp-bar"; b.insertBefore(bar, b.firstChild); }
+      bar.innerHTML = '<button type="button" data-wlp="up">▲</button><button type="button" data-wlp="down">▼</button><button type="button" data-wlp="size">' + (half ? "크게" : "작게") + '</button><button type="button" data-wlp="hide">' + (hid ? "보이기" : "숨기기") + "</button>";
+    } else if (bar) bar.remove();
+    grid.appendChild(b);
+  });
+  let foot = main.querySelector(":scope > .wlp-foot");
+  if (wlpEdit === p) {
+    if (!foot) { foot = document.createElement("div"); foot.className = "wlp-foot"; main.appendChild(foot); }
+    const hidden = blocks.filter(function (b) { return b.classList.contains("wlp-hide"); });
+    foot.innerHTML = (hidden.length ? '<select class="input" data-wlpadd="1"><option value="">+ 상자 추가 (숨긴 칸 ' + hidden.length + ")</option>" + hidden.map(function (b) { const nm = (String(b.textContent || "").replace(/[▲▼]|작게|크게|숨기기|보이기/g, "").split("\n").map(function (s) { return s.trim(); }).filter(Boolean)[0] || "칸").slice(0, 20); return '<option value="' + esc(b.dataset.k) + '">' + esc(nm) + "</option>"; }).join("") + "</select>" : "") +
+      '<div class="wlp-row"><button type="button" class="btn ghost" data-wlp="reset">원래대로</button><button type="button" class="btn" data-wlp="done">완료</button></div>';
+  } else if (foot) foot.remove();
+}
+function wlpCur(p) {
+  const g = $("main").querySelector(":scope > .wlp-grid"); if (!g) return null;
+  const L = { order: [], size: {}, hide: {} };
+  Array.prototype.forEach.call(g.children, function (b) { const k = b.dataset.k; L.order.push(k); if (b.classList.contains("wlp-half")) L.size[k] = 1; if (b.classList.contains("wlp-hide")) L.hide[k] = 1; });
+  //  (검토) 아직 안 붙은(늦게 오는) 칸의 예전 설정은 지켜요 — 예전 순서에서 바로 앞 칸 뒤에 끼워 둠
+  const L0 = wlpGet(p), old = (L0 && Array.isArray(L0.order)) ? L0.order : [];
+  old.forEach(function (k, i) {
+    if (L.order.indexOf(k) >= 0) return;
+    let at = -1; for (let j = i - 1; j >= 0; j--) { at = L.order.indexOf(old[j]); if (at >= 0) break; }
+    L.order.splice(at + 1, 0, k);
+    if (wlpOwn(L0.size, k)) L.size[k] = 1; if (wlpOwn(L0.hide, k)) L.hide[k] = 1;
+  });
+  return L;
+}
+document.addEventListener("click", function (e) {
+  const btn = e.target.closest && e.target.closest("[data-wlp]"); if (!btn || !$("main").contains(btn)) return;
+  e.preventDefault(); e.stopPropagation();
+  const w = btn.dataset.wlp, p = page, b = btn.closest(".wlp-b"), g = $("main").querySelector(":scope > .wlp-grid");
+  if (w === "edit") { wlpEdit = p; wlpChanged = false; wlpApply(p); return; }
+  if (w === "done" && !wlpChanged) { wlpEdit = ""; wlpApply(p); return; }   // (검토) 안 바꿨으면 저장 안 함
+  if (w === "done") { wlpEdit = ""; wlpChanged = false; const ok = !g || wlpPut(p, wlpCur(p)); wlpApply(p); toast(ok ? "배치를 이 폰에 남겼어요" : "배치를 못 남겼어요 — 다시 열면 예전 모양이에요"); return; }
+  if (w === "reset") { wlpEdit = ""; if (!wlpPut(p, null)) { wlpApply(p); return; } go(p); return; }
+  if (!b || !g) return;
+  if ((w === "up" && !b.previousElementSibling) || (w === "down" && !b.nextElementSibling)) return;   // 안 움직이면 바뀐 것 아님
+  const snap = wlpCur(p);
+  if (w === "up") g.insertBefore(b, b.previousElementSibling);
+  if (w === "down") g.insertBefore(b.nextElementSibling, b);
+  if (w === "size") b.classList.toggle("wlp-half");
+  if (w === "hide") b.classList.toggle("wlp-hide");
+  wlpChanged = true;
+  if (wlpPut(p, wlpCur(p))) wlpApply(p);
+  else { wlpPut(p, snap); go(p); }   // (검토) 못 남기면 화면도 예전으로
+}, true);
+document.addEventListener("change", function (e) {
+  const s = e.target; if (!s.dataset || !s.dataset.wlpadd || !s.value) return;
+  const g = $("main").querySelector(":scope > .wlp-grid"), b = g && Array.prototype.find.call(g.children, function (x) { return x.dataset.k === s.value; });
+  if (!b) return; b.classList.remove("wlp-hide"); g.appendChild(b); wlpChanged = true; if (wlpPut(page, wlpCur(page))) wlpApply(page);
+});
+(function () {
+  const st = document.createElement("style");
+  st.textContent = ".wlp-tool{display:flex;justify-content:flex-end;margin:0 4px 6px}.wlp-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:start}" +
+    ".wlp-b{grid-column:1/-1;min-width:0}.wlp-b.wlp-half{grid-column:span 1}.wlp-hide{display:none}.wlp-editing .wlp-hide{display:block;opacity:.35}" +
+    ".wlp-bar{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 4px}.wlp-half .wlp-bar button{flex:1 1 40%}.wlp-bar button{flex:1;min-height:44px;border:1px solid var(--line,#dde);border-radius:10px;background:var(--card,#fff);font-weight:700}" +
+    ".wlp-foot{margin-top:10px}.wlp-row{display:flex;gap:8px;margin-top:8px}.wlp-row .btn{flex:1;min-height:48px}";
+  document.head.appendChild(st);
+  const go0 = go;
+  go = async function (p) { if (p !== page) wlpEdit = ""; const r = await go0.apply(this, arguments); try { wlpApply(p); $("main").classList.toggle("wlp-editing", wlpEdit === p); } catch (_e) { /* 배치만 빠짐 */ } return r; };
+  //  (고침) 늦게 붙는 칸이 들어오면 잠깐 뒤 다시 묶어요
+  let wlpT = 0;
+  window.wlpObs = new MutationObserver(function (ms) {
+    if (!WLP_PAGES[page]) return;   // (검토) 배치가 없어도 [✎ 편집] 자리는 맞춰요
+    const loose = ms.some(function (m) { return Array.prototype.some.call(m.addedNodes, function (n) { return n.nodeType === 1 && !/(^|\s)wlp-(tool|grid|foot|b)(\s|$)/.test(n.className || ""); }); });
+    if (!loose) return;
+    clearTimeout(wlpT); wlpT = setTimeout(function () { try { wlpApply(page); } catch (_e) { /* 배치만 빠짐 */ } }, 120);
+  });
+  window.wlpObs.observe($("main"), { childList: true });
+})();
 
 skApply();   // (19-18) 테마 · 그림 · 글씨 크기 — 로그인 화면을 그리기 전에
 boot();
