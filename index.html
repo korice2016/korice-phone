@@ -192,7 +192,7 @@ details.cut-d > summary { cursor: pointer; font-size: 14px; color: var(--muted);
 <script>
 "use strict";
 //  (써니 12-12 22:26) 앱 판 번호 · 만든 날 — 업무폰 앱을 올릴 때마다 이 두 값만 고쳐요(로그인 화면 아래 · 제목 밑 두 곳이 같이 바뀌어요)
-const APP_VER = "19-46", APP_DATE = "2026-12-13";
+const APP_VER = "19-47", APP_DATE = "2026-12-14";
 try { document.getElementById("topVer").textContent = APP_VER + " · " + APP_DATE.slice(5); } catch (_e) { /* 글자만 */ }
 // ─────────────────────────────────────────────
 // 0. 작은 도우미
@@ -571,7 +571,7 @@ function slBookDef(code) {
   if (!code) return false;
   const b = (branches || []).find(function (x) { return x && x.code === code; });
   if (!b || b.agency) return false;
-  return /코(?:라이스)?\s*0?[456](\D|$)/.test(String(b.name || "") + " " + String(b.corp || ""));   // (19-38) '코라이스04' 모양도 — 예전 규칙은 '코4'만 찾아 실제 지점 이름이 하나도 안 맞았어요(처음 값이 모두 꺼짐)
+  return /코(?:라이스)?\s*0?[456](\D|$)/.test(String(b.name || "") + " " + String(b.corp || ""));   // (19-38) '코라이스04' 모양도 — 예전 규칙은 '코4'만 찾아 실제 지점 이름이 하나도 안 맞았어요(처음 값이 모두 꺼짐)
 }
 function slBookOn(code, v) { const bs = v.books && typeof v.books === "object" ? v.books : null; return bs && Object.prototype.hasOwnProperty.call(bs, code || "") ? !!bs[code || ""] : slBookDef(code || ""); }
 function slHome() {
@@ -1811,7 +1811,7 @@ function drawInbox() {
   inboxBalFill();   // (장부 18-118) 수금 초안 카드의 '지금 미수'
   if (skOn()) { ibSkWire(); skTick(); }   // (19-18) 줄 누르면 펼침 · 품목 색 띠 · 제목 줄 날짜 칩
   $("main").querySelectorAll("button[data-act]").forEach(function (b) {
-    b.addEventListener("click", function () { inboxAct(inboxRows[Number(b.dataset.i)], b.dataset.act); });
+    b.addEventListener("click", function () { if (b.dataset.act === "ibopen") { const c = b.closest(".ibc"), ln = c && c.querySelector(".ib-line"); if (c) { c.classList.add("open"); if (ln) ln.setAttribute("aria-expanded", "true"); c.scrollIntoView({ block: "nearest" }); } return; } inboxAct(inboxRows[Number(b.dataset.i)], b.dataset.act); });
   });
 }
 // ─── (19-18) 크림 테마 받은 정보함 — 색 띠 줄 목록 ───
@@ -1858,7 +1858,7 @@ function ibSkCard(r, i, inner, acts) {
     '<div class="ib-who"><div class="ib-nm">' + esc(s.nm) + '</div><div class="ib-it">' + esc(ibWhen(r.at) + (s.it ? " · " + s.it : "")) + "</div>" +
       (s.flags.length ? '<div class="ib-flag' + (s.ai ? " ai" : "") + '">' + esc(s.flags.join(" · ")) + "</div>" : "") + "</div>" +
     (s.amt ? '<div class="ib-amt">' + won(s.amt) + "</div>" : "") +
-    (q ? '<button class="btn ok ib-ok" type="button" data-act="' + q[1] + '" data-i="' + i + '">' + (q[1] === "bankok" ? "수금" : "승인") + "</button>" : "") +
+    (q ? '<button class="btn ok ib-ok" type="button" data-act="ibopen" data-i="' + i + '" title="펼쳐서 문자 · 읽은 결과를 보고 승인해요">확인</button>' : "") +   // (19-47 · 대표님 12-14) 목록의 파란 단추 = 펼쳐 보기(진짜 승인은 확인 창에서)
     '<span class="ib-tog" aria-hidden="true">▾</span></div><div class="ib-more">' + inner + "</div></div>";
 }
 function ibSkWire() {
@@ -2365,7 +2365,7 @@ function deDraw() {
       '<button class="btn ghost" type="button" id="deDiscX" style="min-height:40px" aria-label="할인 빼기">✕</button></div><div class="small" style="color:#c62828" id="deDiscMsg"></div>'
       : ui("disc") ? '<button class="btn ghost" type="button" id="deDiscAdd" style="margin-top:8px;min-height:40px">＋ 할인</button>' : "") +
     '<div class="card" style="margin-top:10px"><div class="row"><span class="grow">합계</span><b class="num"><span id="deTot"></span>원</b></div></div>' +
-    '<div class="seg" style="margin-top:8px"><button class="btn ghost" type="button" id="deBack">닫기</button><button class="btn ok" type="button" id="deNext">다음 — 확인</button></div><div class="msg err" id="deMsg"></div>');
+    '<div class="seg" style="margin-top:8px"><button class="btn ghost" type="button" id="deBack">닫기</button><button class="btn ok" type="button" id="deNext">승인</button></div><div class="msg err" id="deMsg"></div>');
   deLive();
   const root = $("sheetBg");
 
@@ -2430,7 +2430,7 @@ function deDraft(seen) {   // 지금 화면의 초안 (seen = 짐작을 사람�
   if (seen && gN) dr.guessOk = gN;
   //  (장부 18-125) 배송일 까닭 · 날짜 확인 — 폰에서 날짜를 골랐으면(옛 초안이어도) dateOk + "폰에서 날짜 고름", 확인 필요 초안을 보고 체크했으면 dateOk
   if (de.dateSet) { dr.dateOk = 1; dr.dwhy = de.date !== de.d0.date ? "폰에서 날짜 고름" : (de.dwhy || "폰에서 날짜 확인"); }
-  else { if (de.dwhy) dr.dwhy = de.dwhy; if (de.dchk) { if (seen) dr.dateOk = 1; else dr.dchk = 1; } }
+  else { if (de.dwhy) dr.dwhy = de.dwhy; if (de.dchk) dr.dchk = 1; }   // (19-47 · 써니 12-14 결정) 날짜 확인은 팀장이 날짜를 고르거나 [맞아요]를 눌렀을 때만 — [승인] 한 번으로는 안 붙어요
   if (de.d0.srv) dr.srv = 1;
   if (de.weak && !seen) dr.weak = 1;
   if (de.edited) dr.edited = me.name;
@@ -2556,6 +2556,88 @@ function pAutoTodayWire() {
   });
 }
 //  (교차검증) [켜기]를 고른 주문이 저장 · 승인된 뒤에 그 거래처를 켜요 — 이번 주문이 안 들어가면 안 켜져요
+// ─── (19-47 · 써니 12-14 '자동승인-팀장승인-즉시배우기' · 대표님 04:41~05:05) 팀장이 [승인] · [자동승인]을 누르는 순간 그 거래처가 배워요 ───
+//  · 저장 = 그 거래처 줄의 data.smsLearn = { v: 1, w: { 문자말: { c: 관리코드, at, by, byName, was? } }, shape: [{ at, by, it: { 관리코드: { q, p } } }] }
+//    — 원본 전표 · 품목은 안 건드려요. 그 거래처 안에서만(다른 거래처 · 지점으로 안 퍼짐). 서버 sms-in 이 다음 초안 · 자동승인 때 읽어요.
+//  · 말 배우기: ① 초안의 (짐작) 줄을 그대로 승인 = 그 말 → 그 품목 ② (짐작) 줄 하나를 빼고 품목 하나를 더함 = 그 말 → 더한 품목
+//    ③ 초안이 못 알아본 말이 하나뿐이고 품목 하나를 더함 = 그 말 → 더한 품목. 애매하면(둘 이상) 배우지 않아요(틀리게 배우는 것보다 나음).
+//  · 같은 말을 다르게 고치면 최근 것이 이기고 예전 것은 was 에 남겨 다음 확인 창에 '예전엔 ○○로 배웠어요' 한 줄.
+//  · 모양 기억: [자동승인]을 누른 주문의 품목 · 수량 · 단가 — 장부 ao21ShapeOk 가 이 안이면 평소 견주기를 건너뛰어요(최근 10개).
+//  · 스위치 = 장부 환경설정 추가 기능 'smsLearn'(없으면 켜진 것으로 — 지금 배포된 장부에는 칸이 없어서)
+function pLearnOn() { return !(settings && settings.features && settings.features.smsLearn === false); }
+function pLearnWords(st) {
+  const d0 = st.d0 || {}, a = d0.items || [], b = st.items || [], out = {};
+  if (String(d0.cust || "") !== String(st.cust || "")) return out;   // (Fable 검수) 수정 화면에서 거래처를 바꿨으면 말은 안 배워요(원래 거래처의 짐작이라)
+  const codeOf = function (it) { return String((it && it.code) || "").trim(); };
+  const bc = {}; b.forEach(function (it) { const k = codeOf(it); if (k) bc[k] = 1; });
+  const ac = {}; a.forEach(function (it) { const k = codeOf(it); if (k) ac[k] = 1; });
+  const added = Object.keys(bc).filter(function (k) { return !ac[k]; });
+  const kept = a.filter(function (it) { return it && it.g && it.w && bc[codeOf(it)]; });
+  const bad = {};
+  kept.forEach(function (it) { const k = String(it.w), c = codeOf(it); if (out[k] && out[k].c !== c) bad[k] = 1; out[k] = { c: c, k1: 1 }; });   // ① 짐작이 맞았어요 — 처음엔 '한 번 더 확인', 같은 것을 또 승인하면 확실 (Fable 검수)
+  Object.keys(bad).forEach(function (k) { delete out[k]; });   // 같은 말이 두 품목에 걸렸으면 안 배워요
+  const gone = a.filter(function (it) { return it && it.w && !bc[codeOf(it)]; });   // (교차검증) 배운 말로 읽힌 줄(짐작 아님)을 빼고 고쳐도 다시 배워요 — 잘못 배운 것을 팀장이 바로잡을 수 있게
+  const unk = Array.isArray(d0.unk) ? d0.unk.filter(function (w) { return typeof w === "string" && w.trim(); }) : [];
+  if (added.length === 1) {
+    // ② ③ 은 짐작으로 이은 것(s) — 다음 문자에서도 (짐작)으로 보이고, 팀장이 한 번 더 그대로 승인하면(①) 그때 확실해져요 (교차검증)
+    if (gone.length === 1 && !unk.length) out[String(gone[0].w)] = { c: added[0], s: 1 };   // ②
+    else if (!gone.length && unk.length === 1) out[unk[0].trim()] = { c: added[0], s: 1 };   // ③
+  }
+  Object.keys(out).forEach(function (w) { if (w.length > 20 || w.length < 1) delete out[w]; });
+  return out;
+}
+function pLearnWas(st) {
+  const L = st && st.c && st.c.smsLearn, w = L && L.w;
+  if (!w || !pLearnOn()) return "";
+  const nm = function (code) { const p = (st.prods || []).find(function (x) { return String(x.code).trim() === String(code).trim(); }); return p ? p.name : code; };
+  const lines = ((st.d0 && st.d0.items) || []).filter(function (it) { return it && it.w && w[it.w] && w[it.w].was && w[it.w].was !== w[it.w].c; })
+    .map(function (it) { return "'" + esc(it.w) + "' — 예전엔 " + esc(nm(w[it.w].was)) + "(으)로 배웠어요"; });
+  return lines.length ? '<p class="small" style="color:#a15c00">⚠ ' + lines.join("<br>⚠ ") + "</p>" : "";
+}
+async function pCustPatch(book, name, fn) {   // 서버의 지금 거래처 줄을 읽어 fn(data) 로 바꾼 칸만 — 읽은 뒤 장부가 고쳤으면 한 번 더(pAutoSet 과 같은 길)
+  const key = (book !== "" && book != null ? book + "|" : "") + name;
+  for (let k = 0; k < 2; k++) {
+    const rows = (await api("/rest/v1/customers?select=name,data,updated_at&deleted=eq.false&name=eq." + pEnc(key))) || [];
+    if (!rows.length || !rows[0].data) throw new Error("거래처를 찾지 못했어요.");
+    const d = Object.assign({}, rows[0].data);
+    if (fn(d) === false) return null;
+    const got = await api("/rest/v1/customers?name=eq." + pEnc(key) + "&deleted=eq.false&updated_at=eq." + pEnc(rows[0].updated_at), { method: "PATCH", headers: { Prefer: "return=representation" }, body: { data: d } });
+    if (Array.isArray(got) && got.length) { custAll = null; return d; }
+  }
+  throw new Error("그 사이 장부에서 이 거래처를 고쳤어요.");
+}
+async function pLearnAfter(st, dr) {
+  if (!st || st.learnDone || !pLearnOn() || !st.c || st.book == null || !canAll()) return;
+  st.learnDone = true;
+  const words = pLearnWords(st), shape = !!st.shapeOn, wn = Object.keys(words).length;
+  if (!wn && !shape) return;
+  const now = new Date().toISOString(), by = (me && me.login_id) || "", byName = (me && me.name) || "";
+  try {
+    const d = await pCustPatch(st.book, st.cust, function (x) {
+      const L = x.smsLearn && typeof x.smsLearn === "object" ? Object.assign({}, x.smsLearn) : {};
+      L.v = 1;
+      const w = Object.assign({}, L.w && typeof L.w === "object" ? L.w : {});
+      Object.keys(words).forEach(function (k) {
+        const old = w[k] && w[k].c, nc = words[k].c, rec = { c: nc, at: now, by: by, byName: byName };
+        if (words[k].s ? !(old === nc && !w[k].s) : words[k].k1 ? old !== nc : false) rec.s = 1;   // 처음 배우는 것은 '한 번 더 확인' · 같은 것을 다시 승인하면 확실
+        if (old && old !== nc) rec.was = old; else if (w[k] && w[k].was) rec.was = w[k].was;
+        w[k] = rec;
+      });
+      const keys = Object.keys(w).sort(function (a, b) { return String(w[b].at || "").localeCompare(String(w[a].at || "")); });
+      keys.slice(200).forEach(function (k) { delete w[k]; });   // 거래처마다 200말까지(오래된 것부터 빠져요)
+      L.w = w;
+      if (shape) {
+        const it = {};
+        ((dr && dr.items) || st.items || []).forEach(function (x) { const k = String((x && x.code) || "").trim(); if (!k) return; const o = it[k] || { q: 0, p: pNum(x.price) }; o.q += pNum(x.qty); it[k] = o; });
+        if (Object.keys(it).length) L.shape = [{ at: now, by: by, byName: byName, it: it }].concat(Array.isArray(L.shape) ? L.shape : []).slice(0, 10);
+      }
+      L.at = now;
+      x.smsLearn = L;
+    });
+    if (d && st.c) st.c.smsLearn = d.smsLearn;
+    if (wn) toast("📚 " + st.cust + " — " + Object.keys(words).map(function (k) { return "'" + k + "'"; }).join(" · ") + " 을(를) 배웠어요");
+  } catch (e) { toast("이번 주문은 들어갔지만 배우기는 못 했어요 — " + e.message); }
+}
 async function pAutoAfter(st) {
   if (!st || !st.autoOn) return;
   st.autoOn = false;
@@ -2659,7 +2741,7 @@ async function pPayAfter(st, book, cust) {
 }
 function deConfirm() {
   const r = de.r, total = deTotal(), why = pDirectWhy(de.c, de.date);
-  const isSms = !de.po && !!r && r.kind === "sms", goLab = why ? (de.po ? "초안 보내기" : isSms ? "확인" : "승인") : isSms ? "확인" : "저장";   // (장부 19-21) 문자 주문 확인 화면 = [닫기] [확인] [자동승인]
+  const isSms = !de.po && !!r && r.kind === "sms", goLab = why ? (de.po ? "초안 보내기" : "승인") : isSms ? "승인" : "저장";   // (19-47 · 대표님 12-14) 확인 창의 단추 = [수정] [승인] [자동승인]   // (장부 19-21) 문자 주문 확인 화면 = [닫기] [확인] [자동승인]
   //   번호만으로 거래처가 한 곳으로 안 정해지는 문자(같은 번호 여러 곳 · 이름으로만 찾음 · 지난번 고른 기억)는 켜도 저절로 안 들어가서 단추를 안 보여요 (교차검증)
   const dq = de.d0 || {};
   const canAuto = isSms && pAutoOn() && pAutoBoss() && !!de.c && de.book != null && !de.c.linkBook && !de.c.headLink && de.c.group !== "입고처" && (pAutoCustOn(de.c) || !(pNum(dq.cands) > 1 || dq.ncust || dq.mcust));
@@ -2670,6 +2752,7 @@ function deConfirm() {
     : (de.c.linkBook || de.c.headLink) ? "지점 연결 거래처는 자동승인을 하지 않아요" : de.c.group === "입고처" ? "입고처는 자동승인을 하지 않아요"
     : "이 문자는 번호만으로 거래처가 한 곳으로 정해지지 않아요(같은 번호 여러 곳 · 이름으로 찾음 · 지난번 고른 기억) — 한 번 저장하면 다음부터 정해져요";
   const gN = de.items.filter(function (it) { return it.g; }).length, need = gN > 0 || de.miss > 0 || de.weak || (de.dchk && !de.dateSet);   // (장부 18-125) 배송일 확인도
+  const autoBlock = isSms && (gN > 0 || de.miss > 0 || de.weak);   // (교차검증) 짐작 · 못 읽은 말 · 단가 확인이 남은 주문은 모양으로 기억하지 않아요 — [승인]하면 말을 배우고, 다음 문자부터 [자동승인]
   const past = !de.dateSet && /^\d{4}-\d{2}-\d{2}$/.test(de.date) && de.date < todayStr();   // (장부 19-00) 며칠 지난 초안 — 장부처럼 날짜를 골라야 넘어가요 (Fable 검수)
   const lim = pNum(de.c && de.c.creditLimit), after = de.bal == null || why ? null : de.bal + total;   // 바로 저장이 아니면 결제방법은 장부에서 정해요 — 미수를 미리 더해 보이지 않아요
   sheetSet("<h2>이대로 저장할까요?</h2>" +
@@ -2679,13 +2762,14 @@ function deConfirm() {
       '<div class="row small"><span class="grow">지금 미수</span><span class="num">' + (de.bal == null ? "—" : pMinus(de.bal) + "원") + "</span></div>" +
       '<div class="row"><span class="grow">저장 뒤 미수</span><b class="num">' + (why ? "— (장부에서 정해요)" : after == null ? "—" : pMinus(after) + "원") + "</b></div>" +
       (lim > 0 && after != null && after > lim ? '<div class="small" style="color:#c62828">⚠ 여신한도 ' + won(lim) + "원을 " + won(after - lim) + "원 넘어요</div>" : "") + "</div>" +
-    (need ? '<label class="tog" style="color:#c62828"><input type="checkbox" id="dcSeen"> 문자와 견줘 봤어요' + (gN ? " · 짐작 " + gN + "개" : "") + (de.miss ? " · 못 읽은 말 " + de.miss + "개" : "") + (de.weak ? " · 단가 확인(지난 가격을 다 못 읽음)" : "") + (de.dchk && !de.dateSet ? " · 배송일(" + esc(de.dwhy) + ")" : "") + "</label>" : "") +
+    (need ? '<p class="small" style="color:#c62828">⚠ 문자와 한 번 더 견줘 주세요' + (gN ? " · 짐작 " + gN + "개" : "") + (de.miss ? " · 못 읽은 말 " + de.miss + "개" : "") + (de.weak ? " · 단가 확인(지난 가격을 다 못 읽음)" : "") + "</p>" : "") + pLearnWas(de) +
     (why ? '<p class="small" style="color:#c62828">이 주문은 폰에서 바로 저장하지 않고 승인 표시만 해요 — 장부 컴퓨터가 켜지면 전표가 돼요.<br>까닭: ' + esc(why) + "</p>" : '<p class="small muted">저장하면 매출 전표(외상)가 바로 장부에 들어가요. 컴퓨터가 꺼져 있어도 돼요.</p>') +
     (past ? '<p class="small" style="color:#c62828">⚠ 배송일 ' + esc(de.date.slice(5)) + " 이 이미 지났어요 — 날짜를 정해 주세요.</p>" +
       '<div class="seg"><button class="btn" type="button" id="dcToday">오늘(' + esc(todayStr().slice(5)) + ')로 바꾸기</button><button class="btn ghost" type="button" id="dcKeep">' + esc(de.date.slice(5)) + " 그대로 쓰기</button></div>" : "") +
+    (isSms && de.dchk && !de.dateSet && !past ? '<p class="small" style="color:#c62828">⚠ 배송일 ' + esc(de.date.slice(5)) + " 을 확인해 주세요" + (de.dwhy ? "(" + esc(de.dwhy) + ")" : "") + '</p><div class="seg"><button class="btn" type="button" id="dcDateOk">배송일 ' + esc(de.date.slice(5)) + ' 맞아요</button></div>' : "") +
     '<div id="dcAsk"></div>' +
-    '<div class="seg"><button class="btn ghost" type="button" id="dcBack">' + (de.fromOk ? "닫기" : "돌아가기") + '</button><button class="btn ok" type="button" id="dcGo">' + goLab + "</button>" +
-      (canAuto ? '<button class="btn" type="button" id="dcAuto" style="background:#c62828;border-color:#a11919;color:#fff" title="이번 주문을 확인하고, 이 거래처는 앞으로 특이사항이 없으면 저절로 전표가 되게 해요">자동승인</button>' : "") + '</div>' +
+    '<div class="seg"><button class="btn ghost" type="button" id="dcBack">' + (de.po ? "돌아가기" : "수정") + '</button><button class="btn ok" type="button" id="dcGo">' + goLab + "</button>" +
+      (canAuto && autoBlock ? '<span class="tiny muted" style="align-self:center">🤖 짐작 · 못 읽은 말이 있어 이번엔 [승인]만 — 배운 뒤 다음 문자부터 [자동승인]</span>' : "") + (canAuto && !autoBlock ? '<button class="btn" type="button" id="dcAuto" style="background:#c62828;border-color:#a11919;color:#fff" title="이번 주문을 확인하고, 이 거래처는 앞으로 특이사항이 없으면 저절로 전표가 되게 해요">자동승인</button>' : "") + '</div>' +
     (noAuto ? '<p class="tiny muted" style="margin-top:4px">🤖 [자동승인] 단추가 없는 까닭: ' + esc(noAuto) + "</p>" : "") + '<div class="msg err" id="dcMsg"></div>');
   //  (장부 19-21) [자동승인] = 이번 주문 확인 + 이 거래처는 앞으로 저절로. 처음 켤 때 한 번 물어요([켜기] Enter · [이번만 확인])
   //   (교차검증) [켜기]를 골라도 거래처는 '이번 주문이 저장 · 승인된 뒤'에 켜져요(de.autoOn → pAutoAfter). 누르는 동안 단추는 잠겨요
@@ -2693,11 +2777,11 @@ function deConfirm() {
     const st = de;
     const go = function (on) {
       st.autoOn = !!on;
+      st.shapeOn = true;   // (19-47) [자동승인] = 이 주문 모양을 그 거래처 기억에 더해요
       const a = $("dcAsk");
       if (a) a.innerHTML = on ? '<div class="small" style="color:#c62828;margin-bottom:6px">🤖 이번 주문이 들어가면 ' + esc(st.cust) + " 자동승인을 켜요.</div>" : "";
       if ($("dcGo")) $("dcGo").click();
     };
-    if ($("dcSeen") && !$("dcSeen").checked) { $("dcMsg").textContent = "먼저 문자와 견줘 보고 위 칸에 체크해 주세요."; return; }
     $("dcMsg").textContent = "";
     if (pAutoCustOn(de.c)) { go(false); return; }   // 이미 켠 거래처(끊긴 초안을 다시 [자동승인]) — 이번 주문만 확인
     $("dcAsk").innerHTML = '<div class="card" style="border:2px solid #c62828"><b>앞으로 ' + esc(de.cust) + " 문자 주문은 특이사항이 없으면 저절로 전표가 돼요. 켤까요?</b>" +
@@ -2708,10 +2792,11 @@ function deConfirm() {
     $("dcAutoOnce").addEventListener("click", function () { if (de === st) go(false); });
     $("dcAsk").scrollIntoView({ block: "nearest" });
   });
-  $("dcBack").addEventListener("click", function () { if (de.fromOk) { closeSheet(); return; } if (de.po && de.poKeep) { de.items = de.poKeep; de.poKeep = null; } deDraw(); });   // (장부 19-04) 수량을 안 넣은 품목도 다시
+  $("dcBack").addEventListener("click", function () { de.fromOk = false; de.shapeOn = false; de.autoOn = false; if (de.po && de.poKeep) { de.items = de.poKeep; de.poKeep = null; } deDraw(); });   // (장부 19-04) 수량을 안 넣은 품목도 다시
+  if ($("dcDateOk")) $("dcDateOk").addEventListener("click", function () { de.dateSet = true; de.autoOn = false; de.shapeOn = false; deConfirm(); });   // (19-47) 날짜를 바꾸려면 [수정]
   if (past) {   // (장부 19-00) 막다른 길이 없게 — 오늘로 바꾸거나, 그 날짜를 사람이 정한 것으로 (안티그래비티 검토)
-    $("dcToday").addEventListener("click", function () { de.date = todayStr(); de.edited = true; de.dateSet = true; deConfirm(); });
-    $("dcKeep").addEventListener("click", function () { de.dateSet = true; deConfirm(); });
+    $("dcToday").addEventListener("click", function () { de.autoOn = false; de.shapeOn = false; de.date = todayStr(); de.edited = true; de.dateSet = true; deConfirm(); });
+    $("dcKeep").addEventListener("click", function () { de.autoOn = false; de.shapeOn = false; de.dateSet = true; deConfirm(); });
   }
   let force = false;
   $("dcGo").addEventListener("click", async function () {
@@ -2719,21 +2804,22 @@ function deConfirm() {
     const st = de;   // (장부 19-04) 기다리는 사이 다른 초안 · 전화주문을 열어도 이 창의 것으로 (코덱스 검토)
     if (!de.dateSet && /^\d{4}-\d{2}-\d{2}$/.test(de.date) && de.date < todayStr()) {   // 누른 순간에 다시 봐요(화면을 연 채 자정이 지나도) (코덱스 검토)
       if (!past) { deConfirm(); return; }
+      st.autoOn = false; st.shapeOn = false; { const a = $("dcAsk"); if (a) a.innerHTML = ""; }   // (Fable 검수) 막히면 [자동승인] 표시도 풀어요
       say("배송일 " + de.date.slice(5) + " 이 이미 지났어요 — 위에서 [오늘로 바꾸기] 또는 [그대로 쓰기]를 눌러 주세요."); return;
     }
-    if (need && !$("dcSeen").checked) { say((gN || de.miss ? "짐작한 품목 · 못 읽은 말이 있어요" : de.weak ? "단가를 한 번 봐 주세요" : "배송일을 한 번 봐 주세요") + " — 문자와 견줘 보고 체크해 주세요."); return; }
+    if (isSms && de.dchk && !de.dateSet) { st.autoOn = false; st.shapeOn = false; { const a = $("dcAsk"); if (a) a.innerHTML = ""; } say("배송일을 확인해 주세요 — 위 [배송일 맞아요] 또는 [수정]에서 날짜를 골라요."); return; }   // (19-47) 습관적인 [승인]으로 틀린 배송일이 통과하지 않게
     const dr = deDraft(need);
     const sync = function () { const off = !!btn.disabled; ["dcAuto", "dcAutoOn", "dcAutoOnce"].forEach(function (id) { const b = $(id); if (b) b.disabled = off; }); };   // (장부 19-21 교차검증) 누르는 동안 [자동승인] 쪽 단추도 같이 잠가요
     btn.disabled = true; sync();
     try {
       if (!(await pDupGate(r, dr, btn, goLab))) return;   // (장부 18-125) 같은 날 이 거래처 전표가 있으면 한 번 더 묻기
       if (why && st.po) { if (await poSendDraft(st, dr)) { closeSheet(); go("inbox"); } else { btn.disabled = false; } return; }   // (장부 19-04) 전화주문은 매출 초안으로(장부가 넣어요) — 보내기에 실패하면 창을 그대로 둬요
-      if (why) { closeSheet(); if ((await smsApprove(r, dr, false, dePickOf(st))) === true) await pAutoAfter(st); return; }   // (장부 19-21) 승인 표시가 된 뒤에 [켜기]
+      if (why) { closeSheet(); if ((await smsApprove(r, dr, false, dePickOf(st))) === true) { await pAutoAfter(st); await pLearnAfter(st, dr); } return; }   // (장부 19-21) 승인 표시가 된 뒤에 [켜기]
       //  (장부 19-11) 마지막 방어 — 바로 저장하는 전표에 단가 0 줄이 있으면 안 넣어요(어느 길로 왔든) (두 직원 검토)
       { const z = (dr.items || []).filter(function (it) { return !(pNum(it.price) > 0); }); if (z.length) { say(z.map(function (it) { return it.name; }).join(", ") + " — 단가를 넣어 주세요([돌아가기]로 고쳐요)."); btn.disabled = false; return; } }
       const res = st.po ? await poSave(st, st.c, dr) : await deSave(r, st.c, dr, force, st);
       if (res === "ask") { force = true; say("다른 곳(장부 · 다른 폰)에서 이 문자를 넣는 중일 수 있어요. 잠깐 뒤 [새로]를 눌러 보고, 그대로 남아 있으면 [저장]을 한 번 더 눌러 주세요."); btn.disabled = false; return; }
-      closeSheet(); await pAutoAfter(st); go("inbox");   // (장부 19-21) 전표가 들어간 뒤에 [켜기]
+      closeSheet(); await pAutoAfter(st); if (!st.po) await pLearnAfter(st, dr); go("inbox");   // (장부 19-21) 전표가 들어간 뒤에 [켜기]
     } catch (e) { say(e.message); btn.disabled = false; }
     finally { sync(); }
   });
