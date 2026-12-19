@@ -788,6 +788,32 @@ function hmLocal(iso) { return hm(iso); }
 function mdhm(iso) { const k = kstOf(iso); return k ? k.mo + "-" + k.d + (k.h ? " " + k.h + ":" + k.mi : "") : ""; }
 function loadLocal(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
 function saveLocal(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+// ─── (20-01 · 써니 12-19 '측정만-승인속도') 속도 기록 — 이 폰에만, 보이지 않게 ───
+//  · 받은 정보함 단추 · 확인 창 [승인] · 수금 저장을 누른 순간부터 서버와 주고받은 것을 차례로 적어요: 무엇(표 이름 · 함수 이름만) · 몇 ms.
+//    거래처 이름 · 금액 · 문자 · 주소의 뒤 조건(?...)은 안 남겨요. 4초 동안 더 주고받지 않으면 한 번으로 묶어 저장(최근 30번).
+//  · 보기 = 내 이름(▾) 창 맨 아래 [속도 기록] — 표 · [빈 왕복 재기] · [글로 복사] · [지우기]. 전표 · 장부 자료는 안 건드려요.
+const SP_KEY = "korice-phone.speed.v1";
+let sp = null, spTimer = 0;
+function spNow() { return (window.performance && performance.now) ? performance.now() : Date.now(); }
+function spNet() { const c = navigator.connection; return c ? String(c.type || "") + (c.effectiveType ? " " + c.effectiveType : "") : ""; }
+function spStart(name) { spFinish(); sp = { name: String(name || "").slice(0, 30), t0: spNow(), at: new Date().toISOString(), net: spNet(), steps: [], close: null }; spBump(); }
+function spNote(k, ms, st) { if (!sp) return; sp.steps.push({ k: String(k).slice(0, 40), s: Math.max(0, Math.round(spNow() - sp.t0 - ms)), ms: Math.round(ms), st: st || 0 }); spBump(); }
+function spMark(k) { if (sp && k === "close" && sp.close == null) { sp.close = Math.round(spNow() - sp.t0); spBump(); } }
+function spBump() { clearTimeout(spTimer); spTimer = setTimeout(spFinish, 4000); }
+function spFinish() {
+  clearTimeout(spTimer);
+  if (!sp) return;
+  const r = sp; sp = null;
+  if (!r.steps.length) return;
+  r.total = r.steps.reduce(function (a, x) { return Math.max(a, x.s + x.ms); }, 0);
+  delete r.t0;
+  const L = loadLocal(SP_KEY, []);
+  saveLocal(SP_KEY, [r].concat(Array.isArray(L) ? L : []).slice(0, 30));
+}
+function spLabel(method, path) {   // 표 이름 · 함수 이름만(뒤 조건은 버려요)
+  const p = String(path || "").split("?")[0].replace(/^\/rest\/v1\//, "").replace(/^\/auth\/v1\//, "auth/");
+  return String(method || "GET") + " " + p;
+}
 function toast(text) {
   const t = document.createElement("div");
   t.className = "toast"; t.textContent = text; document.body.appendChild(t);
@@ -1191,9 +1217,11 @@ async function api(path, opt) {
   const headers = Object.assign({ apikey: conn.key, "Content-Type": "application/json" }, opt.headers || {});
   headers.Authorization = "Bearer " + (sess && !opt.noAuth ? sess.access : conn.key);
   let res;
+  const spT = spNow();   // (20-01 속도 기록) 이 한 번 주고받는 데 걸린 시간
   try { res = await fetch(conn.url.replace(/\/+$/, "") + path, { method: opt.method || "GET", headers: headers, body: opt.body === undefined ? undefined : JSON.stringify(opt.body) }); }
-  catch (e) { const er = new Error("서버에 연결하지 못했어요. 인터넷을 확인해 주세요."); er.offline = true; throw er; }
+  catch (e) { spNote(spLabel(opt.method, path) + " (끊김)", spNow() - spT, -1); const er = new Error("서버에 연결하지 못했어요. 인터넷을 확인해 주세요."); er.offline = true; throw er; }
   const text = await res.text();
+  spNote(spLabel(opt.method, path), spNow() - spT, res.status);
   let data = null;
   try { data = text ? JSON.parse(text) : null; } catch (e) { data = text; }
   if (!res.ok) {
@@ -1411,7 +1439,7 @@ function sfbPlace(sh) {
 }
 //  (20-01 · 써니 답47 8번) 창 맨 아래 붙박이 [닫기] 한 줄 — 길게 내려도 늘 보여요(위에는 [💬]만). 누르는 처리는 그 창이 id 로 달아요
 function sheetFoot(id) { return '<div class="sheet-foot"><button type="button" class="btn ghost wide" id="' + id + '">닫기</button></div>'; }
-function closeSheet() { rg = null; fbLayerDrop(); if ($("sheetBg")) { $("sheetRoot").innerHTML = ""; if (history.state && history.state.sheet) history.back(); } }
+function closeSheet() { spMark("close"); rg = null; fbLayerDrop(); if ($("sheetBg")) { $("sheetRoot").innerHTML = ""; if (history.state && history.state.sheet) history.back(); } }
 window.addEventListener("popstate", function () {
   if (fbPopSkip) { fbPopSkip = false; return; }   // (교차검증) 층을 닫으며 우리가 부른 뒤로 — 아래 창은 그대로
   if ($("fbLayer")) { fbLayerDrop(); return; }   // (12-15) 폰 뒤로 = 피드백 층만 닫고 아래 창은 그대로
@@ -1455,9 +1483,53 @@ function openMe() {
   { const seg = $("meOut").closest(".seg");
     if (seg) {
       { const old = $("meVer"); if (old) old.remove(); }
-      seg.insertAdjacentHTML("afterend", '<div class="tiny muted" id="meVer" style="margin-top:8px;text-align:center">앱 판 ' + esc(APP_VER) + ' · ' + esc(APP_DATE) + ' <button type="button" class="chip me50-v" id="meVerChk">새 판 확인</button></div>');   // (19-50 ⑤) 다른 설정 단추처럼 낮게
+      seg.insertAdjacentHTML("afterend", '<div class="tiny muted" id="meVer" style="margin-top:8px;text-align:center">앱 판 ' + esc(APP_VER) + ' · ' + esc(APP_DATE) + ' <button type="button" class="chip me50-v" id="meSpeed">속도 기록</button> <button type="button" class="chip me50-v" id="meVerChk">새 판 확인</button></div>');   // (19-50 ⑤) 다른 설정 단추처럼 낮게
+      if ($("meSpeed")) $("meSpeed").addEventListener("click", openSpeed);   // (20-01 속도 기록)
       $("meVerChk").addEventListener("click", async function () { const b = $("meVerChk"); b.disabled = true; b.textContent = "확인 중…"; const ok = await verCheck(true); if (!b.isConnected) return; b.disabled = false; if (!ok) { b.textContent = "확인 못 했어요 - 다시"; return; } if (verNew) { verLater = ""; verPaint(); closeSheet(); } else b.textContent = "지금 판이 가장 새 판이에요 (다시 확인)"; });
     } }
+}
+//  (20-01 · 써니 12-19 '측정만-승인속도') 속도 기록 보기 — 내 이름(▾) 창 맨 아래 [속도 기록]
+let spPingLast = "";
+function spRunText(r) {
+  return [r.name, mdhm(r.at), r.net || "망 모름", r.close != null ? "창 닫힘 " + r.close + "ms" : "창 닫힘 없음", "전체 " + r.total + "ms", "서버 " + r.steps.length + "번"].join(" | ") + "\n" +
+    r.steps.map(function (x) { return "  +" + x.s + "ms  " + x.ms + "ms  " + x.k + (x.st && x.st !== 200 && x.st !== 201 && x.st !== 204 ? " (" + x.st + ")" : ""); }).join("\n");
+}
+function openSpeed() {
+  const L = loadLocal(SP_KEY, []), list = Array.isArray(L) ? L : [];
+  openSheet("<h2>속도 기록</h2>" +
+    '<div class="tiny muted">이 폰에만 저장해요. 무엇을 주고받았는지(표 이름)와 시간만 적어요.</div>' +
+    '<div class="seg" style="margin:8px 0"><button class="btn" type="button" id="spPing">빈 왕복 재기</button><button class="btn ghost" type="button" id="spCopy">글로 복사</button><button class="btn ghost" type="button" id="spClr">지우기</button></div>' +
+    '<div id="spPingOut" class="small">' + esc(spPingLast) + "</div>" +
+    (list.length ? list.map(function (r, i) {
+      return '<button class="card" type="button" data-spi="' + i + '" style="display:block;width:100%;text-align:left;margin-top:6px"><div class="row small"><b class="grow">' + esc(r.name) + '</b><span class="num">' +
+        (r.close != null ? "창 닫힘 " + r.close + "ms · " : "") + "전체 " + r.total + 'ms</span></div><div class="tiny muted">' + esc(mdhm(r.at)) + " · " + esc(r.net || "망 모름") + " · 서버 " + r.steps.length + "번</div></button>";
+    }).join("") : '<p class="small muted">아직 기록이 없어요. 받은 정보함에서 승인 · 수금 저장을 하면 저절로 적혀요.</p>') + sheetFoot("spX"));
+  $("spX").addEventListener("click", closeSheet);
+  $("spClr").addEventListener("click", function () { saveLocal(SP_KEY, []); spPingLast = ""; openSpeed(); });
+  $("spCopy").addEventListener("click", function () {
+    const txt = "업무폰 속도 기록 (앱 판 " + APP_VER + ")\n" + (spPingLast ? spPingLast + "\n" : "") + list.map(spRunText).join("\n\n");
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(function () { toast("복사했어요. 피드백이나 카톡에 붙여 넣어 주세요."); }, function () { toast("복사하지 못했어요."); });
+    else toast("이 폰에서는 복사할 수 없어요.");
+  });
+  $("spPing").addEventListener("click", async function () {
+    const b = this, out = $("spPingOut"); b.disabled = true; out.textContent = "재는 중…";
+    const one = async function (path, opt) { const t = spNow(); try { await api(path, opt); return Math.round(spNow() - t) + "ms"; } catch (e) { return "실패"; } };
+    const a1 = await one("/auth/v1/health", { noAuth: true }), a2 = await one("/auth/v1/health", { noAuth: true });
+    const r1 = await one("/rest/v1/meta?select=key&key=eq.__speed_none"), r2 = await one("/rest/v1/meta?select=key&key=eq.__speed_none");
+    spPingLast = "빈 왕복 " + mdhm(new Date().toISOString()) + " · " + (spNet() || "망 모름") + " · 서버만 " + a1 + " / " + a2 + " · 읽기(보안 규칙 지남) " + r1 + " / " + r2;
+    if (out.isConnected) { out.textContent = spPingLast; b.disabled = false; }
+  });
+  document.querySelectorAll("[data-spi]").forEach(function (el) {
+    el.addEventListener("click", function () {
+      const r = list[Number(el.dataset.spi)];
+      if (!r) return;
+      sheetSet("<h2>" + esc(r.name) + "</h2>" + '<div class="tiny muted">' + esc(mdhm(r.at)) + " · " + esc(r.net || "망 모름") + (r.close != null ? " · 창 닫힘 " + r.close + "ms" : "") + " · 전체 " + r.total + "ms</div>" +
+        '<div class="card" style="margin-top:8px">' + r.steps.map(function (x) {
+          return '<div class="row small"><span class="num" style="min-width:64px">+' + x.s + 'ms</span><span class="grow">' + esc(x.k) + (x.st && x.st >= 300 ? " (" + x.st + ")" : "") + '</span><b class="num">' + x.ms + "ms</b></div>";
+        }).join("") + "</div>" + '<div class="seg" style="margin-top:8px"><button class="btn ghost" type="button" id="spBack">목록으로</button></div>');
+      $("spBack").addEventListener("click", openSpeed);
+    });
+  });
 }
 //  (19-18) 화면 고르기 — 테마 · 그림 · 글씨 크기 (이 폰에만 기억). 바꾸면 바로 보여요
 function skSetDraw() {
@@ -2913,6 +2985,7 @@ function ibSkWire() {
   }).catch(function () { /* 색 띠만 기본색 */ });
 }
 function inboxAct(r, act) {
+  spStart("받은 정보함 " + ({ no: "반려", ordok: "초안 승인 열기", ordedit: "초안 수정 열기", bankok: "수금 창 열기", smsok: "문자 승인 열기", smsedit: "문자 수정 열기" }[act] || act));   // (20-01 속도 기록)
   if (!r) return;
   const p = (r.data && r.data.parsed) || {};
   if (act === "no") {
@@ -2933,7 +3006,7 @@ function inboxAct(r, act) {
     openSheet("<h2>이대로 승인할까요?</h2>" + smsDraftHtml(r) + (dq ? '<label class="tog" style="color:#c62828"><input type="checkbox" id="soDate"> 배송일 ' + esc(String(dr.date || "").slice(5)) + " 이 맞아요 (문자와 견줘 봤어요 - 안 누르면 장부에서 날짜를 보고 넣어요)</label>" : "") + (r.kind === "return" ? '<p class="small">승인 시 <b style="color:#c62828">반입</b> 전표는 PC장부 접속 시에 등록됩니다.</p>'   // (20-01 · 써니 12-18 점검 36번) 반품 승인 창 글 — 대표님이 정한 글 그대로 · '반입'만 빨강
       : '<p class="small">승인하면 장부에 전표로 등록돼요(장부가 꺼져 있으면 켜질 때).<br>(장부에서 따로 승인 안 해도 돼요)</p>') + '<div class="seg"><button class="btn ghost" type="button" id="soNo">취소</button><button class="btn ok" type="button" id="soYes">승인</button></div>');
     $("soNo").addEventListener("click", closeSheet);
-    $("soYes").addEventListener("click", async function () { const b = this, seenD = dq && $("soDate") && $("soDate").checked; b.disabled = true; try { if (!(await pDupGate(r, dr, b, "승인"))) return; closeSheet(); await smsApprove(r, dr, seenD); } catch (e) { toast(e.message); b.disabled = false; } });
+    $("soYes").addEventListener("click", async function () { spStart("문자 승인 [승인]"); const b = this, seenD = dq && $("soDate") && $("soDate").checked; b.disabled = true; try { if (!(await pDupGate(r, dr, b, "승인"))) return; closeSheet(); await smsApprove(r, dr, seenD); } catch (e) { toast(e.message); b.disabled = false; } });
   } else if (act === "smsedit") {
     if (!smsCanOk(r)) return;
     const dr = JSON.parse(JSON.stringify(r.data.draft));
@@ -3904,6 +3977,7 @@ function deConfirm() {
   }
   let force = false;
   $("dcGo").addEventListener("click", async function () {
+    spStart("확인 창 [" + goLab + "]");   // (20-01 속도 기록)
     const btn = this, say = function (t) { const m = $("dcMsg"); if (m) m.textContent = t; else toast(t); };
     const st = de;   // (장부 19-04) 기다리는 사이 다른 초안 · 전화주문을 열어도 이 창의 것으로 (코덱스 검토)
     if (!de.dateSet && /^\d{4}-\d{2}-\d{2}$/.test(de.date) && de.date < todayStr()) {   // 누른 순간에 다시 봐요(화면을 연 채 자정이 지나도) (코덱스 검토)
@@ -4520,6 +4594,7 @@ function pBookAcc(accs, book, old) {
 }
 //  (교차검증) [켜기]를 고른 저장이 '다른 곳에서 넣는 중' · '같은 수금이 있음' · 오류로 멈추면 [켜기]는 풀어요 — 한 번 더 눌러 저장해도 저절로 켜지지 않게(알림 글에 알려요)
 async function bkSave(st) {
+  spStart("수금 저장");   // (20-01 속도 기록)
   const drop = function () { if (st.autoOn) { st.autoOn = false; st.autoWas = true; if (bk === st && $("bkAsk")) $("bkAsk").innerHTML = ""; } };
   try { const k = await bkSave0(st); if (k !== "saved") drop(); return k; }
   catch (e) { drop(); throw e; }
