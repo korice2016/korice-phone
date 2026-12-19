@@ -764,8 +764,10 @@ h2.me50 .tiny { font-weight: 400; }
 <script>
 "use strict";
 //  (써니 12-12 22:26) 앱 판 번호 · 만든 날 — 업무폰 앱을 올릴 때마다 이 두 값만 고쳐요(로그인 화면 아래 · 제목 밑 두 곳이 같이 바뀌어요)
-const APP_VER = "20-02", APP_DATE = "2026-12-19";
-try { document.getElementById("topVer").textContent = APP_VER + " · " + APP_DATE.slice(5); } catch (_e) { /* 글자만 */ }
+const APP_VER = "20-03", APP_DATE = "2026-12-19";   // 안쪽 번호(새 판 알아보기용 — 모양 '20-03' 그대로 둘 것). 화면에는 verLabel = '20-01-B'
+//  (대표님 12-19 22:10 '뒷자리는 01로') 화면 판 이름 — 20-02 = 20-01-B · 20-03 = 20-01-C (안쪽 번호는 그대로 올라가요 · 장부 kbVerName 과 같은 규칙)
+function verLabel(v) { const m = /^(\d{1,3})-(\d{1,3})$/.exec(String(v || "")); const n = m ? +m[1] * 1000 + +m[2] : 0; return n >= 20002 && n <= 20027 ? "20-01-" + String.fromCharCode(n <= 20003 ? 66 : 63 + n - 20000) : String(v || ""); }   // 20-02 · 20-03 = 20-01-B · 20-04 = 20-01-C (대표님 22:13 한 번에)
+try { document.getElementById("topVer").textContent = verLabel(APP_VER) + " · " + APP_DATE.slice(5); } catch (_e) { /* 글자만 */ }
 // ─────────────────────────────────────────────
 // 0. 작은 도우미
 // ─────────────────────────────────────────────
@@ -1506,7 +1508,7 @@ function openMe() {
   { const seg = $("meOut").closest(".seg");
     if (seg) {
       { const old = $("meVer"); if (old) old.remove(); }
-      seg.insertAdjacentHTML("afterend", '<div class="tiny muted" id="meVer" style="margin-top:8px;text-align:center">앱 판 ' + esc(APP_VER) + ' · ' + esc(APP_DATE) + ' <button type="button" class="chip me50-v" id="meSpeed">속도 기록</button> <button type="button" class="chip me50-v" id="meVerChk">새 판 확인</button></div>');   // (19-50 ⑤) 다른 설정 단추처럼 낮게
+      seg.insertAdjacentHTML("afterend", '<div class="tiny muted" id="meVer" style="margin-top:8px;text-align:center">앱 판 ' + esc(verLabel(APP_VER)) + ' · ' + esc(APP_DATE) + ' <button type="button" class="chip me50-v" id="meSpeed">속도 기록</button> <button type="button" class="chip me50-v" id="meVerChk">새 판 확인</button></div>');   // (19-50 ⑤) 다른 설정 단추처럼 낮게
       if ($("meSpeed")) $("meSpeed").addEventListener("click", openSpeed);   // (20-01 속도 기록)
       $("meVerChk").addEventListener("click", async function () { const b = $("meVerChk"); b.disabled = true; b.textContent = "확인 중…"; const ok = await verCheck(true); if (!b.isConnected) return; b.disabled = false; if (!ok) { b.textContent = "확인 못 했어요 - 다시"; return; } if (verNew) { verLater = ""; verPaint(); closeSheet(); } else b.textContent = "지금 판이 가장 새 판이에요 (다시 확인)"; });
     } }
@@ -1530,7 +1532,7 @@ function openSpeed() {
   $("spX").addEventListener("click", closeSheet);
   $("spClr").addEventListener("click", function () { saveLocal(SP_KEY, []); spPingLast = ""; openSpeed(); });
   $("spCopy").addEventListener("click", function () {
-    const txt = "업무폰 속도 기록 (앱 판 " + APP_VER + ")\n" + (spPingLast ? spPingLast + "\n" : "") + list.map(spRunText).join("\n\n");
+    const txt = "업무폰 속도 기록 (앱 판 " + verLabel(APP_VER) + ")\n" + (spPingLast ? spPingLast + "\n" : "") + list.map(spRunText).join("\n\n");
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(function () { toast("복사했어요. 피드백이나 카톡에 붙여 넣어 주세요."); }, function () { toast("복사하지 못했어요."); });
     else toast("이 폰에서는 복사할 수 없어요.");
   });
@@ -1602,7 +1604,7 @@ function drawLogin(msg) {
     '<label class="tog"><input type="checkbox" id="lKeep"' + (pref.keep ? " checked" : "") + '> 이 폰에서 로그인 유지 - [로그아웃]을 누르기 전까지 (내 폰일 때만)</label>' +
     '<button class="btn wide" type="button" id="lGo">들어가기</button><div class="msg err" id="lMsg">' + esc(msg || "") + "</div>" +
     '<p class="tiny muted" style="margin-top:18px;font-size:11px;opacity:.55">서버를 바꿀 때만: <a href="#" id="lConn" style="color:inherit">서버 주소 다시 넣기</a></p>' +
-    '<p class="tiny muted" id="lVer" style="margin:8px 0 0;font-size:11px;opacity:.55;text-align:center">판 ' + APP_VER + ' · ' + APP_DATE + '</p>';
+    '<p class="tiny muted" id="lVer" style="margin:8px 0 0;font-size:11px;opacity:.55;text-align:center">판 ' + verLabel(APP_VER) + ' · ' + APP_DATE + '</p>';
   //  (19-18) 포근한 크림 = 그달 그림이 화면을 채우고 왼쪽 위 시간 · 날씨 카드, 가운데 로그인 상자, 아래 인사 띠 (칸 · 단추 · 순서는 그대로)
   document.body.classList.toggle("sk-login", skOn());
   $("main").innerHTML = skOn()
@@ -7840,7 +7842,7 @@ function verPaint() {
   if (!b) { b = document.createElement("div"); b.id = "verBar"; b.className = "ver-bar"; b.setAttribute("role", "status"); document.body.appendChild(b); }
   if (b.dataset.v === verNew) return;   // 이미 그 판으로 떠 있으면 다시 그리지 않아요(누르는 중인 단추가 바뀌지 않게)
   b.dataset.v = verNew;
-  b.innerHTML = '<span>새 판이 있어요 (' + esc(verNew) + ')</span><button type="button" class="x" id="verX">나중에</button><button type="button" id="verGo">지금 받기</button>';
+  b.innerHTML = '<span>새 판이 있어요 (' + esc(verLabel(verNew)) + ')</span><button type="button" class="x" id="verX">나중에</button><button type="button" id="verGo">지금 받기</button>';
   document.getElementById("verGo").addEventListener("click", verGet);
   document.getElementById("verX").addEventListener("click", function () { verLater = verNew; verPaint(); });   // 이번에 켜 둔 동안만 — 다시 켜면 또 알려요
 }
