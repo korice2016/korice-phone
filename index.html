@@ -764,7 +764,7 @@ h2.me50 .tiny { font-weight: 400; }
 <script>
 "use strict";
 //  (써니 12-12 22:26) 앱 판 번호 · 만든 날 — 업무폰 앱을 올릴 때마다 이 두 값만 고쳐요(로그인 화면 아래 · 제목 밑 두 곳이 같이 바뀌어요)
-const APP_VER = "20-03", APP_DATE = "2026-12-19";   // 안쪽 번호(새 판 알아보기용 — 모양 '20-03' 그대로 둘 것). 화면에는 verLabel = '20-01-B'
+const APP_VER = "20-04", APP_DATE = "2026-12-20";   // 안쪽 번호(새 판 알아보기용 — 모양 '20-03' 그대로 둘 것). 화면에는 verLabel = '20-01-B'
 //  (대표님 12-19 22:10 '뒷자리는 01로') 화면 판 이름 — 20-02 = 20-01-B · 20-03 = 20-01-C (안쪽 번호는 그대로 올라가요 · 장부 kbVerName 과 같은 규칙)
 function verLabel(v) { const m = /^(\d{1,3})-(\d{1,3})$/.exec(String(v || "")); const n = m ? +m[1] * 1000 + +m[2] : 0; return n >= 20002 && n <= 20027 ? "20-01-" + String.fromCharCode(n <= 20003 ? 66 : 63 + n - 20000) : String(v || ""); }   // 20-02 · 20-03 = 20-01-B · 20-04 = 20-01-C (대표님 22:13 한 번에)
 try { document.getElementById("topVer").textContent = verLabel(APP_VER) + " · " + APP_DATE.slice(5); } catch (_e) { /* 글자만 */ }
@@ -1225,6 +1225,16 @@ function sessGone(msg) {
   setTimeout(function () { if (!sess) drawLogin(msg || "로그인이 풀렸어요 - 다시 로그인해 주세요. (비밀번호를 바꿨거나 다른 곳에서 로그아웃했을 수 있어요)"); }, 0);
 }
 let apiLast = 0;
+//  (20-04 · 대표님 12-20) 전표를 '읽기만' 할 때는 서버 보기 창 slips_phone(품목 줄 원가 칸을 뺀 모양 · 매입 쪽 전표는 관리자만 — 서버 26번 SQL).
+//   창이 없으면(26번 실행 전) 예전 표를 읽어요. 고치는 길(fx40 등 읽고 다시 쓰는 곳)은 원가가 지워지지 않게 늘 원래 표.
+let pViewOk = true;
+async function apiSlipsRead(path) {
+  if (pViewOk) {
+    try { return await api(path.replace("/rest/v1/slips?", "/rest/v1/slips_phone?")); }
+    catch (e) { if (!(e && (e.status === 404 || e.code === "PGRST205" || e.code === "42P01"))) throw e; pViewOk = false; }
+  }
+  return api(path);
+}
 async function api(path, opt) {
   opt = opt || {};
   if (!conn || !conn.url) throw new Error("서버 주소가 없어요.");
@@ -1278,6 +1288,7 @@ function pOutAsk() {
   $("fqOutGo").addEventListener("click", function () { closeSheet(); out(); });
 }
 function signOut() {
+  try { pushDropOnOut(); } catch (e) { /* 그대로 */ }   // (20-04) 새 주문 알림 줄 지우기(이 폰 · 이 사람)
   //  (19-09) 이 폰만 로그아웃(scope=local) — 범위 없이 보내면 서버가 그 사람의 PC 장부 로그인까지 모두 끊어요
   if (sess) api("/auth/v1/logout?scope=local", { method: "POST" }).catch(function () {});
   sess = null; me = null; fq.list = []; fq.loaded = false; clearTimeout(fq.backTm); fq.backN = 0; try { Object.keys(pDupMemo).forEach(function (k) { delete pDupMemo[k]; }); } catch (e) {} { const b = $("fqBand"); if (b) b.remove(); }   // (20-02) 저장함 표시는 다음 사람에게 안 보이게(저장함 자료는 사람마다 따로 남아요)
@@ -1504,6 +1515,12 @@ function openMe() {
   $("meX").addEventListener("click", closeSheet);
   $("meOut").addEventListener("click", function () { closeSheet(); pOutAsk(); });
   skSetDraw();
+  //  (20-04) 새 주문 알림 켜기 · 끄기 — 팀장 · 대표만
+  if (pushCan()) { const seg0 = $("meOut").closest(".seg");
+    if (seg0) { seg0.insertAdjacentHTML("beforebegin", '<button class="btn sec2 wide" type="button" id="mePush" style="margin-top:8px">새 주문 알림 확인 중…</button>');
+      pushSubNow().then(function (sub) { const b = $("mePush"); if (!b) return; const on = !!sub && Notification.permission === "granted"; b.dataset.on = on ? "1" : ""; b.textContent = on ? "새 주문 알림 끄기 (지금 켜져 있어요)" : "새 주문 알림 켜기"; });
+      $("mePush").addEventListener("click", async function () { const b = this; b.disabled = true; try { if (b.dataset.on) { await pushOff(); } else { await pushOn(); } } finally { if (b.isConnected) closeSheet(); } });
+    } }
   //  (장부 19-49 · 5번) 맨 아래에 내 앱 판 번호 — '몇 번 판이에요?'에 바로 답할 수 있게 + [새 판 확인]
   { const seg = $("meOut").closest(".seg");
     if (seg) {
@@ -1658,7 +1675,9 @@ async function afterLogin() {
   const t = tabsFor();
   refreshInboxCount();
   go(t[0][0]);
-  fqStart().catch(function () { /* 저장함을 못 열면 예전 길 */ });   // (20-02) 빠른 승인 저장함 · 연결 데우기 · 못 보낸 것 이어서
+  fqStart().catch(function () { /* 저장함을 못 열면 예전 길 */ });
+  setTimeout(function () { pushSync().catch(function () {}); }, 3000);   // (20-04) 새 주문 알림 — 맡은 지점 새로
+  if (/[?&]go=inbox\b/.test(location.search)) { try { history.replaceState(null, "", location.pathname); } catch (e) {} if (t.some(function (x) { return x[0] === "inbox"; })) go("inbox"); }   // 알림을 눌러 열었으면 받은 정보함   // (20-02) 빠른 승인 저장함 · 연결 데우기 · 못 보낸 것 이어서
 }
 async function boot() {
   if (!conn || !conn.url) { drawConnect(); return; }
@@ -1714,7 +1733,7 @@ async function loadShip() {
     if (/^\d{4}-\d{2}-\d{2}$/.test(d) && k.charAt(k.length - 11) === "|" && d > day && d <= lastDay && e && !e.gone && Array.isArray(e.ids) && bookOk(k.slice(0, -11)) && days.indexOf(d) === -1) days.push(d);
   });
   days.sort();
-  const rows = await api("/rest/v1/slips?select=id,kind,date,data,staff_id&kind=eq." + encodeURIComponent("매출") + "&date=" + (days.length > 1 ? "in.(" + days.join(",") + ")" : "eq." + day) + "&deleted=eq.false&order=id");
+  const rows = await apiSlipsRead("/rest/v1/slips?select=id,kind,date,data,staff_id&kind=eq." + encodeURIComponent("매출") + "&date=" + (days.length > 1 ? "in.(" + days.join(",") + ")" : "eq." + day) + "&deleted=eq.false&order=id");
   let list = (rows || []).map(function (r) { return Object.assign({}, r.data, { id: r.id, kind: r.kind, date: r.date }); })
     .filter(function (s) { return bookOk(s.book || "") && !(s.link && s.link.from); });
   if (!canAll()) list = list.filter(function (s) { return s.shipUid === sess.uid || s.shipBy === me.login_id; });
@@ -2473,10 +2492,13 @@ function openReturn(st) {
     } catch (e) { $("rqMsg").textContent = phInboxErr(e); this.disabled = false; }
   });
 }
-let prodAll = null;
+let prodAll = null, prodAt = 0;   // (20-04) prodAt = 받은 때 — 10분 지나면 새로(낮에 출고가를 바꿔도 옛 단가로 안 넣게)
 async function loadProds() {
-  if (prodAll) return prodAll;
-  const rows = (await api("/rest/v1/products?select=code,data&deleted=eq.false&limit=5000")) || [];
+  if (prodAll && Date.now() - prodAt < 600000) return prodAll;
+  //  (20-04 · 대표님 12-20) 필요한 칸만 — 입고가 · 가격 기록 같은 원가는 폰에 안 받아요
+  const rows0 = (await api("/rest/v1/products?select=code,n:data->>name,s:data->>spec,u:data->>unit,sale:data->>sale,rb:data->>regBook,km:data->>kamis,g:data->>group,pr:data->price,rt:data->retail,pa:data->priceA,pb:data->priceB,pc:data->priceC,pd:data->priceD,pe:data->priceE&deleted=eq.false&limit=5000")) || [];
+  const rows = rows0.map(function (r) { return { code: r.code, data: { name: r.n, spec: r.s, unit: r.u, sale: r.sale, regBook: r.rb, kamis: r.km, group: r.g, price: r.pr, retail: r.rt, priceA: r.pa, priceB: r.pb, priceC: r.pc, priceD: r.pd, priceE: r.pe } }; });
+  prodAt = Date.now();
   prodAll = rows.map(function (r) { const d = r.data || {}; return { code: r.code, name: String(d.name || ""), spec: String(d.spec || ""), unit: String(d.unit || ""), sale: d.sale, regBook: String(d.regBook || ""), kamis: String(d.kamis || ""), group: String(d.group || ""), price: d.price, retail: d.retail, priceA: d.priceA, priceB: d.priceB, priceC: d.priceC, priceD: d.priceD, priceE: d.priceE }; })
     .filter(function (p) { return p.name && p.sale !== "판매중지" && !/^삭제/.test(p.name); });
   return prodAll;
@@ -2550,7 +2572,7 @@ async function openSaleDraft(c) {
     const b0 = this, day0 = day, memo0 = $("sdMemo").value.trim();
     b0.disabled = true; $("sdMsg").textContent = ""; $("sdForm").inert = true;   // 가격을 받는 동안 품목 · 수량 · 날짜를 못 바꾸게
     const st = { r: { id: 0, book: c.book || "", data: {} }, cust: c.name, book: c.book || "", c: null, hist: {}, bal: null, rec: null };
-    try { await deLoadCust(st); st.rec = await pBookRecent(st.book); }
+    try { const got = await Promise.all([deLoadCust(st), pBookRecent(st.book)]); st.rec = got[1]; }   // (20-04) 함께 받기
     catch (e) { if (alive()) { $("sdForm").inert = false; $("sdMsg").textContent = "거래처 · 가격을 못 불러왔어요 - " + e.message; b0.disabled = false; } return; }
     if (!alive()) return;   // 기다리는 사이 창을 닫았어요
     $("sdForm").inert = false; b0.disabled = false;
@@ -2735,7 +2757,7 @@ function inboxWhere(r) {
   const eb = pRowBook(r);
   if (d.pick && eb === String(d.pick.b)) return ph + " → " + bookName(eb) + " (" + (d.pick.by ? String(d.pick.by).slice(0, 10) + " " : "") + "고름)";
   if (d.needBook) return ph + " → ⚠ 지점 확인 필요(" + (smsCanEdit(r) ? "[직접 넣기] → 거래처 [고르기]에서 지점까지 골라요" : "두 지점을 다 보는 팀장 · 대표가 골라요") + ")";
-  return multi || (d.phoneBook != null && (d.phoneBook || "") !== eb) ? ph + " → " + bookName(eb) + (d.bookBy === "mem" ? " (기억)" : "") : ph;
+  return (multi || (d.phoneBook != null && (d.phoneBook || "") !== eb) ? ph + " → " + bookName(eb) + (d.bookBy === "mem" ? " (기억)" : "") : ph) + (d.numOther ? " · 다른 지점 폰으로 온 문자" : "");   // (20-04) 번호로 다른 지점에 들어간 문자
 }
 //  (장부 19-05) 이 줄이 실제로 들어갈 지점 — 폰에서 고른 줄은 data.pick.b(받은 정보함 줄의 장부 칸은 폰이 못 바꿔서 data 에 적어요). 장부 piRowBook 과 같은 규칙
 function pRowBook(r) {
@@ -2828,7 +2850,7 @@ function pDupFind(r, cust, date) {
   return p.then(withQ);
 }
 async function pDupFind0(r, cust, date, bk) {   // (장부 19-05) 고른 지점 장부에서 찾아요
-  const l = (await api("/rest/v1/slips?select=id,data&deleted=eq.false&kind=eq." + pEnc("매출") + "&date=eq." + date + "&data->>customer=eq." + pEnc(cust) + pBookQ(bk) + "&limit=500")) || [];
+  const l = (await apiSlipsRead("/rest/v1/slips?select=id,data&deleted=eq.false&kind=eq." + pEnc("매출") + "&date=eq." + date + "&data->>customer=eq." + pEnc(cust) + pBookQ(bk) + "&limit=500")) || [];
   const out = l.filter(function (x) { return x && x.data && String(x.data.smsId || "") !== "pi" + r.id; });
   //  (안티그래비티 검토) 아직 전표가 안 된 '승인한 문자'도 — 장부가 꺼진 아침에 같은 거래처 문자 두 통을 차례로 승인할 때
   const w = (await api("/rest/v1/phone_inbox?select=id,book,data&status=eq.wait&kind=eq.sms&data->approve=not.is.null&id=neq." + r.id + "&data->approve->draft->>cust=eq." + pEnc(cust) + "&data->approve->draft->>date=eq." + date + "&limit=500")) || [];
@@ -2853,11 +2875,84 @@ async function pDupGate(r, dr, btn, label) {   // true = 그대로 진행 / fals
   if (!box) { const seg = btn.closest(".seg") || btn.parentNode; seg.insertAdjacentHTML("beforebegin", '<div id="dupBox"></div>'); box = $("dupBox"); }
   box.innerHTML = '<div class="card" style="border:2px solid #c62828;color:#c62828"><b>⚠ 같은 날(' + esc(String(dr.date).slice(5)) + ") " + esc(dr.cust) + " 전표가 이미 " + l.length + "건 있어요</b>" +
     l.slice(0, 5).map(function (x) { const its = (x.data.items || []).filter(function (it) { return it && it.name; }); return '<div class="small">· ' + esc(x.data.no || "") + " · " + won(x.data.wait ? Number(x.data.total) || 0 : pCalc(x.data).total) + "원" + (its.length ? " · " + esc(its[0].name) + (its.length > 1 ? " 외 " + (its.length - 1) + "건" : "") : "") + (x.data.smsId ? " (문자)" : "") + "</div>"; }).join("") +
-    '<div class="small" style="margin-top:4px">같은 주문이 두 번 들어가는 것일 수 있어요. 하루에 두 번 주문한 것이면 아래 [그래도 ' + esc(label) + '] 단추를 한 번 더 눌러요.</div></div>';
+    '<div class="small" style="margin-top:4px">같은 주문이 두 번 들어가는 것일 수 있어요. 하루에 두 번 주문한 것이면 아래 [그래도 ' + esc(label) + '] 단추를 한 번 더 눌러요.</div>' +
+    //  (20-04 · 대표님 12-20) 연달아 온 추가 주문 — 앞 전표에 품목을 더해 한 장으로(명세서 뽑음 · 배송 앱으로 보냄 · 배송 끝 · 마감 · 지점 연결 전표는 안 됨 — 그때는 따로 한 장)
+    (r && r.kind === "sms" && Array.isArray(dr.items) && dr.items.length ? l.filter(function (x) { return !x.data.wait && /^\d+$/.test(String(x.id)); }).slice(0, 3).map(function (x) {
+      return '<button class="btn sec2 wide" type="button" data-mg="' + esc(String(x.id)) + '" style="margin-top:6px">' + esc(x.data.no || "앞 전표") + "에 더하기 (한 장으로)</button>"; }).join("") : "") + "</div>";
   btn.textContent = "그래도 " + label;
   btn.disabled = false;
+  box.querySelectorAll("[data-mg]").forEach(function (b) { b.addEventListener("click", function () { pMergeInto(r, dr, b.dataset.mg, b); }); });
   box.scrollIntoView({ block: "nearest" });
   return false;
+}
+//  (20-04 · 대표님 12-20) [앞 전표에 더하기] — 같은 날 · 같은 거래처 앞 전표에 이 문자 품목을 더해요(같은 품목 · 같은 단가면 수량만 더함).
+//   원래 표(slips)를 그때 줄(updated_at)로 다시 읽어 고치고, 그 사이 바뀌었으면 안 고쳐요. 재고는 장부가 맞춰요(phoneFix — 배송중 전표수정과 같은 길).
+//   안 되는 전표: 명세서를 뽑음 · 배송 앱으로 보냄 · 배송 끝 · 마감 · 지점 연결 · 매출 아님 → '따로 한 장'으로 넣어요
+//  (20-04 · Fable 검수) 이 문자로 만든 전표 — 그 문자 전표(smsId) 또는 그 문자를 '앞 전표에 더하기'로 넣은 전표(mergedSms). 따로 두 번 물어요(or 안의 json 비교 글자 모양을 피해서)
+async function pMadeBySms(id, sel) {
+  const base = "/rest/v1/slips?select=" + sel + "&deleted=eq.false&limit=1";
+  const got = await Promise.all([api(base + "&data->>smsId=eq.pi" + id), api(base + "&data->mergedSms=cs." + encodeURIComponent('["pi' + id + '"]')).catch(function () { return []; })]);
+  return (got[0] && got[0].length ? got[0] : got[1]) || [];
+}
+async function pMergeInto(r, dr, id, btn) {
+  if (btn) btn.disabled = true;
+  try {
+    const rr = await api("/rest/v1/slips?select=id,kind,date,data,updated_at,deleted&id=eq." + pEnc(id));
+    const row = Array.isArray(rr) && rr[0] ? rr[0] : null;
+    if (!row || row.deleted) { toast("그 전표가 없어졌어요 - [그래도] 단추로 따로 넣어 주세요."); return; }
+    const s0 = row.data || {}, s = Object.assign({}, s0, { id: row.id, kind: row.kind, date: row.date });
+    let why = fx40Why(s);
+    if (!why && (s0.stmtAt || (s0.stmtNo && !("stmtAt" in s0)))) why = "명세서를 이미 뽑은 전표예요";
+    if (!why && s0.shipDoneAt) why = "배송이 끝난 전표예요";
+    if (!why) { try { const sent = (await metaGet("shipSend")) || {}, e = sent[String(s0.book || "") + "|" + row.date]; if (e && !e.gone && Array.isArray(e.ids) && e.ids.map(String).indexOf(String(row.id)) >= 0) why = "배송 앱으로 보낸 전표예요"; } catch (e) { why = "배송 앱으로 보냈는지 확인하지 못했어요"; } }
+    if (!why && (row.date !== dr.date || String(s0.customer || "") !== String(dr.cust || "") || String(s0.book || "") !== String((de && de.r === r && de.book != null ? de.book : pRowBook(r)) || ""))) why = "그 사이 전표의 거래처 · 날짜 · 지점이 바뀌었어요";
+    if (!why && (String(s0.smsId || "") === "pi" + r.id || (Array.isArray(s0.mergedSms) && s0.mergedSms.indexOf("pi" + r.id) >= 0))) why = "이 문자는 이미 그 전표에 들어 있어요";
+    if (!why) { const iq = await api("/rest/v1/phone_inbox?select=status,data&id=eq." + r.id); const ir = iq && iq[0]; if (!ir || ir.status !== "wait" || (ir.data && (ir.data.done || (ir.data.approve && ir.data.approve.direct)))) why = "그 사이 다른 폰 · 장부에서 이 문자를 처리했어요"; }
+    //  (Fable 검수) 다른 길(폰 바로 저장 · 장부 F5 · 자동승인 넣기)과 같은 번호표 — 같은 문자를 두 곳이 같이 넣지 않게. 단가 0 · 짐작 · 바로 전표 꺼짐도 막아요
+    if (!why && settings && settings.phone && settings.phone.direct && settings.phone.direct.on === false) why = "'폰 승인 = 바로 전표'가 꺼져 있어요";
+    if (!why && (dr.items || []).some(function (a) { return pNum(a.qty) > 0 && !(pNum(a.price) > 0); })) why = "단가가 없는 품목이 있어요";
+    if (!why && (dr.guess || dr.miss || (dr.items || []).some(function (a) { return a && a.g; }))) why = "짐작하거나 못 읽은 말이 있어요 - 먼저 [수정]으로 확인해 주세요";
+    if (!why) {
+      const n = await rpc("next_number", { p_key: "smsok:" + r.id, p_min: 1 });
+      if (Number(n) === 1) tkMine["smsok:" + r.id] = true;
+      if (Number(n) !== 1 && !tkMine["smsok:" + r.id]) why = "다른 폰 · 장부가 이 문자를 넣는 중이에요";
+    }
+    if (!why) { const made = (await pMadeBySms(r.id, "id")); if (made[0]) why = "이 문자로 만든 전표가 이미 있어요"; }
+    if (why) { toast(why + " - 따로 한 장으로 넣어 주세요([그래도] 단추)."); return; }
+    const now = new Date().toISOString(), items = (s0.items || []).map(function (it) { return Object.assign({}, it); }), ch = [];
+    (dr.items || []).forEach(function (a) {
+      const q = pNum(a.qty), pr = pNum(a.price);
+      if (!(q > 0) || !String(a.name || "").trim()) return;
+      const same = items.find(function (it) { return String(it.code || "") === String(a.code || "") && String(it.code || "") && pNum(it.price) === pr && pNum(it.qty) > 0; });
+      if (same) same.qty = pNum(same.qty) + q;
+      else items.push({ name: a.name, spec: a.spec || "", code: a.code || "", unit: a.unit || "", qty: q, price: pr });
+      ch.push("문자 추가 " + a.name + " " + q);
+    });
+    if (!ch.length) { toast("더할 품목이 없어요."); return; }
+    const t0 = pCalc(s).total, n = Object.assign({}, s, { items: items }), t1 = pCalc(n).total;
+    const d = Object.assign({}, s0, { items: items, updatedAt: now });
+    //  (교차검증) 결제금액은 그대로 — 더한 물건 값은 아직 안 받은 돈(미수)이에요. 지점 사이 내부정산만 늘 합계
+    if (s0.payMethod === "내부정산") d.payAmount = t1;
+    if (!s0.phoneNew && !s0.phoneFix && s0.stockApplied !== false) d.phoneFix = { prev: (s0.items || []).map(function (it) { return Object.assign({}, it); }), at: now };
+    d.fieldFix = (Array.isArray(s0.fieldFix) ? s0.fieldFix : []).concat([{ at: now, by: me.name, byId: me.login_id, ch: ch, memo: "추가 문자", before: t0, after: t1 }]).slice(-20);
+    d.mergedSms = (Array.isArray(s0.mergedSms) ? s0.mergedSms : []).concat(["pi" + r.id]).slice(-20);
+    d.memo = ((String(s0.memo || "").trim() ? String(s0.memo).trim() + " · " : "") + "[추가 문자] " + String(r.raw || "").replace(/\s+/g, " ").slice(0, 60)).slice(-500);
+    const got = await api("/rest/v1/slips?id=eq." + pEnc(row.id) + "&updated_at=eq." + pEnc(row.updated_at), { method: "PATCH", headers: { Prefer: "return=representation" }, body: { data: d } });
+    if (!Array.isArray(got) || !got.length) { toast("그 사이 이 전표가 바뀌었어요 - 다시 열어 주세요."); return; }
+    let inboxOk = false;
+    try {
+      const cur = await api("/rest/v1/phone_inbox?select=data&id=eq." + r.id);
+      const data = Object.assign({}, (cur && cur[0] && cur[0].data) || {}, { done: { how: "merge", slip: row.id, no: s0.no || "", by: me.name, at: now } });
+      const ok = await api("/rest/v1/phone_inbox?id=eq." + r.id + "&status=eq.wait", { method: "PATCH", headers: { Prefer: "return=representation" }, body: { status: "ok", done_at: now, done_by: me.name + " (폰)", slip_id: row.id, note: "앞 전표 " + (s0.no || "") + "에 더함", data: data } });
+      inboxOk = Array.isArray(ok) && ok.length > 0;
+    } catch (e) { inboxOk = false; }
+    pDupForget();
+    closeSheet();
+    if (inboxOk) toast("✓ " + (s0.no || "앞 전표") + "에 더했어요 - 합계 " + won(t0) + " → " + won(t1) + "원");
+    else toast("전표에는 더했어요(" + won(t1) + "원) - 받은 정보함 표시는 못 바꿨어요. 그 문자를 다시 넣지 말고 팀장이 [반려]로 정리해 주세요.");
+    try { refreshInboxCount(); if (typeof go === "function") go("inbox"); } catch (e) { /* 그대로 */ }
+  } catch (e) { toast("더하지 못했어요 - " + e.message); }
+  finally { if (btn && btn.isConnected) btn.disabled = false; }
 }
 async function smsApprove(r, draft, dateSeen, pick) {   // dateSeen = 배송일을 사람이 봤음(확인 칸 · 날짜를 고름) · pick = (장부 19-05) 고른 지점 · 거래처
   //  (장부 18-107) 짐작 표시를 보고 승인한 것 = 사람이 확인한 것 → 표시를 떼어 장부가 저절로 넣을 수 있게(못 읽은 말 miss 는 그대로 — 장부에서 확인)
@@ -2877,7 +2972,7 @@ async function smsApprove(r, draft, dateSeen, pick) {   // dateSeen = 배송일�
   const got = await api("/rest/v1/phone_inbox?id=eq." + r.id + "&status=eq.wait&data->approve=is.null", { method: "PATCH", headers: { Prefer: "return=representation" }, body: { data: data } });
   if (Array.isArray(got) && !got.length) { toast("그 사이 다른 폰 · 장부에서 처리했어요"); go("inbox"); return false; }   // (장부 19-21) 됐는지 돌려줘요
   //  (19-05 교차검증) 승인 표시만 하는 길은 기억하지 않아요 — 장부가 전표로 넣을 때(saved) 그 지점 · 거래처로 기억해요
-  toast("승인 표시를 했어요 - 장부 컴퓨터가 켜지면 " + (pick ? bookName(pick.b) + " 장부에 " : "") + "전표로 넣어요");
+  toast("승인 표시를 했어요 - 사무실 장부에서 [🤖 자동승인 넣기]를 누르면 " + (pick ? bookName(pick.b) + " 장부에 " : "") + "전표로 들어가요");   // (20-04) 12-14부터 장부가 저절로 넣지 않아요
   go("inbox");
   return true;
 }
@@ -3194,10 +3289,12 @@ async function pCustNames(book) {
   }
   return (pNameCache[k] = out);
 }
+//  (20-04) 거래처 한 줄 + 그 거래처 전표를 함께 받아요(예전엔 하나 받고 다음 — 창 여는 시간이 줄어요)
+async function pCustAndSlips(book, name) { const r = await Promise.all([pCust(book, name), pCustSlips(book, name)]); return r; }
 async function pCustSlips(book, name) {
   const out = [];
   for (let off = 0; off < 6000; off += 1000) {
-    const rows = (await api("/rest/v1/slips?select=id,data&deleted=eq.false&data->>customer=eq." + pEnc(name) + pBookQ(book) + "&order=date.desc,id.desc&limit=1000&offset=" + off)) || [];
+    const rows = (await apiSlipsRead("/rest/v1/slips?select=id,data&deleted=eq.false&data->>customer=eq." + pEnc(name) + pBookQ(book) + "&order=date.desc,id.desc&limit=1000&offset=" + off)) || [];
     rows.forEach(function (x) { if (x.data) out.push(x.data); });
     if (rows.length < 1000) break;
   }
@@ -3241,10 +3338,15 @@ const pRecMemo = {};
 async function pBookRecent(book) {
   if (!book) return null;
   if (pRecMemo[book] && Date.now() - pRecMemo[book].t < 120000) return pRecMemo[book].m;
+  //  (20-04) 서버 함수 branch_recent_prices(26번 SQL) 가 있으면 품목마다 가장 최근 값만 받아요(수 MB → 몇 KB, 같은 규칙). 없으면 예전처럼 전표를 받아 셈
+  try {
+    const rp = await api("/rest/v1/rpc/branch_recent_prices", { method: "POST", body: { p_book: book } });
+    if (Array.isArray(rp)) { const m0 = Object.create(null); rp.forEach(function (x) { if (x && x.code) m0[String(x.code)] = { price: pNum(x.price), date: String(x.date || "") }; }); pRecMemo[book] = { t: Date.now(), m: m0 }; return m0; }
+  } catch (e) { if (!(e && (e.status === 404 || e.code === "PGRST202"))) throw e; }
   //  1,000장씩 3번(3,000장)까지 — 바쁜 지점은 1,000장이 스무 날쯤이라 장부와 값이 어긋나지 않게 (두 직원 검토)
   let rows = [];
   for (let off = 0; off < 3000; off += 1000) {
-    const part = (await api("/rest/v1/slips?select=data&deleted=eq.false&kind=eq." + pEnc("매출") + pBookQ(book) + "&order=date.desc,id.desc&limit=1000&offset=" + off)) || [];
+    const part = (await apiSlipsRead("/rest/v1/slips?select=data&deleted=eq.false&kind=eq." + pEnc("매출") + pBookQ(book) + "&order=date.desc,id.desc&limit=1000&offset=" + off)) || [];
     rows = rows.concat(part);
     if (part.length < 1000) break;
   }
@@ -3328,9 +3430,9 @@ async function deLoadCust(st) {   // (장부 19-08) st = 그 창의 초안(기�
   st = st || de;
   st.c = null; st.hist = {}; st.bal = null;
   if (!st.cust || st.book == null) return;
-  const c = await pCust(st.book, st.cust);
+  const cl = await pCustAndSlips(st.book, st.cust), c = cl[0];
   if (!c) return;
-  const list = await pCustSlips(st.book, st.cust);
+  const list = cl[1];
   st.c = c;
   st.hist = pHist(list);
   st.bal = pBalance(c, list);
@@ -3338,6 +3440,57 @@ async function deLoadCust(st) {   // (장부 19-08) st = 그 창의 초안(기�
 // ── (장부 19-08 · 대표님 12-07) 거래처 [고르기] = 지점 + 거래처를 한 번에 ──
 //  이 사람이 맡은 지점 전체의 거래처를 한 목록으로([전체] [지점…] 단추 · 줄마다 지점 표시). 거래처를 고르면 지점도 같이 정해져요.
 //  문자 초안 · 전화주문이 같은 목록을 써요. 지점이 하나뿐인 사람은 예전처럼 그 지점 거래처만(지점 표시 없음).
+//  ─── (20-04 · 대표님 12-20) 새 주문 알림 — 팀장 · 대표 폰에 "받은 정보함에 새 주문이 있어요" ───
+//   알림에는 거래처 · 금액이 안 들어가요(잠금 화면에 안 보이게). 누르면 앱이 열리고 받은 정보함으로 가요.
+//   켜면 서버 표 push_subs(28번 SQL)에 이 폰의 알림 주소 + 맡은 지점이 한 줄 남아요. 로그아웃하면 지워요.
+const PUSH_PUB = "BO2TAYd4xig7LThIr92TmdWyc-gy29w_ObUlwPYXHyfZ2FnBzpjRZ02WowfsYpE1Cn1sP_rADxBsRTGjIHVWtP4";   // 공개 열쇠(비밀 아님) — 비밀 열쇠는 서버 Secrets 에만
+function pushCan() { return !!(canAll() && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window); }
+function pushKeyBytes() { const s = PUSH_PUB.replace(/-/g, "+").replace(/_/g, "/"), b = atob(s + "===".slice((s.length + 3) % 4)), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+async function pushSubNow() { try { const reg = await navigator.serviceWorker.ready; return await reg.pushManager.getSubscription(); } catch (e) { return null; } }
+async function pushSave(sub) {   // 이 폰 줄을 서버에 — 같은 주소가 이미 있으면 내 것으로 고쳐요(맡은 지점이 바뀌었을 때)
+  const j = sub.toJSON(), row = { endpoint: j.endpoint, p256dh: j.keys && j.keys.p256dh, auth: j.keys && j.keys.auth, books: pPickBooks(), name: me.name, at: new Date().toISOString() };
+  await api("/rest/v1/push_subs?on_conflict=endpoint", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: row });
+}
+async function pushOn() {
+  if (!pushCan()) { toast("이 폰 브라우저는 알림을 못 받아요(크롬으로 설치한 앱에서 켜 주세요)."); return false; }
+  const p = await Notification.requestPermission();
+  if (p !== "granted") { toast("알림을 허락하지 않았어요 - 폰 설정 > 앱 > 크롬 > 알림에서 켤 수 있어요."); return false; }
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pushKeyBytes() });
+    try { await pushSave(sub); }
+    catch (e) {   // 다른 아이디가 이 폰에서 켰던 주소 — 새 주소로 다시
+      if (e.status === 404 || e.code === "PGRST205" || e.code === "42P01") { toast("서버에 알림 표가 아직 없어요(대표님 28번 SQL 뒤)."); return false; }
+      try { await sub.unsubscribe(); } catch (x) { /* 그대로 */ }
+      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pushKeyBytes() });
+      await pushSave(sub);
+    }
+    toast("✓ 새 주문 알림을 켰어요");
+    return true;
+  } catch (e) { toast("알림을 켜지 못했어요 - " + e.message); return false; }
+}
+async function pushOff() {
+  const sub = await pushSubNow();
+  if (sub) {
+    try { await api("/rest/v1/push_subs?endpoint=eq." + encodeURIComponent(sub.endpoint), { method: "DELETE", headers: { Prefer: "return=minimal" } }); } catch (e) { /* 서버가 다음에 끊긴 주소로 지워요 */ }
+    try { await sub.unsubscribe(); } catch (e) { /* 그대로 */ }
+  }
+  toast("새 주문 알림을 껐어요");
+}
+async function pushSync() {   // 로그인할 때 — 이미 켠 폰이면 맡은 지점 · 이름을 새로(조용히)
+  if (!pushCan() || Notification.permission !== "granted") return;
+  const sub = await pushSubNow();
+  if (sub) { try { await pushSave(sub); } catch (e) { /* 다음 로그인 때 */ } }
+}
+function pushDropOnOut() {   // 로그아웃 — 서버 줄만 지워요(폰의 허락은 그대로 — 다음 사람이 켜면 그 사람 것으로)
+  if (!sess || !("serviceWorker" in navigator)) return;
+  const tok = sess.access, url = conn && conn.url, key = conn && conn.key;
+  pushSubNow().then(function (sub) {
+    if (!sub || !url) return;
+    fetch(url.replace(/\/+$/, "") + "/rest/v1/push_subs?endpoint=eq." + encodeURIComponent(sub.endpoint), { method: "DELETE", headers: { apikey: key, Authorization: "Bearer " + tok, Prefer: "return=minimal" } }).catch(function () {});
+  }).catch(function () {});
+}
 function pPickBooks() {   // 고를 수 있는 지점 — 내가 볼 수 있고 지금도 있는 장부(본점 · 따로 장부인 지점)
   return pBooksMine().filter(function (b) { return b != null; }).map(function (b) { return String(b); }).filter(function (b, i, a) {
     return a.indexOf(b) === i && (b === "" || (branches || []).some(function (x) { return x && x.code === b && x.ownBook; }));
@@ -3409,10 +3562,11 @@ async function deSetCust(b, name) {
   //  (교차검증) 새 자료를 따로 받아 두었다가 다 받은 뒤 한 번에 바꿔요 — 기다리는 사이 초안은 예전 그대로(창을 닫았거나 다른 초안을 열었으면 아무것도 안 바꿔요)
   let c = null, list = [], prods = st.prods, rec = st.rec;
   try {
-    c = await pCust(b, name);
+    const got = await Promise.all([pCustAndSlips(b, name), moved ? loadProds() : null, moved ? pBookRecent(b) : null]);   // (20-04) 함께 받기
+    c = got[0][0];
     if (!c) throw new Error("그 거래처를 장부에서 못 찾았어요.");
-    list = await pCustSlips(b, name);
-    if (moved) { prods = (await loadProds()).filter(function (p) { return !p.regBook || p.regBook === b; }); rec = await pBookRecent(b); }   // (19-11) 새 지점의 최근매출가 표
+    list = got[0][1];
+    if (moved) { prods = got[1].filter(function (p) { return !p.regBook || p.regBook === b; }); rec = got[2]; }   // (19-11) 새 지점의 최근매출가 표
   } catch (e) {
     if (de !== st || !$("sheetBg")) return;
     toast("거래처를 그대로 뒀어요 - " + e.message);
@@ -3448,18 +3602,17 @@ async function openDraftEdit(r, toConfirm) {
   openSheet('<div class="empty">불러오는 중이에요…</div>');
   const st0 = de;
   try {
-    await deLoadCust(st0);
-    if (de !== st0 || !$("sheetBg")) return;
-    await deLoadProds(st0);
+    await Promise.all([deLoadCust(st0), deLoadProds(st0)]);   // (20-04) 함께 받기 — 서로 다른 칸을 채워요
     if (de !== st0 || !$("sheetBg")) return;   // (교차검증) 기다리는 사이 창을 닫았거나 다른 초안을 열었으면 그만
   } catch (e) { if (de !== st0 || !$("sheetBg")) return; sheetSet('<h2>불러오지 못했어요</h2><div class="msg err">' + esc(e.message) + '</div><button class="btn wide" type="button" id="deX">닫기</button>'); $("deX").addEventListener("click", closeSheet); return; }
   if (toConfirm && de.cust && de.c && de.items.length && de.items.every(function (it) { return pNum(it.price) > 0; })) { de.fromOk = true; deConfirm(); } else deDraw();   // (장부 19-21) fromOk = [승인]으로 바로 확인 화면에 옴 → 왼쪽 단추가 [닫기]   // (19-11) 단가가 빈 줄이 있으면 고치는 화면으로
 }
 async function deLoadProds(st) {
   st = st || de;
-  const all = await loadProds(), book = st.book;
-  st.prods = book == null ? [] : all.filter(function (p) { return !p.regBook || p.regBook === book; });
-  st.rec = book == null ? null : await pBookRecent(book);   // (19-11) 지점이면 최근매출가 표
+  const book = st.book;
+  const got = await Promise.all([loadProds(), book == null ? null : pBookRecent(book)]);   // (20-04) 함께 받기
+  st.prods = book == null ? [] : got[0].filter(function (p) { return !p.regBook || p.regBook === book; });
+  st.rec = book == null ? null : got[1];   // (19-11) 지점이면 최근매출가 표
 }
 //  (장부 19-08) 19-05 의 따로 있던 [지점 고르기] 단추(dePickBook)는 없앴어요 — 지점은 거래처 [고르기]에서 같이 정해요(deSetCust)
 //  초안 위 '보낸 번호 · 장부 거래처 이름' (문자 넘기는 앱은 번호만 보내요 — 연락처 이름은 못 받아요)
@@ -3680,7 +3833,7 @@ async function pAutoSet(book, name, on) {
 function pAutoLine(r) {
   const d = (r && r.data) || {};
   if (!r || r.kind !== "sms") return "";
-  if (d.approve && d.approve.auto) return '<div style="color:#c62828;font-weight:600">🤖 자동승인 - 장부 컴퓨터가 켜져 있으면 저절로 전표가 돼요</div>';
+  if (d.approve && d.approve.auto) return '<div style="color:#c62828;font-weight:600">🤖 자동승인 - 사무실 장부 [🤖 자동승인 넣기]로 전표가 돼요</div>';
   if (!d.approve && d.auto && d.auto.st === "stop") return '<div style="color:#c62828;font-weight:600">⚠ ' + esc((d.auto.why || []).join(" · ") || "특이사항이 있어요") + ' - 자동승인이 멈췄어요</div>';
   return "";
 }
@@ -3712,7 +3865,7 @@ async function pAutoTodayLoad() {
   //  저장된 전표(금액 · 품목은 전표 기준) — 못 받으면 승인본으로 보여요
   try {
     const smsRows = autoToday.filter(function (r) { return r.kind !== "bank"; });
-    const ss = smsRows.length ? (await api("/rest/v1/slips?select=id,date,data&deleted=eq.false&data->>smsId=in.(" + smsRows.map(function (r) { return "pi" + r.id; }).join(",") + ")&limit=200")) || [] : [];
+    const ss = smsRows.length ? (await apiSlipsRead("/rest/v1/slips?select=id,date,data&deleted=eq.false&data->>smsId=in.(" + smsRows.map(function (r) { return "pi" + r.id; }).join(",") + ")&limit=200")) || [] : [];
     const by = {};
     ss.forEach(function (s) { if (s && s.data && s.data.smsId) by[s.data.smsId] = s; });
     smsRows.forEach(function (r) { r._slip = by["pi" + r.id] || null; });
@@ -3721,7 +3874,7 @@ async function pAutoTodayLoad() {
   try {
     const bankRows = autoToday.filter(function (r) { return r.kind === "bank"; });
     if (bankRows.length) {
-      const bs = (await api("/rest/v1/slips?select=id,date,data&deleted=eq.false&data->>inboxId=in.(" + bankRows.map(function (r) { return r.id; }).join(",") + ")&limit=200")) || [];
+      const bs = (await apiSlipsRead("/rest/v1/slips?select=id,date,data&deleted=eq.false&data->>inboxId=in.(" + bankRows.map(function (r) { return r.id; }).join(",") + ")&limit=200")) || [];
       const byIn = {};
       bs.forEach(function (s) { if (s && s.data && s.data.inboxId != null) byIn[String(s.data.inboxId)] = s; });
       bankRows.forEach(function (r) { r._slip = byIn[String(r.id)] || null; });
@@ -3993,9 +4146,10 @@ function deConfirm() {
       '<div class="row small"><span class="grow">지금 미수</span><span class="num">' + (de.bal == null ? "—" : pMinus(de.bal) + "원") + "</span></div>" +
       '<div class="row"><span class="grow">저장 뒤 미수</span><b class="num">' + (why ? " - (장부에서 정해요)" : after == null ? "—" : pMinus(after) + "원") + "</b></div>" +
       (lim > 0 && after != null && after > lim ? '<div class="small" style="color:#c62828">⚠ 여신한도 ' + won(lim) + "원을 " + won(after - lim) + "원 넘어요</div>" : "") +
-      (payFull ? '<div class="small" style="margin-top:4px">결제: <b>' + esc(pPayText(de.c, de.book)) + "</b> - 받은 돈으로 넣어요(결제금액 = 합계)</div>" : "") + "</div>" +
+      (payFull ? '<div class="small" style="margin-top:4px">결제: <b>' + esc(pPayText(de.c, de.book)) + "</b> - 받은 돈으로 넣어요(결제금액 = 합계)</div>" : "") +
+      (!why && (pPayOf(de.c, de.book) || {}).later ? '<div class="small" style="margin-top:4px">결제: <b>외상</b> - ' + esc((pPayOf(de.c, de.book) || {}).later) + " 거래처라 받으면 따로 수금으로 넣어요</div>" : "") + "</div>" +
     (need ? '<p class="small" style="color:#c62828">⚠ 문자와 한 번 더 견줘 주세요' + (gN ? " · 짐작 " + gN + "개" : "") + (de.miss ? " · 못 읽은 말 " + de.miss + "개" : "") + (de.weak ? " · 단가 확인(지난 가격을 다 못 읽음)" : "") + "</p>" : "") + pLearnWas(de) +
-    (why ? '<p class="small" style="color:#c62828">이 주문은 폰에서 바로 저장하지 않고 승인 표시만 해요 - 장부 컴퓨터가 켜지면 전표가 돼요.<br>이유: ' + esc(why) + "</p>" : '<p class="small">저장하면 매출 전표(외상)가 바로 장부에 들어가요.<br>컴퓨터가 꺼져 있어도 돼요.</p>') +
+    (why ? '<p class="small" style="color:#c62828">이 주문은 폰에서 바로 저장하지 않고 승인 표시만 해요 - 사무실 장부에서 [🤖 자동승인 넣기]를 눌러야 전표가 돼요(책임자가 로그인하면 창이 떠요).<br>이유: ' + esc(why) + "</p>" : '<p class="small">저장하면 매출 전표(외상)가 바로 장부에 들어가요.<br>컴퓨터가 꺼져 있어도 돼요.</p>') +
     (past ? '<p class="small" style="color:#c62828">⚠ 배송일 ' + esc(de.date.slice(5)) + " 이 이미 지났어요 - 날짜를 정해 주세요.</p>" +
       '<div class="seg" style="margin-bottom:6px"><button class="btn" type="button" id="dcToday">오늘(' + esc(todayStr().slice(5)) + ')로 바꾸기</button><button class="btn ghost" type="button" id="dcKeep">' + esc(de.date.slice(5)) + " 그대로 쓰기</button></div>" : "") +
     (isSms && de.dchk && !de.dateSet && !past ? '<p class="small" style="color:#c62828">⚠ 배송일 ' + esc(de.date.slice(5)) + " 을 확인해 주세요" + (de.dwhy ? "(" + esc(de.dwhy) + ")" : "") + '</p><div class="seg" style="margin-bottom:6px"><button class="btn" type="button" id="dcDateOk">배송일 ' + esc(de.date.slice(5)) + ' 맞아요</button></div>' : "") +
@@ -4164,7 +4318,7 @@ async function deSave(r, c, dr, force, st) {
     pPickInto(data, r, pick);
     await api("/rest/v1/phone_inbox?id=eq." + r.id + "&status=eq.wait", { method: "PATCH", headers: { Prefer: "return=minimal" }, body: { status: "ok", done_at: new Date().toISOString(), done_by: me.name + " (폰)", slip_id: id, note: "전표 " + no, data: data } });
   };
-  const made = (await api("/rest/v1/slips?select=id,no:data->>no&deleted=eq.false&data->>smsId=eq.pi" + r.id + "&limit=1")) || [];
+  const made = (await pMadeBySms(r.id, "id,no:data->>no"));   // (Fable 검수) 앞 전표에 더한 문자도
   if (made[0]) { await mark(made[0].no, made[0].id); toast("이 문자로 만든 전표(" + made[0].no + ")가 이미 있어요 - 표시만 승인으로 바꿨어요"); return "made"; }
   const s = Object.assign(pSlipBase(book), { kind: "매출", date: dr.date, customer: c.name, statement: true, taxInvoice: false, taxMode: c.taxMode || "없음", discountType: dr.disc ? dr.disc.t : "퍼센트", discountValue: dr.disc ? dr.disc.v : 0, fee: 0, channel: "미분류",
     payMethod: "외상", bankId: "", payAmount: 0, payMemo: "", memo: pSmsMemo(r), items: dr.items.map(function (it) { return { name: it.name, spec: it.spec || "", code: it.code || "", unit: it.unit || "", qty: pNum(it.qty), price: pNum(it.price) }; }),
@@ -4475,6 +4629,9 @@ function pPayOf(c, book) {
   const m = c && c.payMethod === "월결제" ? "외상" : String((c && c.payMethod) || "");
   if (!m || m === "외상") return { m: "외상", full: false, bankId: "" };
   if (settings && settings.features && settings.features.fastPay === false) return null;   // 장부 스위치 '바로 저장 — 현금 · 통장 거래처도'를 끄면 예전처럼 장부 PC
+  //  (20-04 · 대표님 12-20) 현금 · 통장 거래처도 주문 순간에는 돈을 안 받았어요 — 외상(미수)으로 넣고, 돈은 배송 직원 [💵 수금] → 팀장 확인 또는 입금 문자 수금으로 따로.
+  //   (예전 20-02 는 '받은 돈'(결제금액 = 합계)으로 넣어서 나중 수금과 두 번 잡혔어요.) 장부 스위치 '현금 · 통장 거래처 주문 = 외상으로'(payLater)를 끄면 예전처럼
+  if ((m === "현금" || m === "통장") && !(settings && settings.features && settings.features.payLater === false)) return { m: "외상", full: false, bankId: "", later: m };
   if (m === "현금") return { m: "현금", full: true, bankId: "" };
   if (m === "통장" && Array.isArray(pAccsAll)) {
     const l = pAccsAll.filter(function (x) { return x && x.type === "통장" && x.state !== "해지" && x.autoBook === String(book || "") && x.code; });
@@ -4671,11 +4828,11 @@ async function poOpen(book, name) {
   Object.assign(mine, { r: { id: 0, book: book, raw: "", data: {} }, po: { cid: "po" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) }, cust: name, date: todayStr(), items: [],
     miss: 0, weak: false, c: null, hist: {}, bal: null, prods: [], edited: false, d0: {}, dchk: false, dwhy: "", dateSet: false, book: book, books: [], bookSet: false });
   try {
-    await deLoadCust(mine);
+    const got = await Promise.all([deLoadCust(mine), loadProds(), pBookRecent(book)]);   // (20-04) 함께 받기
     if (de !== mine) return;   // 불러오는 사이 다른 창을 열었어요
     if (!de.c) throw new Error("그 거래처를 장부에서 못 찾았어요.");
-    de.prods = (await loadProds()).filter(function (p) { return !p.regBook || p.regBook === book; });
-    de.rec = await pBookRecent(book);   // (19-11) 지점이면 최근매출가 표
+    de.prods = got[1].filter(function (p) { return !p.regBook || p.regBook === book; });
+    de.rec = got[2];   // (19-11) 지점이면 최근매출가 표
     if (de !== mine) return;
     let cut = 0;
     let cutBad = false;
@@ -4769,9 +4926,9 @@ async function bkLoadCust(st) {
   st = st || bk;
   st.c = null; st.bal = null;
   if (!st.cust || st.book == null) return;
-  const c = await pCust(st.book, st.cust);
+  const cl = await pCustAndSlips(st.book, st.cust), c = cl[0];
   if (!c) return;
-  const bal = pBalance(c, await pCustSlips(st.book, st.cust));
+  const bal = pBalance(c, cl[1]);
   st.c = c; st.bal = bal;
 }
 //  거래처(와 지점)를 바꿔요 — 새 거래처 · 미수를 다 받은 뒤 한 번에(창을 닫았거나 다른 줄을 열었으면 아무것도 안 바꿔요)
@@ -4787,9 +4944,10 @@ async function bkSetCust(b, name) {
   if ($("bkGo")) $("bkGo").disabled = true;
   let c = null, bal = null;
   try {
-    c = await pCust(b, name);
+    const cl = await pCustAndSlips(b, name);
+    c = cl[0];
     if (!c) throw new Error("그 거래처를 장부에서 못 찾았어요.");
-    bal = pBalance(c, await pCustSlips(b, name));
+    bal = pBalance(c, cl[1]);
   } catch (e) {
     if (st.setSeq !== seq) return;
     st.loading = false;
@@ -5269,7 +5427,7 @@ async function pDueFetch(books, key) {
   for (const b of books) {
     let off = 0;
     for (; off < 30000; off += 1000) {   // 최근 것부터 — 아주 많아 끝까지 못 받아도 최근 주문 · 앞날짜 주문은 꼭 들어와요
-      const rows = (await api("/rest/v1/slips?select=date,data&deleted=eq.false&kind=eq." + pEnc("매출") + "&date=gte." + from + pBookQ(b) + "&order=date.desc,id.desc&limit=1000&offset=" + off)) || [];
+      const rows = (await apiSlipsRead("/rest/v1/slips?select=date,data&deleted=eq.false&kind=eq." + pEnc("매출") + "&date=gte." + from + pBookQ(b) + "&order=date.desc,id.desc&limit=1000&offset=" + off)) || [];
       rows.forEach(function (r) {
         const s = r.data || {}, d = r.date || s.date;
         if (!s.customer || !d) return;
@@ -7880,6 +8038,8 @@ boot();
 // (12-02) 앱으로 설치할 수 있게 — 서비스 워커(sw.js, 아무것도 저장하지 않음). 파일로 열었을 때(file://)는 안 함.
 if ("serviceWorker" in navigator && location.protocol === "https:") {
   navigator.serviceWorker.register("sw.js").catch(function () {});
+  //  (20-04) 알림을 눌렀을 때 앱이 이미 열려 있으면 — 받은 정보함으로
+  try { navigator.serviceWorker.addEventListener("message", function (ev) { if (ev.data && ev.data.go === "inbox" && me && tabsFor().some(function (x) { return x[0] === "inbox"; })) { try { closeSheet(); } catch (e) {} go("inbox"); } }); } catch (e) { /* 그대로 */ }
 }
 </script>
 </body>
