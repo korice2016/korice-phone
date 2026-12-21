@@ -682,9 +682,9 @@ h2.me50 .tiny { font-weight: 400; }
 :root[data-hud] .ibc .ib-band { width: 30px; height: 24px; align-self: center; display: flex; align-items: center; justify-content: center; border-radius: 3px;
   background: rgba(var(--hud-rgb), .14) !important; border: 1px solid rgba(var(--hud-rgb), .75); }
 :root[data-hud] .ibc .ib-band::before { content: counter(hudib, decimal-leading-zero); font: 800 13px/1 ui-monospace, "Consolas", monospace; color: var(--hud); text-shadow: 0 0 6px rgba(var(--hud-rgb), .6); }
-:root[data-hud] .ibc[data-g="bank"] .ib-band, :root[data-hud] .ibc[data-g="collect"] .ib-band { background: var(--hud) !important; }
-:root[data-hud] .ibc[data-g="bank"] .ib-band::before, :root[data-hud] .ibc[data-g="collect"] .ib-band::before { color: var(--hud-ink); text-shadow: none; }
-:root[data-hud] .ibc[data-g="etc"] .ib-band, :root[data-hud] .ibc[data-g="memo"] .ib-band { border-style: dashed; }
+:root[data-hud] .ibc[data-g="col"] .ib-band { background: var(--hud) !important; }
+:root[data-hud] .ibc[data-g="col"] .ib-band::before { color: var(--hud-ink); text-shadow: none; }
+:root[data-hud] .ibc[data-g="chk"] .ib-band { border-style: dashed; }
 /* ③ 첫 화면 위 세 단추 — 꽉 찬 원색 대신 빛나는 테두리, 구분은 글자 앞 점 색으로만 */
 :root[data-hud] .hb-line .seg .btn[data-hb] { background: rgba(var(--hud-rgb), .10) !important; color: var(--ink) !important; border: 1px solid var(--hud) !important; border-radius: 4px; font-weight: 800;
   box-shadow: 0 0 9px rgba(var(--hud-rgb), .45), inset 0 0 10px rgba(var(--hud-rgb), .14); }
@@ -754,6 +754,19 @@ h2.me50 .tiny { font-weight: 400; }
 :root[data-hud] nav.tabs button[aria-current="page"] .ti .hico svg { filter: drop-shadow(0 0 3px rgba(var(--hud-rgb), .7)); }
 :root[data-hud] .hico-w { color: #f5bd47; }
 :root[data-hud][data-hudm="day"] main .hico-w { color: #8a5a00; } :root[data-hud][data-hudm="day"] main .card .hico-w { color: #f5bd47; }
+/* (대표님 12-21 밤) 받은 정보함 — 줄 왼쪽 끝 종류 띠(붙어 있는 띠 · 세로 글자) + 탭 색을 같게 */
+:root:not([data-hud]) .ibc .ib-band { width: 26px; border-radius: 0; display: flex; align-items: center; justify-content: center; writing-mode: vertical-rl; letter-spacing: 3px; font-size: 12px; font-weight: 700; line-height: 1; }
+:root:not([data-hud]) .ibc .ib-band.ib-k-ord { background: #2E5FB4 !important; color: #fff; }
+:root:not([data-hud]) .ibc .ib-band.ib-k-col { background: #C62828 !important; color: #fff; }
+:root:not([data-hud]) .ibc .ib-band.ib-k-chk { background: #fff !important; color: #D9730D; box-shadow: inset -2px 0 0 #E67E22; }
+:root:not([data-hud]) .ibc[data-g="chk"] { border-color: #E67E22; }
+:root[data-hud] .ibc .ib-band { font-size: 0; }
+:root #ibKinds .chip[data-k="ord"] { border-color: #2E5FB4; color: #2E5FB4; }
+:root #ibKinds .chip[data-k="col"] { border-color: #C62828; color: #C62828; }
+:root #ibKinds .chip[data-k="chk"] { border-color: #E67E22; color: #D9730D; }
+:root #ibKinds .chip[data-k="ord"][aria-pressed="true"] { background: #2E5FB4; border-color: #2E5FB4; color: #fff; }
+:root #ibKinds .chip[data-k="col"][aria-pressed="true"] { background: #C62828; border-color: #C62828; color: #fff; }
+:root #ibKinds .chip[data-k="chk"][aria-pressed="true"] { background: #E67E22; border-color: #E67E22; color: #fff; }
 </style>
 </head>
 <body>
@@ -764,7 +777,7 @@ h2.me50 .tiny { font-weight: 400; }
 <script>
 "use strict";
 //  (써니 12-12 22:26) 앱 판 번호 · 만든 날 — 업무폰 앱을 올릴 때마다 이 두 값만 고쳐요(로그인 화면 아래 · 제목 밑 두 곳이 같이 바뀌어요)
-const APP_VER = "20-06", APP_DATE = "2026-12-21";   // 안쪽 번호(새 판 알아보기용 — 모양 '20-03' 그대로 둘 것). 화면에는 verLabel = '20-01-B'
+const APP_VER = "20-07", APP_DATE = "2026-12-21";   // 안쪽 번호(새 판 알아보기용 — 모양 '20-03' 그대로 둘 것). 화면에는 verLabel = '20-01-B'
 //  (대표님 12-19 22:10 '뒷자리는 01로') 화면 판 이름 — 20-02 = 20-01-B · 20-03 = 20-01-C (안쪽 번호는 그대로 올라가요 · 장부 kbVerName 과 같은 규칙)
 function verLabel(v) { const m = /^(\d{1,3})-(\d{1,3})$/.exec(String(v || "")); const n = m ? +m[1] * 1000 + +m[2] : 0; return n >= 20002 && n <= 20027 ? "20-01-" + String.fromCharCode(n <= 20003 ? 66 : 63 + n - 20000) : String(v || ""); }   // 20-02 · 20-03 = 20-01-B · 20-04 = 20-01-C (대표님 22:13 한 번에)
 try { document.getElementById("topVer").textContent = verLabel(APP_VER) + " · " + APP_DATE.slice(5); } catch (_e) { /* 글자만 */ }
@@ -2669,10 +2682,10 @@ async function ibOldCount() {
   catch (e) { return -1; }   // 못 셌음 — 안내 줄에 '지난 것은 PC에서'만
 }
 //  (12-07 종류 단추 · 지점 팀장 피드백) 받은 정보함 종류 단추 — 장부 19-07 PI_GROUPS 와 같은 이름 · 같은 순서(출고마감은 장부에만 있어 폰에는 안 나와요)
-const IB_GROUPS = [["all", "전체"], ["close", "📦 출고마감"], ["sms", "💬 문자 주문"], ["etc", "💭 기타"], ["bank", "🏦 입금 · 은행 문자"], ["draft", "🧾 매출 · 반품 초안"], ["collect", "💵 현장 수금"], ["memo", "📝 영업 기록"]];
+const IB_GROUPS = [["all", "전체"], ["ord", "🧾 주문"], ["col", "💰 수금"], ["chk", "🔎 확인"]];   // (대표님 12-21 밤) 탭 넷 — 주문(문자 주문 · 매출 / 반품 초안 · 출고마감) · 수금(은행 입금 · 현장 수금) · 확인(그 밖 — 주문 아닌 문자 · 영업 기록 …)
 let ibKind = "all";
-const IB_SHORT = { all: "전체", close: "출고마감", sms: "문자", etc: "기타", bank: "입금", draft: "초안", collect: "현장수금", memo: "영업기록" };   // (19-50) 크림 계열 거름 단추의 짧은 이름
-function ibGroupOf(r) { return r.kind === "sale" || r.kind === "return" ? "draft" : r.kind === "sms" && aiEtc(r) ? "etc" : r.kind; }
+const IB_SHORT = { all: "전체", ord: "주문", col: "수금", chk: "확인" };
+function ibGroupOf(r) { const k = r && r.kind; if (k === "bank" || k === "collect") return "col"; if (k === "sale" || k === "return" || k === "close" || (k === "sms" && !aiEtc(r))) return "ord"; return "chk"; }
 //  (장부 19-16) 문자 초안 AI 도우미가 '주문 아님'(답장 · 부탁 · 입금 이야기 · 광고)으로 본 문자 — 종류 '💭 기타'. 문자는 그대로 남고, 주문이면 [고쳐서 넣기]
 //  (장부 19-16 덧붙임) 지점을 모르는 문자(needBook — 두 지점 폰에 처음 온 번호)는 초안 없이 AI 가 주문 · 아닌지만 나눠요(data.ai.nb) — 장부 aiNbOf 와 같은 규칙
 function aiNbOf(r) { const d = (r && r.data) || {}, a = d.ai; return r && r.status === "wait" && a && a.nb && !d.draft && !d.approve && !d.done && a.kind && a.kind !== "fail" ? a : null; }   // (교차검증) 끝난 줄 · 반려한 줄에는 안내를 안 남겨요
@@ -2696,7 +2709,7 @@ function aiLine(r) {
 function ibKindsHtml() {
   const cnt = { all: inboxRows.length };
   inboxRows.forEach(function (r) { const g = ibGroupOf(r); cnt[g] = (cnt[g] || 0) + 1; });
-  const shown = IB_GROUPS.filter(function (g) { return g[0] === "all" || g[0] === ibKind || cnt[g[0]]; });
+  const shown = IB_GROUPS;   // (대표님 12-21 밤) 탭 넷은 늘 그 자리에(0건이어도)
   if (shown.length < 3 && ibKind === "all") return "";   // 종류가 하나뿐이면 단추 없이([전체] + 그 종류 하나) — 종류를 골라 둔 동안은 0건이어도 [전체]로 돌아갈 수 있게 둬요
   //  (19-50 · 써니 12-15 ①) 크림 계열: 짧은 이름 · 낮은 단추 · 한 줄(넘치면 옆으로 밀기) — "전체 N · 문자 N · 기타 N · 입금 N"
   if (skOn()) return '<div class="chips ib-k50" id="ibKinds" role="group" aria-label="받은 정보함 종류">' + shown.map(function (g) {
@@ -3097,7 +3110,7 @@ function ibSkCard(r, i, inner, acts) {
   //  (두 직원 검토) 펼친 카드의 그 단추가 눌리는 상태일 때만 줄 끝에도 — 막힌 단추(disabled)면 안 둬요
   const s = ibSum(r), m = /<button\b[^>]*\bdata-act="(ordok|smsok|bankok)"[^>]*>/.exec(acts), q = m && !/\bdisabled\b/.test(m[0]) ? m : null;
   return '<div class="card ibc" data-row="' + r.id + '" data-g="' + ibGroupOf(r) + '"><div class="ib-line" role="button" tabindex="0" aria-expanded="false">' +
-    '<span class="ib-band"' + (s.code ? ' data-code="' + esc(s.code) + '"' : "") + "></span>" +
+    '<span class="ib-band ib-k-' + ibGroupOf(r) + '">' + esc(IB_SHORT[ibGroupOf(r)] || "") + "</span>" +   // (대표님 12-21 밤) 품목 색 대신 종류 글자 띠(주문 파랑 · 수금 빨강 · 확인 주황)
     '<div class="ib-who"><div class="ib-nm">' + esc(s.nm) + '</div><div class="ib-it">' + esc(ibWhen(r.at) + (s.it ? " · " + s.it : "")) + "</div>" +
       (s.flags.length ? '<div class="ib-flag' + (s.ai ? " ai" : "") + '">' + esc(s.flags.join(" · ")) + "</div>" : "") + "</div>" +
     (s.amt ? '<div class="ib-amt">' + won(s.amt) + "</div>" : "") +
