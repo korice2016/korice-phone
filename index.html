@@ -764,7 +764,7 @@ h2.me50 .tiny { font-weight: 400; }
 <script>
 "use strict";
 //  (써니 12-12 22:26) 앱 판 번호 · 만든 날 — 업무폰 앱을 올릴 때마다 이 두 값만 고쳐요(로그인 화면 아래 · 제목 밑 두 곳이 같이 바뀌어요)
-const APP_VER = "20-04", APP_DATE = "2026-12-20";   // 안쪽 번호(새 판 알아보기용 — 모양 '20-03' 그대로 둘 것). 화면에는 verLabel = '20-01-B'
+const APP_VER = "20-05", APP_DATE = "2026-12-21";   // 안쪽 번호(새 판 알아보기용 — 모양 '20-03' 그대로 둘 것). 화면에는 verLabel = '20-01-B'
 //  (대표님 12-19 22:10 '뒷자리는 01로') 화면 판 이름 — 20-02 = 20-01-B · 20-03 = 20-01-C (안쪽 번호는 그대로 올라가요 · 장부 kbVerName 과 같은 규칙)
 function verLabel(v) { const m = /^(\d{1,3})-(\d{1,3})$/.exec(String(v || "")); const n = m ? +m[1] * 1000 + +m[2] : 0; return n >= 20002 && n <= 20027 ? "20-01-" + String.fromCharCode(n <= 20003 ? 66 : 63 + n - 20000) : String(v || ""); }   // 20-02 · 20-03 = 20-01-B · 20-04 = 20-01-C (대표님 22:13 한 번에)
 try { document.getElementById("topVer").textContent = verLabel(APP_VER) + " · " + APP_DATE.slice(5); } catch (_e) { /* 글자만 */ }
@@ -3053,7 +3053,7 @@ function drawInbox() {
   inboxBalFill();   // (장부 18-118) 수금 초안 카드의 '지금 미수'
   if (skOn()) { ibSkWire(); skTick(); }   // (19-18) 줄 누르면 펼침 · 품목 색 띠 · 제목 줄 날짜 칩
   $("main").querySelectorAll("button[data-act]").forEach(function (b) {
-    b.addEventListener("click", function () { if (b.dataset.act === "ibopen") { const c = b.closest(".ibc"), ln = c && c.querySelector(".ib-line"); if (c) { c.classList.add("open"); if (ln) ln.setAttribute("aria-expanded", "true"); c.scrollIntoView({ block: "nearest" }); } return; } inboxAct(inboxRows[Number(b.dataset.i)], b.dataset.act); });
+    b.addEventListener("click", function () { if (b.dataset.act === "ibopen") { const c = b.closest(".ibc"), ln = c && c.querySelector(".ib-line"); if (c) { c.classList.add("open"); if (ln) ln.setAttribute("aria-expanded", "true"); c.scrollIntoView({ block: "nearest" }); } return; } const cd = b.closest("[data-row]"), rid = cd ? String(cd.dataset.row) : "", row = rid ? inboxRows.find(function (x) { return String(x.id) === rid; }) : inboxRows[Number(b.dataset.i)]; if (!row) { toast("목록이 바뀌었어요 - 다시 그렸어요. 한 번 더 눌러 주세요."); try { drawInbox(); } catch (e) {} return; } inboxAct(row, b.dataset.act); });   // (대표님 12-21 밤 · 핀셋 20-05) 줄 번호(data-i)가 아니라 카드의 줄 id 로 찾아요 — 앞 줄을 저장해 목록에서 빼면 번호가 밀려 다른 줄 · 빈 줄이 잡혔어요
   });
   try { fqPaint(); } catch (e) { /* 표시만 */ }   // (20-02 교차검증) 목록을 다시 그려도 저장 중 · 실패 표시를 다시
 }
