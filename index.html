@@ -755,10 +755,11 @@ h2.me50 .tiny { font-weight: 400; }
 :root[data-hud] .hico-w { color: #f5bd47; }
 :root[data-hud][data-hudm="day"] main .hico-w { color: #8a5a00; } :root[data-hud][data-hudm="day"] main .card .hico-w { color: #f5bd47; }
 /* (대표님 12-21 밤) 받은 정보함 — 줄 왼쪽 끝 종류 띠(붙어 있는 띠 · 세로 글자) + 탭 색을 같게 */
-:root:not([data-hud]) .ibc .ib-band { width: 26px; border-radius: 0; display: flex; align-items: center; justify-content: center; writing-mode: vertical-rl; letter-spacing: 3px; font-size: 12px; font-weight: 700; line-height: 1; }
+:root:not([data-hud]) .ibc .ib-band { width: 22px; margin: -9px 0; box-sizing: border-box; border-radius: 0; display: flex; justify-content: center; align-items: flex-end; padding: 3px 0 0 3px; writing-mode: vertical-rl; letter-spacing: 3px; font-size: 12px; font-weight: 700; line-height: 1; position: relative; isolation: isolate; clip-path: polygon(0 0, 100% 7px, 100% calc(100% - 7px), 0 100%); }   /* 카드 위아래 끝까지 붙고(줄 여백 9px 만큼 밖으로) 위아래 경계는 대각선 · 글자는 세로 가운데 · 왼쪽 */
 :root:not([data-hud]) .ibc .ib-band.ib-k-ord { background: #2E5FB4 !important; color: #fff; }
 :root:not([data-hud]) .ibc .ib-band.ib-k-col { background: #C62828 !important; color: #fff; }
-:root:not([data-hud]) .ibc .ib-band.ib-k-chk { background: #fff !important; color: #D9730D; box-shadow: inset -2px 0 0 #E67E22; }
+:root:not([data-hud]) .ibc .ib-band.ib-k-chk { background: #E67E22 !important; color: #D9730D; }
+:root:not([data-hud]) .ibc .ib-band.ib-k-chk::after { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--card, #fff); clip-path: polygon(0 2.1px, calc(100% - 2px) 8.46px, calc(100% - 2px) calc(100% - 8.46px), 0 calc(100% - 2.1px)); }   /* 카드 바탕색 + 주황 선(대각선 · 오른쪽 모두 2px — 너비 22 · 대각선 7 로 셈한 값: 바꾸면 다시 셈) */
 :root:not([data-hud]) .ibc[data-g="chk"] { border-color: #E67E22; }
 :root[data-hud] .ibc .ib-band { font-size: 0; }
 :root #ibKinds .chip[data-k="ord"] { border-color: #2E5FB4; color: #2E5FB4; }
@@ -766,7 +767,11 @@ h2.me50 .tiny { font-weight: 400; }
 :root #ibKinds .chip[data-k="chk"] { border-color: #E67E22; color: #D9730D; }
 :root #ibKinds .chip[data-k="ord"][aria-pressed="true"] { background: #2E5FB4; border-color: #2E5FB4; color: #fff; }
 :root #ibKinds .chip[data-k="col"][aria-pressed="true"] { background: #C62828; border-color: #C62828; color: #fff; }
-:root #ibKinds .chip[data-k="chk"][aria-pressed="true"] { background: #E67E22; border-color: #E67E22; color: #fff; }
+:root #ibKinds .chip[data-k="chk"][aria-pressed="true"] { background: #D9730D; border-color: #D9730D; color: #fff; }
+:root[data-tone="dark"] #ibKinds .chip[data-k="ord"]:not([aria-pressed="true"]), :root[data-hud]:not([data-hudm="day"]) #ibKinds .chip[data-k="ord"]:not([aria-pressed="true"]) { color: #8FB4F0; border-color: #5C8AD6; }   /* 어두운 바탕에서는 글자를 밝게 */
+:root[data-tone="dark"] #ibKinds .chip[data-k="col"]:not([aria-pressed="true"]), :root[data-hud]:not([data-hudm="day"]) #ibKinds .chip[data-k="col"]:not([aria-pressed="true"]) { color: #F08A8A; border-color: #D65C5C; }
+:root[data-tone="dark"]:not([data-hud]) .ibc .ib-band.ib-k-chk { color: #F0A860; }
+:root[data-tone="dark"] #ibKinds .chip[data-k="chk"]:not([aria-pressed="true"]), :root[data-hud]:not([data-hudm="day"]) #ibKinds .chip[data-k="chk"]:not([aria-pressed="true"]) { color: #F0A860; border-color: #E67E22; }
 </style>
 </head>
 <body>
@@ -777,7 +782,7 @@ h2.me50 .tiny { font-weight: 400; }
 <script>
 "use strict";
 //  (써니 12-12 22:26) 앱 판 번호 · 만든 날 — 업무폰 앱을 올릴 때마다 이 두 값만 고쳐요(로그인 화면 아래 · 제목 밑 두 곳이 같이 바뀌어요)
-const APP_VER = "20-07", APP_DATE = "2026-12-21";   // 안쪽 번호(새 판 알아보기용 — 모양 '20-03' 그대로 둘 것). 화면에는 verLabel = '20-01-B'
+const APP_VER = "20-08", APP_DATE = "2026-12-21";   // 안쪽 번호(새 판 알아보기용 — 모양 '20-03' 그대로 둘 것). 화면에는 verLabel = '20-01-B'
 //  (대표님 12-19 22:10 '뒷자리는 01로') 화면 판 이름 — 20-02 = 20-01-B · 20-03 = 20-01-C (안쪽 번호는 그대로 올라가요 · 장부 kbVerName 과 같은 규칙)
 function verLabel(v) { const m = /^(\d{1,3})-(\d{1,3})$/.exec(String(v || "")); const n = m ? +m[1] * 1000 + +m[2] : 0; return n >= 20002 && n <= 20027 ? "20-01-" + String.fromCharCode(n <= 20003 ? 66 : 63 + n - 20000) : String(v || ""); }   // 20-02 · 20-03 = 20-01-B · 20-04 = 20-01-C (대표님 22:13 한 번에)
 try { document.getElementById("topVer").textContent = verLabel(APP_VER) + " · " + APP_DATE.slice(5); } catch (_e) { /* 글자만 */ }
