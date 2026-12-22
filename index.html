@@ -398,6 +398,25 @@ button.card.cp50 { display: flex; flex: 1; min-width: 0; padding: 0; margin: 0; 
 :root[data-skin] .cp50side a.btn.sec2, :root:not([data-skin]) .cp50side a.btn.sec2 { background: #E3EEFB; color: #1F4E9E; border-color: #B9CFEF; }
 :root[data-skin="cream"][data-tone="dark"] .cp50side a.btn.sec2 { background: #1F3554; color: #A9CCF5; border-color: #2E4A70; }
 .cp50side .btn.off, .cp50side .btn:disabled { opacity: .35; pointer-events: none; }
+/* (20-06 · 써니 12-21 ④ 다녀와서 누르기) 나침반 카드 아래 한 줄 — 누른 단추는 그 자리에서 색(인라인 — 어느 테마든 같게) */
+.cp51hit { display: grid; grid-template-columns: 1fr 1fr 1fr .8fr; gap: 4px; margin: -4px 0 10px; }
+.cp51hit .btn { margin: 0; min-height: 38px; padding: 2px 0; font-size: 14px; font-weight: 700; }
+.cp51hit .btn:disabled { opacity: .5; }
+.btn.rc52back { display: inline-flex; width: auto; min-height: 34px; padding: 0 12px; margin: 0 0 6px; font-size: 14px; font-weight: 700; }   /* (써니 12-21 피드백 4) 방문 기록 창 → 나침반 */
+.cp52row { display: flex; gap: 8px; align-items: center; margin: -4px 0 10px; }
+.cp52row .btn { margin: 0; min-height: 36px; padding: 2px 12px; font-size: 14px; font-weight: 700; flex: none; }
+.cp52row .btn.off { opacity: .35; pointer-events: none; }
+.cp52row .nt52st { flex: 1; min-width: 0; }
+.btn.nt52more { background: #E8590C !important; border-color: #E8590C !important; color: #fff !important; font-weight: 800; }
+.card.stop.nt52open { border: 2px solid #FFB07A !important; }
+.nt52box { margin-top: 6px; padding: 6px 8px; border-radius: 8px; background: #FFF4EC; border: 1px solid #FFD2B0; font-size: 14px; color: #3a2a1f; }
+.nt52one + .nt52one { margin-top: 6px; padding-top: 6px; border-top: 1px dashed #FFD2B0; }
+.nt52t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; }
+.nt52in { margin-top: 6px; min-height: 38px; }
+.nt52ans { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+.nt52ans .btn { margin: 0; min-height: 44px; }
+:root[data-tone="dark"] .nt52box { background: #3a2a1f; border-color: #6b4026; color: #FFE3CC; }
+.cp51-note { margin: 2px 0 6px; }
 /* 기록 화면 맨 위 꼬리표 — 목록과 같은 색: [기존] 파랑 · [신규] 빨강(흰 글자) */
 .rck { display: inline-block; font-size: 13px; font-weight: 800; color: #fff; border-radius: 999px; padding: 1px 10px; vertical-align: 3px; margin-left: 6px; }
 .rck.old { background: #2E5FB4; } .rck.new { background: #D32F2F; }
@@ -409,6 +428,18 @@ button.card.cp50 { display: flex; flex: 1; min-width: 0; padding: 0; margin: 0; 
 .cp50-a.none { opacity: .6; }
 .cp50-p { display: block; color: #C62828; margin-top: 3px; }
 .cp50-s { display: block; color: #1F4E9E; margin-top: 3px; }
+.cp50-s.rnd { color: #D32F2F; font-weight: 700; }
+.cp53row { display: flex; align-items: center; gap: 6px; margin: -2px 0 6px 6px; flex-wrap: wrap; }
+.cp53row .btn { min-height: 32px; padding: 2px 10px; font-size: .88em; }
+.cp53dots { color: #1F4E9E; font-size: .8em; letter-spacing: 1px; }
+.cp53k { font-size: .85em; color: var(--muted, #666); min-width: 2.2em; }
+.cp53rnd { color: #D32F2F !important; font-weight: 700; border-color: #F2B8B5 !important; }
+.cp53rnd.on { background: #FDECEA !important; }
+:root[data-skin="cream"][data-tone="dark"] .cp50-s.rnd, :root[data-tone="dark"] .cp50-s.rnd { color: #FF8A80; }
+:root[data-tone="dark"] .cp53dots { color: #9CC3FF; }
+:root[data-tone="dark"] .cp53rnd { color: #FF8A80 !important; border-color: #7A3A36 !important; }
+:root[data-tone="dark"] .cp53rnd.on { background: #4A2522 !important; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .cp50-s.rnd, :root:not([data-theme="light"]) .cp53rnd { color: #FF8A80 !important; } :root:not([data-theme="light"]) .cp53rnd.on { background: #4A2522 !important; } }
 :root[data-skin="cream"][data-tone="dark"] .cp50-p { color: #FF8A80; }
 :root[data-skin="cream"][data-tone="dark"] .cp50-s { color: #9CC3FF; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .cp50-p { color: #FF8A80; } :root:not([data-theme="light"]) .cp50-s { color: #9CC3FF; } :root:not([data-theme="light"]) .rc50 .rc50-date:not(.on) { background: var(--card); color: var(--ink); } :root:not([data-theme="light"]) .rc50 .rc50-t { filter: brightness(1.7); } }
@@ -782,9 +813,9 @@ h2.me50 .tiny { font-weight: 400; }
 <script>
 "use strict";
 //  (써니 12-12 22:26) 앱 판 번호 · 만든 날 — 업무폰 앱을 올릴 때마다 이 두 값만 고쳐요(로그인 화면 아래 · 제목 밑 두 곳이 같이 바뀌어요)
-const APP_VER = "20-08", APP_DATE = "2026-12-21";   // 안쪽 번호(새 판 알아보기용 — 모양 '20-03' 그대로 둘 것). 화면에는 verLabel = '20-01-B'
+const APP_VER = "20-09", APP_DATE = "2026-12-21";   // 안쪽 번호(새 판 알아보기용 — 모양 '20-03' 그대로 둘 것). 화면에는 verLabel = '20-01-D'
 //  (대표님 12-19 22:10 '뒷자리는 01로') 화면 판 이름 — 20-02 = 20-01-B · 20-03 = 20-01-C (안쪽 번호는 그대로 올라가요 · 장부 kbVerName 과 같은 규칙)
-function verLabel(v) { const m = /^(\d{1,3})-(\d{1,3})$/.exec(String(v || "")); const n = m ? +m[1] * 1000 + +m[2] : 0; return n >= 20002 && n <= 20027 ? "20-01-" + String.fromCharCode(n <= 20003 ? 66 : 63 + n - 20000) : String(v || ""); }   // 20-02 · 20-03 = 20-01-B · 20-04 = 20-01-C (대표님 22:13 한 번에)
+function verLabel(v) { const m7 = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(v || "")); if (m7) { const rv = +m7[3]; return m7[1] + "-" + String(+m7[2]).padStart(2, "0") + "-" + (rv >= 1 && rv <= 26 ? String.fromCharCode(96 + rv) : rv); }   /* (대표님 12-20 밤) 2027 정식판 = APP_VER "2701-01-01"(숫자 모양 — 이미 나간 폰이 verNum 으로 읽어요) → 화면 "2701-01-a" */ const m = /^(\d{1,3})-(\d{1,3})$/.exec(String(v || "")); const n = m ? +m[1] * 1000 + +m[2] : 0; return n >= 20002 && n <= 20027 ? "20-01-" + String.fromCharCode(n <= 20003 ? 66 : 63 + n - 20000) : String(v || ""); }   // 20-02 · 20-03 = 20-01-B · 20-04 = 20-01-C · 20-05 = 20-01-D (대표님 22:13 한 번에)
 try { document.getElementById("topVer").textContent = verLabel(APP_VER) + " · " + APP_DATE.slice(5); } catch (_e) { /* 글자만 */ }
 // ─────────────────────────────────────────────
 // 0. 작은 도우미
@@ -1238,7 +1269,7 @@ window.addEventListener("storage", function (ev) {
 });
 //  로그인이 끝났을 때(열쇠가 끝남 · 사용 중지 · 비밀번호 바뀜) — 저장한 로그인을 지우고 로그인 화면으로
 function sessGone(msg) {
-  sess = null; me = null;
+  sess = null; me = null; pSaveFn = null;   // (20-05) 다음 로그인 때 서버 30번이 있나 다시 물어요
   try { localStorage.removeItem(SESS_KEY); localStorage.removeItem("korice-phone.compass.v1"); } catch (e) { /* 그대로 */ } try { localStorage.removeItem("korice-phone.wkOrder.v1"); } catch (x) { /* 못 지워도 사람이 다르면 안 써요 */ } try { fbLayerDrop(); } catch (x) { /* 층 없음 */ } try { cpGeoMem = null; cpGeoErr = ""; cpAddr = {}; } catch (x) { /* 처음 켤 때 */ }   // (19-30) 받아 둔 나침반도
   setTimeout(function () { if (!sess) drawLogin(msg || "로그인이 풀렸어요 - 다시 로그인해 주세요. (비밀번호를 바꿨거나 다른 곳에서 로그아웃했을 수 있어요)"); }, 0);
 }
@@ -1252,6 +1283,38 @@ async function apiSlipsRead(path) {
     catch (e) { if (!(e && (e.status === 404 || e.code === "PGRST205" || e.code === "42P01"))) throw e; pViewOk = false; }
   }
   return api(path);
+}
+//  (20-05 · 대표님 12-20) 고치는 길(배송중 전표수정 · 앞 전표에 더하기 · '확인했어요' 표시)도 원가를 안 받게 — 서버 30번 함수 phone_slip_save.
+//   읽기 = 원가를 뺀 창(slips_phone) · 쓰기 = 함수가 서버의 지금 줄에서 원가를 다시 붙여 저장(읽은 때 updated_at 과 같을 때만), 돌려받는 것은 번호 · 시각뿐.
+//   함수가 없으면(30번 실행 전) 예전처럼 원래 표를 읽고 써요 — 원가를 뺀 내용을 원래 표에 통째로 쓰면 원가가 지워지니, 읽은 길(_via)을 줄에 적어 두고 쓸 때 그 길만 써요.
+let pSaveFn = null, pSaveFnAt = 0;   // null = 아직 모름 · true = 서버 30번 있음 · false = 없음(예전 길 — 10분 뒤 다시 물어요: 대표님이 30번을 실행하면 다시 켜지 않아도 새 길로)
+function pSaveMissing(e) { return !!(e && (e.code === "PGRST202" || (e.status === 404 && /phone_slip_save|function/i.test(String(e.message || ""))))); }
+async function pSaveFnHave() {
+  if (pSaveFn === true || (pSaveFn === false && Date.now() - pSaveFnAt < 600000)) return pSaveFn;
+  try { await rpc("phone_slip_save", { p_id: -1, p_base: null, p_data: null }); pSaveFn = true; }   // 묻기만 — 서버는 표를 안 건드리고 'probe' 로 답해요
+  catch (e) { if (!pSaveMissing(e)) throw e; pSaveFn = false; pSaveFnAt = Date.now(); }
+  return pSaveFn;
+}
+async function pSlipGet(id, sel) {   // 고칠 전표 한 장 — 줄에 _via("fn" = 원가 없는 창으로 읽음 · "raw" = 원래 표)
+  const fn = await pSaveFnHave();
+  const path = "/rest/v1/slips?select=" + sel + "&id=eq." + pEnc(id);
+  const r = fn ? await apiSlipsRead(path) : await api(path);
+  const row = Array.isArray(r) && r[0] ? r[0] : null;
+  if (row) row._via = fn ? "fn" : "raw";
+  return row;
+}
+async function pSlipSave(row, data) {   // true = 저장 · false = 그 사이 바뀜(또는 없어짐)
+  if (row._via === "fn") {
+    let r;
+    try { r = await rpc("phone_slip_save", { p_id: row.id, p_base: row.updated_at, p_data: data }); }
+    catch (e) { if (pSaveMissing(e)) { pSaveFn = false; pSaveFnAt = Date.now(); throw new Error("서버 설정이 바뀌었어요 - 창을 닫고 다시 열어 주세요"); } throw e; }
+    row._why = r && r.why ? String(r.why) : "";   // gone = 그 사이 지워짐 · clash = 그 사이 바뀜 (두 직원 검토 — 둘을 가려 안내)
+    return !!(r && r.ok === true);
+  }
+  if (row._via !== "raw") throw new Error("전표를 다시 열어 주세요");   // (안전) 어디서 읽었는지 모르는 줄은 원래 표에 안 써요
+  //  예전 길 — 원래 표를 읽은 그대로라 원가가 들어 있어요. 돌려받는 것은 번호만(select=id)
+  const got = await api("/rest/v1/slips?id=eq." + pEnc(row.id) + "&updated_at=eq." + pEnc(row.updated_at) + "&select=id", { method: "PATCH", headers: { Prefer: "return=representation" }, body: { data: data } });
+  return Array.isArray(got) && got.length > 0;
 }
 async function api(path, opt) {
   opt = opt || {};
@@ -1360,7 +1423,7 @@ function feat(name) {
 //  (장부 19-43 · 대표님 결재 12-12) 👥 사람별 관리판 — 사원 줄 staff.info.phoneUi = { title, hide: { 키: true }, fix: { qty|ret|memo: false }, at, by }
 //   · 폰 화면에서만 숨겨요(커튼 — PC 장부 · 서버는 권한 등급 그대로). 대표(관리자)는 늘 모두 · 바꾸기도 대표만(서버 규칙: staff 고치기 = 관리자)
 //   · 처음 값 = 지금 모습 그대로(아무것도 안 숨김 · 호칭은 권한 이름)
-const UI_KEYS = [["inbox", "📥 받은 정보함"], ["approve", "✅ 승인 · 고쳐서 넣기"], ["collect", "💵 수금"], ["disc", "＋ 할인"], ["ship", "🚚 오늘 배송"], ["cust", "👥 거래처"], ["req", "📮 요청"], ["week", "🧭 영업 나침반"], ["psend", "📷 사진 거래처에 보내기"], ["fix", "✏️ 배송중 전표수정"]];
+const UI_KEYS = [["inbox", "📥 받은 정보함"], ["approve", "✅ 승인 · 고쳐서 넣기"], ["collect", "💵 수금"], ["disc", "＋ 할인"], ["ship", "🚚 오늘 배송"], ["cust", "👥 거래처"], ["req", "📮 요청"], ["week", "🧭 영업 나침반"], ["psend", "📷 사진 거래처에 보내기"], ["fix", "✏️ 배송중 전표수정"], ["note", "📌 팀원 전달"]];
 const UI_FIX = [["qty", "수량 바꾸기 · 빼기"], ["ret", "↩ 반품 줄"], ["memo", "메모"]];
 const UI_TITLES = ["팀장", "과장", "대리", "주임", "사원"];
 function uiOf(u) { const p = u && u.info && u.info.phoneUi; return p && typeof p === "object" ? p : {}; }
@@ -1379,12 +1442,14 @@ function bookOk(b) { const m = myBooks(); return m === null || m.indexOf(b || ""
 function myBook() { const m = myBooks(); if (m === null) return pref.book != null ? pref.book : ""; return pref.book != null && m.indexOf(pref.book) !== -1 ? pref.book : m[0]; }
 //  (장부 19-31) 영업 기능 보이기 — 대표가 장부 환경설정에서 지점 · 사람마다 켜고 꺼요(settings.salesVis, JSON 글자 한 칸).
 //   **장부 slRead · slBookDef · slHome · slEff 와 같은 규칙 — 바꾸면 둘 다.** 끈 기능은 아예 안 보여요(자료는 그대로). 대표는 늘 모두.
-const SL_DEF = { mgr: { today: 1, card: 1, rec: 1, req: 1, psend: 1 }, staff: { eye: 1, req: 1, psend: 1 } }, SL_STAFF_ONLY = { eye: 1, req: 1, psend: 1 }, SL_UNDER_TODAY = { week: 1, ment: 1, pros: 1 };
+const SL_DEF = { mgr: { today: 1, card: 1, rec: 1, req: 1, psend: 1, note: 1 }, staff: { eye: 1, req: 1, psend: 1, note: 1 } }, SL_STAFF_ONLY = { eye: 1, req: 1, psend: 1, note: 1 }, SL_UNDER_TODAY = { week: 1, ment: 1, pros: 1, hit: 1 };
 //  (장부 19-34) 📷 사진 보내기 = 지점마다 따로(psBooks) — 처음 값 = 모든 지점 켬. 장부 slPsOn 과 같게
 function slPsOn(code, v) { const bs = v.psBooks && typeof v.psBooks === "object" ? v.psBooks : null; return bs && Object.prototype.hasOwnProperty.call(bs, code || "") ? !!bs[code || ""] : true; }
 //  (장부 19-33) 📮 요청 = 영업 기능과 따로 지점마다(reqBooks) — 처음 값 = 코4 · 코5 · 코6 · 본점. 장부 slReqDef · slReqOn 과 같게
 function slReqDef(code) { return !code || slBookDef(code); }
 function slReqOn(code, v) { const bs = v.reqBooks && typeof v.reqBooks === "object" ? v.reqBooks : null; return bs && Object.prototype.hasOwnProperty.call(bs, code || "") ? !!bs[code || ""] : slReqDef(code || ""); }
+//  (20-06 · 써니 12-21 ⑤) 📌 팀원 전달 = 지점마다 따로(noteBooks) — 처음 값 = 모두 꺼짐(배포 때 코4 만 켜요). 장부 slNoteOn 과 같게
+function slNoteOn(code, v) { const bs = v.noteBooks && typeof v.noteBooks === "object" ? v.noteBooks : null; return !!(bs && Object.prototype.hasOwnProperty.call(bs, code || "") && bs[code || ""]); }
 function slRead() { try { const v = JSON.parse((settings && settings.salesVis) || "{}"); return v && typeof v === "object" ? v : {}; } catch (e) { return {}; } }
 function slBookDef(code) {
   if (!code) return false;
@@ -1405,7 +1470,7 @@ function sl(key) {
   if (key === "psend" && !ui("psend")) return false;   // (19-43) 사람별 관리판에서 끈 것
   if (key === "today" && !ui("week")) return false;    //  영업 나침반을 끄면 그 안에 있는 것(이번 주 · 좋은 멘트 · 영업 대상)도 같이
   const v = slRead();
-  if (key === "req" ? !slReqOn(slHome(), v) : key === "psend" ? !slPsOn(slHome(), v) : !slBookOn(slHome(), v)) return false;
+  if (key === "req" ? !slReqOn(slHome(), v) : key === "psend" ? !slPsOn(slHome(), v) : key === "note" ? !slNoteOn(slHome(), v) : !slBookOn(slHome(), v)) return false;
   const rk = roleKey();
   if (key === "due") return rk === "mgr";   // ⏰ 주문공백 = 지점이 켜지면 팀장에게
   if (rk === "staff" && !SL_STAFF_ONLY[key]) return false;
@@ -1493,7 +1558,27 @@ function sfbPlace(sh) {
 }
 //  (20-01 · 써니 답47 8번) 창 맨 아래 붙박이 [닫기] 한 줄 — 길게 내려도 늘 보여요(위에는 [💬]만). 누르는 처리는 그 창이 id 로 달아요
 function sheetFoot(id) { return '<div class="sheet-foot"><button type="button" class="btn ghost wide" id="' + id + '">닫기</button></div>'; }
-function closeSheet() { spMark("close"); rg = null; fbLayerDrop(); if ($("sheetBg")) { $("sheetRoot").innerHTML = ""; if (history.state && history.state.sheet) history.back(); } }
+let sheetClosedVer = -1;   // (써니 12-21 피드백 4) [닫기] · 바깥 누르기로 닫은 창의 차례 — 그 뒤로(history.back)는 '폰 뒤로 키'와 다르게 봐요(시간이 아니라 창 차례로 — 교차검증)
+function closeSheet() { spMark("close"); rg = null; fbLayerDrop(); if ($("sheetBg")) { $("sheetRoot").innerHTML = ""; wkScrollMem = null; if (history.state && history.state.sheet) { sheetClosedVer = sheetVer; history.back(); } } }
+//  (써니 12-21 피드백 4 · 코5 팀장) 나침반에서 연 방문 기록 창 — 맨 위 왼쪽 [← 나침반] + 폰 뒤로 키도 나침반의 보던 자리(요일 · 스크롤)로. 저장하면 원래대로 나침반으로 돌아가요(rcMount 의 back)
+let rcPopFn = null, wkScrollMem = null;   // rcPopFn = 기록 창의 뒤로 키 처리(한 자리) · wkScrollMem = 나침반에서 기록 창으로 갈 때의 { y, day, at } — openWeek 가 30분 안이고 같은 요일이면 그 스크롤로
+function rcBackWire(back) {
+  if (back !== openWeek) return;
+  const sh = $("sheetRoot") && $("sheetRoot").querySelector(".sheet"), h2 = sh && sh.querySelector("h2");
+  if (!h2 || $("rcBack")) return;
+  h2.insertAdjacentHTML("beforebegin", '<button class="btn sec2 rc52back" type="button" id="rcBack">← 나침반</button>');
+  $("rcBack").addEventListener("click", function () { openWeek(); });
+  const ver = sheetVer;
+  if (rcPopFn) window.removeEventListener("popstate", rcPopFn);   // 한 자리만 — 돌아갈 때마다 쌓이지 않게(교차검증)
+  rcPopFn = function () {
+    if (sheetVer !== ver) { window.removeEventListener("popstate", rcPopFn); rcPopFn = null; return; }   // 그 사이 다른 창이 떴으면 손대지 않아요
+    if ($("sheetBg")) return;   // 피드백 층만 닫힌 뒤로 — 기록 창은 그대로
+    window.removeEventListener("popstate", rcPopFn); rcPopFn = null;
+    if (sheetClosedVer === ver) { sheetClosedVer = -1; return; }   // [닫기] · 바깥 누르기로 닫은 것 — 나침반을 다시 열지 않아요
+    setTimeout(function () { if (sheetVer === ver && !$("sheetBg") && me && sess) openWeek(); }, 0);   // 그 사이 다른 창이 떴으면 안 열어요
+  };
+  window.addEventListener("popstate", rcPopFn);
+}
 window.addEventListener("popstate", function () {
   if (fbPopSkip) { fbPopSkip = false; return; }   // (교차검증) 층을 닫으며 우리가 부른 뒤로 — 아래 창은 그대로
   if ($("fbLayer")) { fbLayerDrop(); return; }   // (12-15) 폰 뒤로 = 피드백 층만 닫고 아래 창은 그대로
@@ -1830,6 +1915,8 @@ async function loadShip() {
     const d = debt[(st.book || "") + "|" + rmCust(st.book, st.name)];
     st.debt = d && !d.gone ? d : null;
   });
+  const ntGot = await ntShipLoad(days).catch(function () { return null; }), ntAll = ntGot || [];   // (20-06 ⑤) 팀원 전달 — 그 거래처 · 그날(늘 쪽지는 갈 때마다). null = 못 받음
+  stops.forEach(function (st) { st.notes = ntOk(st.book) ? ntAll.filter(function (n) { return (n.book || "") === (st.book || "") && n.cust === st.name && (n.keep || String(n.day) === st.day); }) : []; });
   if (sentMode) stops.forEach(function (st) { st.isNew = false; });   // (18-077) 팀장이 보낸 목록이라 "새" 표시는 안 써요
   //  "새 순서로 바뀌었어요" — 불러올 때 한 번 정해 두고(다시 그려도 그대로), 본 것은 이때 적어요 (Fable 검토)
   pref.seenSend = pref.seenSend && typeof pref.seenSend === "object" ? pref.seenSend : {};
@@ -1843,7 +1930,7 @@ async function loadShip() {
   });
   Object.keys(pref.seenSend).forEach(function (k) { if (k.slice(-10) < day) delete pref.seenSend[k]; });
   savePref();
-  shipData = { stops: stops, days: days, loadedAt: Date.now(), memo: !!memo, sent: sentMode ? sendInfo : null, sendErr: sentMode && sendErr, changed: changed };
+  shipData = { ntErr: ntGot === null, stops: stops, days: days, loadedAt: Date.now(), memo: !!memo, sent: sentMode ? sendInfo : null, sendErr: sentMode && sendErr, changed: changed };
   return shipData;
 }
 // (18-077) "14:05 받음 · 30곳" · 다시 보냈으면 "새 순서로 바뀌었어요"(이 폰에서 한 번 본 뒤에는 안 떠요)
@@ -1889,7 +1976,7 @@ function drawShip() {
   h += '<div class="card"><div class="row"><b class="grow" style="font-size:20px">' + (multi ? "오늘 완료 " + todayDone + " / " + todayN + "곳" : "오늘 완료 " + done + " / " + list.length + "곳") + "</b>" +
     '<button class="btn sec2" type="button" id="shReload" style="min-height:40px">새로</button></div>' +
     '<label class="tog"><input type="checkbox" id="shNavNext"' + (pref.navNext ? " checked" : "") + "> 완료하면 다음 곳 길안내 켜기</label>" +
-    hudProgHtml(multi ? todayDone : done, multi ? todayN : list.length) + shipSentHtml() + fx40AlertHtml(all) + "</div>";
+    hudProgHtml(multi ? todayDone : done, multi ? todayN : list.length) + shipSentHtml() + ntShipLine(list) + fx40AlertHtml(all) + "</div>";
   h += list.length ? list.map(function (st, i) {
     const items = stopItems(st);
     const memo = MEMO_KEYS.map(function (k) { return st.c[k[0]] ? "<b>" + k[1] + "</b> " + esc(st.c[k[0]]) : ""; }).filter(Boolean);
@@ -1899,6 +1986,7 @@ function drawShip() {
     //  (20-01 · 써니 12-16 수정3차 32 · 대표님 배치) 카드 접기 — 1줄 거래처 ····· 품목 요약 / 2줄 주소 ····· 완료 시간(완료했을 때만) / 3줄 [더보기 ▾] [✓ 완료]·[완료 취소]
     //   [더보기]를 누르면 길안내 · 수금 · 사진 · 명세서 · 반품 · 배송중 전표수정 · 메모 · 이슈 체크(빨강). 거래처 메모 · 오늘 ★ · 남긴 메모는 배송에 꼭 필요해서 접어도 보여요
     const open = shipOpen.has(stopKey(st));
+    const ntP = (st.notes || []).some(function (x) { return ntPending(x) && ntMine(x); });   // (20-06 ⑤) 나에게 온 답 안 한 쪽지
     const more = [
       '<button class="btn sec2" type="button" data-act="nav" data-i="' + i + '">길안내</button>',
       feat("collect") && ui("collect") ? '<button class="btn sec2" type="button" data-act="collect" data-i="' + i + '">수금</button>' : "",
@@ -1910,15 +1998,16 @@ function drawShip() {
       '<button class="btn sec2" type="button" data-act="note" data-i="' + i + '">메모</button>',
       feat("ship") && sl("eye") ? '<button class="btn st-issue" type="button" data-act="issue" data-i="' + i + '">이슈 체크</button>' : ""
     ].filter(Boolean).join("");
-    return head + '<div class="card stop' + (st.done ? " done" : "") + (st.done && hudJust && hudJust === stopKey(st) ? " just" : "") + (open ? " open" : "") + '" data-stop="' + i + '">' +
+    return head + '<div class="card stop' + (st.done ? " done" : "") + (st.done && hudJust && hudJust === stopKey(st) ? " just" : "") + (open ? " open" : "") + (open && ntP ? " nt52open" : "") + '" data-stop="' + i + '">' +
       '<div class="st-r1"><div class="name"><span class="hud-no" aria-hidden="true">' + (noOf[i] < 10 ? "0" : "") + noOf[i] + "</span>" + esc(st.name) + (st.book !== myBook() ? '<span class="tag">' + esc(bookName(st.book)) + "</span>" : "") + (st.isNew ? '<span class="tag">⚠ 새</span>' : "") + (feat("photo") && sl("psend") && st45Sent(st) ? '<span class="st-sent">📄✓</span>' : "") + "</div>" +
         '<div class="st-sum">' + esc(stopSum(items)) + "</div></div>" +
       '<div class="st-r2"><span class="small muted st-addr">' + esc(st.c.addr || "주소 없음") + (st.c.addr2 ? " " + esc(st.c.addr2) : "") + "</span>" +
         (st.done ? '<span class="st-done">완료 ' + esc(hm(st.doneAt)) + "</span>" : "") + "</div>" +
       (memo.length || today.length ? '<div class="memo">' + memo.join(" · ") + (today.length ? (memo.length ? "<br>" : "") + "<b>오늘 ★</b> " + esc(today.join(" / ")) : "") + "</div>" : "") +
       (st.note ? '<div class="small note-line">✏️ ' + esc(st.note.text) + ' <span class="tiny muted">' + esc((st.note.by ? st.note.by + " " : "") + hm(st.note.at)) + "</span></div>" : "") +
+      ntStopHtml(st, i, open) +
       '<div class="acts">' +
-        '<button class="btn sec2" type="button" data-act="more" data-i="' + i + '" aria-expanded="' + open + '">' + (open ? "접기 ▴" : "더보기 ▾") + "</button>" +
+        '<button class="btn sec2' + (ntP && !open ? " nt52more" : "") + '" type="button" data-act="more" data-i="' + i + '" aria-expanded="' + open + '">' + (open ? "접기 ▴" : ntP ? "📌 전달 있음" : "더보기 ▾") + "</button>" +
         //  (20-01 · 써니 12-16 32) 완료한 곳은 그 자리에 [완료 취소](흰 바탕 · 빨간 테두리 · 빨간 글씨) — 누르면 확인 창 없이 바로 완료 전으로
         (st.done ? '<button class="btn undo-done" type="button" data-act="undo" data-i="' + i + '">완료 취소</button>' : '<button class="btn ok" type="button" data-act="done" data-i="' + i + '">✓ 완료</button>') +
       "</div>" +
@@ -1955,6 +2044,16 @@ function drawShip() {
       else if (act === "fix") openFix40(st);
       else if (act === "eye") openEye(st, b.dataset.eye);
       else if (act === "issue") openIssue(st);
+      else if (act === "nt" || act === "ntre") {   // (20-06 ⑤) 쪽지 답 — [✓ 했어요] · [못 만남] + 들은 말
+        const n = (st.notes || []).find(function (x) { return String(x.id) === b.dataset.n; });
+        if (!n) return;
+        if (act === "ntre") { n._re = true; drawShip(); return; }
+        if (ntBusy[n.id]) return;   // 두 단추를 같이 잠가요(했어요 · 못 만남이 연달아 가지 않게)
+        const one = b.closest(".nt52one"), inp = one && one.querySelector(".nt52in"), t = inp ? inp.value.trim() : "", bad = ntBadText(t);
+        if (bad) { toast(bad); return; }
+        ntBusy[n.id] = 1; if (one) one.querySelectorAll("button, input").forEach(function (x) { x.disabled = true; });
+        ntAnswer(n, b.dataset.v, t).then(function () { n._re = false; toast(b.dataset.v === "done" ? "✓ 했어요 - 팀장님께 갔어요" : "못 만남 - 팀장님께 갔어요"); }).catch(function (e) { toast("못 보냈어요 - " + (e && e.message || e)); }).finally(function () { delete ntBusy[n.id]; if (shipData && shipData.stops.indexOf(st) !== -1 && $("main")) drawShip(); });
+      }
       else if (act === "more") { const k = stopKey(st); if (shipOpen.has(k)) shipOpen.delete(k); else shipOpen.add(k); drawShip(); }
     });
   });
@@ -2115,7 +2214,7 @@ function openFix40(st) {
 let fx40 = null;   // { id, stop, row(서버 줄), s(그때 전표), lines[{ it, q0, q, ret }], memo, busy }
 async function fx40Open(id, stop) {
   let row = null;
-  try { const r = await api("/rest/v1/slips?select=id,kind,date,data,updated_at,deleted&id=eq." + pEnc(id)); row = Array.isArray(r) && r[0] ? r[0] : null; }
+  try { row = await pSlipGet(id, "id,kind,date,data,updated_at,deleted"); }   // (20-05) 원가를 뺀 창으로(서버 30번 뒤)
   catch (e) { toast("전표를 못 불러왔어요 - " + e.message); return; }
   if (!row || row.deleted) { toast("그 전표가 없어졌어요 - [새로]를 눌러 주세요."); return; }
   const s = Object.assign({}, row.data, { id: row.id, kind: row.kind, date: row.date });
@@ -2265,8 +2364,9 @@ async function fx40Save(btn) {
     //  재고 맞추기 표시는 품목이 바뀌었을 때만(메모만 고친 것은 재고와 상관없어요)
     if (r.ch.length && !s0.phoneNew && !s0.phoneFix && s0.stockApplied !== false) d.phoneFix = { prev: (s0.items || []).map(function (it) { return Object.assign({}, it); }), at: now };
     d.fieldFix = (Array.isArray(s0.fieldFix) ? s0.fieldFix : []).concat([{ at: now, by: me.name, byId: me.login_id, ch: r.ch, memo: memo, before: r.t0, after: r.t1 }]).slice(-20);
-    const got = await api("/rest/v1/slips?id=eq." + pEnc(F.id) + "&updated_at=eq." + pEnc(F.row.updated_at), { method: "PATCH", headers: { Prefer: "return=representation" }, body: { data: d } });
-    if (!Array.isArray(got) || !got.length) { toast("그 사이 이 전표가 바뀌었어요 - 다시 열어서 고쳐 주세요."); fx40 = null; closeSheet(); try { await loadShip(); drawShip(); } catch (e) {} return; }
+    //  (20-05) 서버 30번 뒤엔 phone_slip_save 가 원가 · phoneFix.prev 를 서버의 지금 줄에서 다시 붙여요(폰은 원가를 모름)
+    const saved = await pSlipSave(F.row, d);
+    if (!saved) { toast("그 사이 이 전표가 바뀌었어요 - 다시 열어서 고쳐 주세요."); fx40 = null; closeSheet(); try { await loadShip(); drawShip(); } catch (e) {} return; }
     fx40 = null; closeSheet();
     toast("✓ 고쳤어요 - 합계 " + won(r.t1) + "원");
     try { await loadShip(); drawShip(); } catch (e) {}
@@ -2306,14 +2406,13 @@ function fx40AlertOpen(stops) {
 //  본 것 표시 = 전표에 fixSeen { at(본 고치기의 시각), by, seenAt } — 서버의 지금 줄 위에(updated_at 조건)
 async function fx40See(id, at) {
   for (let k = 0; k < 3; k++) {
-    const r = await api("/rest/v1/slips?select=data,updated_at&id=eq." + pEnc(id));
-    const row = Array.isArray(r) && r[0] ? r[0] : null;
-    if (!row) return;
+    const row = await pSlipGet(id, "id,data,updated_at,deleted");   // (20-05) 원가를 뺀 창으로 · 쓰기는 함수로
+    if (!row || row.deleted) return;   // 그 사이 지워진 전표면 조용히 끝 (두 직원 검토)
     const was = String((row.data && row.data.fixSeen && row.data.fixSeen.at) || "");
     if (was >= String(at)) return;   // 누가 이미 그보다 뒤 것까지 봤으면 그대로 (코덱스 검토 — 옛 값으로 덮지 않게)
     const d = Object.assign({}, row.data || {}, { fixSeen: { at: at, by: me.name, seenAt: new Date().toISOString() } });
-    const got = await api("/rest/v1/slips?id=eq." + pEnc(id) + "&updated_at=eq." + pEnc(row.updated_at), { method: "PATCH", headers: { Prefer: "return=representation" }, body: { data: d } });
-    if (Array.isArray(got) && got.length) return;
+    if (await pSlipSave(row, d)) return;
+    if (row._why === "gone") return;
   }
   throw new Error("다른 곳에서 같이 고치는 중이에요 - 잠시 뒤 다시 눌러 주세요.");
 }
@@ -2511,19 +2610,24 @@ function openReturn(st) {
   });
 }
 let prodAll = null, prodAt = 0;   // (20-04) prodAt = 받은 때 — 10분 지나면 새로(낮에 출고가를 바꿔도 옛 단가로 안 넣게)
+//  (20-05 · 써니 12-21 '계란 두 벌') 이 지점에서 고를 수 있는 제품 — 지점 · 대리점 제품은 그 장부 것만 · 본점 제품은 '보이는 장부'(showBooks)에 이 지점이 있거나 비었을 때(장부 prodPickHidden 과 같은 규칙). 본점(book "")은 늘 다
+function pSeenIn(p, book) {
+  if (p.regBook && p.regBook !== String(book)) return false;
+  return !book || !Array.isArray(p.showBooks) || !p.showBooks.length || p.showBooks.indexOf(String(book)) !== -1;
+}
 async function loadProds() {
   if (prodAll && Date.now() - prodAt < 600000) return prodAll;
   //  (20-04 · 대표님 12-20) 필요한 칸만 — 입고가 · 가격 기록 같은 원가는 폰에 안 받아요
-  const rows0 = (await api("/rest/v1/products?select=code,n:data->>name,s:data->>spec,u:data->>unit,sale:data->>sale,rb:data->>regBook,km:data->>kamis,g:data->>group,pr:data->price,rt:data->retail,pa:data->priceA,pb:data->priceB,pc:data->priceC,pd:data->priceD,pe:data->priceE&deleted=eq.false&limit=5000")) || [];
-  const rows = rows0.map(function (r) { return { code: r.code, data: { name: r.n, spec: r.s, unit: r.u, sale: r.sale, regBook: r.rb, kamis: r.km, group: r.g, price: r.pr, retail: r.rt, priceA: r.pa, priceB: r.pb, priceC: r.pc, priceD: r.pd, priceE: r.pe } }; });
+  const rows0 = (await api("/rest/v1/products?select=code,n:data->>name,s:data->>spec,u:data->>unit,sale:data->>sale,rb:data->>regBook,km:data->>kamis,g:data->>group,pr:data->price,rt:data->retail,pa:data->priceA,pb:data->priceB,pc:data->priceC,pd:data->priceD,pe:data->priceE,sb:data->showBooks&deleted=eq.false&limit=5000")) || [];
+  const rows = rows0.map(function (r) { return { code: r.code, data: { name: r.n, spec: r.s, unit: r.u, sale: r.sale, regBook: r.rb, kamis: r.km, group: r.g, price: r.pr, retail: r.rt, priceA: r.pa, priceB: r.pb, priceC: r.pc, priceD: r.pd, priceE: r.pe, showBooks: Array.isArray(r.sb) ? r.sb.map(String) : [] } }; });
   prodAt = Date.now();
-  prodAll = rows.map(function (r) { const d = r.data || {}; return { code: r.code, name: String(d.name || ""), spec: String(d.spec || ""), unit: String(d.unit || ""), sale: d.sale, regBook: String(d.regBook || ""), kamis: String(d.kamis || ""), group: String(d.group || ""), price: d.price, retail: d.retail, priceA: d.priceA, priceB: d.priceB, priceC: d.priceC, priceD: d.priceD, priceE: d.priceE }; })
-    .filter(function (p) { return p.name && p.sale !== "판매중지" && !/^삭제/.test(p.name); });
+  prodAll = rows.map(function (r) { const d = r.data || {}; return { code: r.code, name: String(d.name || ""), spec: String(d.spec || ""), unit: String(d.unit || ""), sale: d.sale, regBook: String(d.regBook || ""), kamis: String(d.kamis || ""), group: String(d.group || ""), price: d.price, retail: d.retail, priceA: d.priceA, priceB: d.priceB, priceC: d.priceC, priceD: d.priceD, priceE: d.priceE, showBooks: d.showBooks || [] }; })
+    .filter(function (p) { return p.name && p.sale !== "판매중지" && !/^\s*삭제/.test(p.name); });
   return prodAll;
 }
 async function openSaleDraft(c) {
   let all;
-  try { all = (await loadProds()).filter(function (p) { return !p.regBook || p.regBook === (c.book || ""); }); } catch (e) { toast("품목을 못 불러왔어요 - " + e.message); return; }
+  try { all = (await loadProds()).filter(function (p) { return pSeenIn(p, (c.book || "")); }); } catch (e) { toast("품목을 못 불러왔어요 - " + e.message); return; }
   const pick = [];
   let day = todayStr();
   const tmr = ymd(new Date(Date.now() + 864e5));
@@ -2690,7 +2794,7 @@ async function ibOldCount() {
 const IB_GROUPS = [["all", "전체"], ["ord", "🧾 주문"], ["col", "💰 수금"], ["chk", "🔎 확인"]];   // (대표님 12-21 밤) 탭 넷 — 주문(문자 주문 · 매출 / 반품 초안 · 출고마감) · 수금(은행 입금 · 현장 수금) · 확인(그 밖 — 주문 아닌 문자 · 영업 기록 …)
 let ibKind = "all";
 const IB_SHORT = { all: "전체", ord: "주문", col: "수금", chk: "확인" };
-function ibGroupOf(r) { const k = r && r.kind; if (k === "bank" || k === "collect") return "col"; if (k === "sale" || k === "return" || k === "close" || (k === "sms" && !aiEtc(r))) return "ord"; return "chk"; }
+function ibGroupOf(r) { const k = r && r.kind; if (k === "bank") return ((r.data && r.data.parsed) || {}).io === "출금" ? "chk" : "col"; if (k === "collect") return "col"; if (k === "sale" || k === "return" || k === "close" || (k === "sms" && !aiEtc(r))) return "ord"; return "chk"; }
 //  (장부 19-16) 문자 초안 AI 도우미가 '주문 아님'(답장 · 부탁 · 입금 이야기 · 광고)으로 본 문자 — 종류 '💭 기타'. 문자는 그대로 남고, 주문이면 [고쳐서 넣기]
 //  (장부 19-16 덧붙임) 지점을 모르는 문자(needBook — 두 지점 폰에 처음 온 번호)는 초안 없이 AI 가 주문 · 아닌지만 나눠요(data.ai.nb) — 장부 aiNbOf 와 같은 규칙
 function aiNbOf(r) { const d = (r && r.data) || {}, a = d.ai; return r && r.status === "wait" && a && a.nb && !d.draft && !d.approve && !d.done && a.kind && a.kind !== "fail" ? a : null; }   // (교차검증) 끝난 줄 · 반려한 줄에는 안내를 안 남겨요
@@ -2839,7 +2943,9 @@ function smsDraftHtml(r) {
   const its = (dr.items || []).map(function (it) { return "<div>" + esc(it.name) + (it.spec ? " " + esc(it.spec) : "") + ' <b class="num">' + esc(String(it.qty)) + "</b>" + (Number(it.price) > 0 ? " × " + won(it.price) : "") + (it.g ? ' <b style="color:#c62828">(짐작)</b>' : "") + (it.rs ? ' <span class="tiny muted">(최근매출가)</span>' : "") + (it.op && Number(it.op) === Number(it.price) ? ' <b style="color:#c62828">(지난 단가)</b>' : "") + (it.np && !(Number(it.price) > 0) ? ' <b style="color:#c62828">(단가를 넣어 주세요)</b>' : "") + "</div>"; }).join("") +
     ((dr.items || []).some(function (it) { return it.g; }) ? '<div style="color:#c62828">⚠ (짐작) = 이 거래처가 최근에 산 품목으로 맞춘 것 - 문자와 견줘 보세요</div>' : "") +
     (dr.weak ? '<div style="color:#c62828">⚠ 일부 품목의 지난 가격을 다 못 읽었어요 - 단가를 봐 주세요</div>' : "") +
-    ((dr.items || []).length && Number(dr.miss) > 0 ? '<div style="color:#c62828">⚠ 못 읽은 품목 말이 ' + Number(dr.miss) + "개 있어요 - 승인해도 장부에서 한 번 더 확인해요</div>" : "");
+    ((dr.items || []).length && Number(dr.miss) > 0 ? '<div style="color:#c62828">⚠ 못 읽은 품목 말이 ' + Number(dr.miss) + "개 있어요 - 승인해도 장부에서 한 번 더 확인해요</div>" : "") +
+    //  (주간 검수 12-20) 이 번호가 지점 두 곳 이상의 거래처에 있거나(numHit) 번호로 지점을 못 봤으면(numErr) — 장부처럼 폰에도 경고(서버는 첫 지점에 넣고 자동승인만 끊어요)
+    (r.kind === "sms" && r.data && ((r.data.numHit && Number(r.data.numHit.n) > 1) || r.data.numErr) ? '<div style="color:#c62828;font-weight:700">⚠ ' + (r.data.numErr ? "번호로 지점을 못 봤어요" : "이 번호가 지점 " + Number(r.data.numHit.n) + "곳에 있어요") + " - 어느 지점 주문인지 꼭 확인해 주세요([수정] → 거래처 [찾기]에서 지점까지)</div>" : "");
   const fix = r.kind === "sms" && typeof smsCanEdit === "function" && smsCanEdit(r);   // (장부 18-118) 팀장 · 대표는 폰에서 거래처를 고를 수 있어요
   const who = dr.cust || (dr.cands > 1 ? "이 번호 거래처가 " + dr.cands + "곳 - " + (fix ? "아래 단추에서 골라요" : "장부에서 골라요") : "거래처를 모르는 번호 - " + (fix ? "아래 단추에서 골라요" : "장부에서 넣어요"));
   const tot = (dr.items || []).reduce(function (a, it) { return a + (Number(it.qty) || 0) * (Number(it.price) || 0); }, 0);
@@ -2868,22 +2974,33 @@ function pDupFind(r, cust, date) {
   return p.then(withQ);
 }
 async function pDupFind0(r, cust, date, bk) {   // (장부 19-05) 고른 지점 장부에서 찾아요
-  const l = (await apiSlipsRead("/rest/v1/slips?select=id,data&deleted=eq.false&kind=eq." + pEnc("매출") + "&date=eq." + date + "&data->>customer=eq." + pEnc(cust) + pBookQ(bk) + "&limit=500")) || [];
-  const out = l.filter(function (x) { return x && x.data && String(x.data.smsId || "") !== "pi" + r.id; });
+  //  (20-09 · 대표님 12-22) 앞뒤 하루도 받아 둬요 — PC 에서 오늘 날짜로 손으로 넣은 전표와 폰 승인(다음 날)은 날짜가 달라 안 걸렸어요. 앞뒤 날 것은 near 표시만 하고, 같은 품목 · 20시간 안에 넣은 것만 pDupGate 가 물어요
+  const l = (await apiSlipsRead("/rest/v1/slips?select=id,date,data&deleted=eq.false&kind=eq." + pEnc("매출") + "&date=gte." + pAddDays(date, -1) + "&date=lte." + pAddDays(date, 1) + "&data->>customer=eq." + pEnc(cust) + pBookQ(bk) + "&limit=500")) || [];
+  const out = l.filter(function (x) { return x && x.data && String(x.data.smsId || "") !== "pi" + r.id && !(Array.isArray(x.data.mergedSms) && x.data.mergedSms.indexOf("pi" + r.id) >= 0); });
+  out.forEach(function (x) { const d = x.date || x.data.date; if (d !== date) { x.near = 1; x.day = d; } });
   //  (안티그래비티 검토) 아직 전표가 안 된 '승인한 문자'도 — 장부가 꺼진 아침에 같은 거래처 문자 두 통을 차례로 승인할 때
-  const w = (await api("/rest/v1/phone_inbox?select=id,book,data&status=eq.wait&kind=eq.sms&data->approve=not.is.null&id=neq." + r.id + "&data->approve->draft->>cust=eq." + pEnc(cust) + "&data->approve->draft->>date=eq." + date + "&limit=500")) || [];
+  const w = (await api("/rest/v1/phone_inbox?select=id,book,data&status=eq.wait&kind=eq.sms&data->approve=not.is.null&id=neq." + r.id + "&data->approve->draft->>cust=eq." + pEnc(cust) + "&data->approve->draft->>date=in.(" + [pAddDays(date, -1), date, pAddDays(date, 1)].join(",") + ")&limit=500")) || [];
   w.forEach(function (x) {
     const a = x && x.data && x.data.approve && x.data.approve.draft;
-    if (!a || a.cust !== cust || a.date !== date || pRowBook(x) !== bk) return;
+    if (!a || a.cust !== cust || pRowBook(x) !== bk) return;
     if (out.some(function (s) { return String(s.data.smsId || "") === "pi" + x.id; })) return;   // 이미 전표가 된 것
-    out.push({ id: "pi" + x.id, data: { no: "승인한 문자(아직 전표 전)", items: a.items || [], total: a.total, wait: 1 } });
+    const o = { id: "pi" + x.id, data: { no: "승인한 문자(아직 전표 전)", items: a.items || [], total: a.total, wait: 1, createdAt: x.data.approve.at } };
+    if (a.date !== date) { o.near = 1; o.day = a.date; }   // (20-09) 앞뒤 하루에 승인해 둔 문자도 같은 규칙으로
+    out.push(o);
   });
   return out;
+}
+//  (20-09) 앞뒤 하루 전표가 같은 주문으로 보이나 — 넣은 지 20시간 안 + 같은 품목이 하나라도 (장부 dupNear20 과 같은 규칙 — 바꾸면 둘 다)
+function pDupKeys(it) { const c = String((it && it.code) || "").trim(), n = String((it && it.name) || "").replace(/\s+/g, ""); return (c ? ["c" + c] : []).concat(n ? ["n" + n + "|" + String((it && it.spec) || "").replace(/\s+/g, "")] : []); }   // 관리코드가 같거나 품명+규격이 같으면 같은 품목
+function pDupNear(x, dr) {
+  const t = Date.parse((x.data && x.data.createdAt) || ""); if (!t || Math.abs(Date.now() - t) > 20 * 3600000) return false;
+  const mine = {}; (dr.items || []).forEach(function (it) { if (it && pNum(it.qty) >= 0) pDupKeys(it).forEach(function (k) { mine[k] = 1; }); });
+  return (x.data.items || []).some(function (it) { return it && pNum(it.qty) >= 0 && pDupKeys(it).some(function (k) { return mine[k]; }); });
 }
 async function pDupGate(r, dr, btn, label) {   // true = 그대로 진행 / false = 물어보는 중(단추를 다시 살려 둠)
   delete dr.dupOk;   // (코덱스 검토) 앞 시도의 동의를 들고 가지 않게 — 이번에 찾은 전표에 동의했을 때만 다시 붙여요
   if (r && r.kind === "return") return true;   // (장부 19-00) 반품은 그날 배송한 전표가 늘 있어서 묻지 않아요 — 장부도 반품(반입)은 안 물어요 (Fable 검수)
-  const l = await pDupFind(r, dr.cust, dr.date);
+  const l = (await pDupFind(r, dr.cust, dr.date)).filter(function (x) { return !x.near || pDupNear(x, dr); });
   if (!btn.isConnected) return false;   // (코덱스 검토) 찾는 사이 [취소] · [돌아가기]를 눌렀으면 그만
   if (!l.length) return true;
   const ids = l.map(function (x) { return String(x.id); }), key = dr.cust + "|" + dr.date + "|" + ids.slice().sort().join(",");
@@ -2891,11 +3008,11 @@ async function pDupGate(r, dr, btn, label) {   // true = 그대로 진행 / fals
   btn.dataset.dup = key;
   let box = $("dupBox");
   if (!box) { const seg = btn.closest(".seg") || btn.parentNode; seg.insertAdjacentHTML("beforebegin", '<div id="dupBox"></div>'); box = $("dupBox"); }
-  box.innerHTML = '<div class="card" style="border:2px solid #c62828;color:#c62828"><b>⚠ 같은 날(' + esc(String(dr.date).slice(5)) + ") " + esc(dr.cust) + " 전표가 이미 " + l.length + "건 있어요</b>" +
-    l.slice(0, 5).map(function (x) { const its = (x.data.items || []).filter(function (it) { return it && it.name; }); return '<div class="small">· ' + esc(x.data.no || "") + " · " + won(x.data.wait ? Number(x.data.total) || 0 : pCalc(x.data).total) + "원" + (its.length ? " · " + esc(its[0].name) + (its.length > 1 ? " 외 " + (its.length - 1) + "건" : "") : "") + (x.data.smsId ? " (문자)" : "") + "</div>"; }).join("") +
+  box.innerHTML = '<div class="card" style="border:2px solid #c62828;color:#c62828"><b>⚠ ' + (l.some(function (x) { return !x.near; }) ? "같은 날(" + esc(String(dr.date).slice(5)) + ") " : "바로 앞뒤 날에 ") + esc(dr.cust) + " 전표가 이미 " + l.length + "건 있어요</b>" +
+    l.slice(0, 5).map(function (x) { const its = (x.data.items || []).filter(function (it) { return it && it.name; }); return '<div class="small">· ' + (x.near ? "<b>" + esc(String(x.day).slice(5)) + "</b> " : "") + esc(x.data.no || "") + " · " + won(x.data.wait ? Number(x.data.total) || 0 : pCalc(x.data).total) + "원" + (its.length ? " · " + esc(its[0].name) + (its.length > 1 ? " 외 " + (its.length - 1) + "건" : "") : "") + (x.data.smsId ? " (문자)" : "") + "</div>"; }).join("") +
     '<div class="small" style="margin-top:4px">같은 주문이 두 번 들어가는 것일 수 있어요. 하루에 두 번 주문한 것이면 아래 [그래도 ' + esc(label) + '] 단추를 한 번 더 눌러요.</div>' +
     //  (20-04 · 대표님 12-20) 연달아 온 추가 주문 — 앞 전표에 품목을 더해 한 장으로(명세서 뽑음 · 배송 앱으로 보냄 · 배송 끝 · 마감 · 지점 연결 전표는 안 됨 — 그때는 따로 한 장)
-    (r && r.kind === "sms" && Array.isArray(dr.items) && dr.items.length ? l.filter(function (x) { return !x.data.wait && /^\d+$/.test(String(x.id)); }).slice(0, 3).map(function (x) {
+    (r && r.kind === "sms" && Array.isArray(dr.items) && dr.items.length ? l.filter(function (x) { return !x.near && !x.data.wait && /^\d+$/.test(String(x.id)); }).slice(0, 3).map(function (x) {
       return '<button class="btn sec2 wide" type="button" data-mg="' + esc(String(x.id)) + '" style="margin-top:6px">' + esc(x.data.no || "앞 전표") + "에 더하기 (한 장으로)</button>"; }).join("") : "") + "</div>";
   btn.textContent = "그래도 " + label;
   btn.disabled = false;
@@ -2909,14 +3026,13 @@ async function pDupGate(r, dr, btn, label) {   // true = 그대로 진행 / fals
 //  (20-04 · Fable 검수) 이 문자로 만든 전표 — 그 문자 전표(smsId) 또는 그 문자를 '앞 전표에 더하기'로 넣은 전표(mergedSms). 따로 두 번 물어요(or 안의 json 비교 글자 모양을 피해서)
 async function pMadeBySms(id, sel) {
   const base = "/rest/v1/slips?select=" + sel + "&deleted=eq.false&limit=1";
-  const got = await Promise.all([api(base + "&data->>smsId=eq.pi" + id), api(base + "&data->mergedSms=cs." + encodeURIComponent('["pi' + id + '"]')).catch(function () { return []; })]);
+  const got = await Promise.all([api(base + "&data->>smsId=eq.pi" + id), api(base + "&data->mergedSms=cs." + encodeURIComponent('["pi' + id + '"]')).catch(function (e) { if (e && e.status === 400) return []; throw e; })]);   // (주간 검수 12-20 · 코덱스) 끊겨서 못 찾은 것을 "더한 적 없음"으로 보지 않아요 — 못 봤으면 승인을 멈추고 다시(앞 전표에 더한 문자가 따로 한 장 더 들어가지 않게)
   return (got[0] && got[0].length ? got[0] : got[1]) || [];
 }
 async function pMergeInto(r, dr, id, btn) {
   if (btn) btn.disabled = true;
   try {
-    const rr = await api("/rest/v1/slips?select=id,kind,date,data,updated_at,deleted&id=eq." + pEnc(id));
-    const row = Array.isArray(rr) && rr[0] ? rr[0] : null;
+    const row = await pSlipGet(id, "id,kind,date,data,updated_at,deleted");   // (20-05) 원가를 뺀 창으로(서버 30번 뒤) · 쓰기는 함수가 원가를 다시 붙여요
     if (!row || row.deleted) { toast("그 전표가 없어졌어요 - [그래도] 단추로 따로 넣어 주세요."); return; }
     const s0 = row.data || {}, s = Object.assign({}, s0, { id: row.id, kind: row.kind, date: row.date });
     let why = fx40Why(s);
@@ -2955,8 +3071,7 @@ async function pMergeInto(r, dr, id, btn) {
     d.fieldFix = (Array.isArray(s0.fieldFix) ? s0.fieldFix : []).concat([{ at: now, by: me.name, byId: me.login_id, ch: ch, memo: "추가 문자", before: t0, after: t1 }]).slice(-20);
     d.mergedSms = (Array.isArray(s0.mergedSms) ? s0.mergedSms : []).concat(["pi" + r.id]).slice(-20);
     d.memo = ((String(s0.memo || "").trim() ? String(s0.memo).trim() + " · " : "") + "[추가 문자] " + String(r.raw || "").replace(/\s+/g, " ").slice(0, 60)).slice(-500);
-    const got = await api("/rest/v1/slips?id=eq." + pEnc(row.id) + "&updated_at=eq." + pEnc(row.updated_at), { method: "PATCH", headers: { Prefer: "return=representation" }, body: { data: d } });
-    if (!Array.isArray(got) || !got.length) { toast("그 사이 이 전표가 바뀌었어요 - 다시 열어 주세요."); return; }
+    if (!(await pSlipSave(row, d))) { toast("그 사이 이 전표가 바뀌었어요 - 다시 열어 주세요."); return; }
     let inboxOk = false;
     try {
       const cur = await api("/rest/v1/phone_inbox?select=data&id=eq." + r.id);
@@ -3071,7 +3186,7 @@ function drawInbox() {
   inboxBalFill();   // (장부 18-118) 수금 초안 카드의 '지금 미수'
   if (skOn()) { ibSkWire(); skTick(); }   // (19-18) 줄 누르면 펼침 · 품목 색 띠 · 제목 줄 날짜 칩
   $("main").querySelectorAll("button[data-act]").forEach(function (b) {
-    b.addEventListener("click", function () { if (b.dataset.act === "ibopen") { const c = b.closest(".ibc"), ln = c && c.querySelector(".ib-line"); if (c) { c.classList.add("open"); if (ln) ln.setAttribute("aria-expanded", "true"); c.scrollIntoView({ block: "nearest" }); } return; } const cd = b.closest("[data-row]"), rid = cd ? String(cd.dataset.row) : "", row = rid ? inboxRows.find(function (x) { return String(x.id) === rid; }) : inboxRows[Number(b.dataset.i)]; if (!row) { toast("목록이 바뀌었어요 - 다시 그렸어요. 한 번 더 눌러 주세요."); try { drawInbox(); } catch (e) {} return; } inboxAct(row, b.dataset.act); });   // (대표님 12-21 밤 · 핀셋 20-05) 줄 번호(data-i)가 아니라 카드의 줄 id 로 찾아요 — 앞 줄을 저장해 목록에서 빼면 번호가 밀려 다른 줄 · 빈 줄이 잡혔어요
+    b.addEventListener("click", function () { if (b.dataset.act === "ibopen") { const c = b.closest(".ibc"), ln = c && c.querySelector(".ib-line"); if (c) { c.classList.add("open"); if (ln) ln.setAttribute("aria-expanded", "true"); c.scrollIntoView({ block: "nearest" }); } return; } const cd = b.closest("[data-row]"), rid = cd ? String(cd.dataset.row) : "", row = rid ? inboxRows.find(function (x) { return String(x.id) === rid; }) : inboxRows[Number(b.dataset.i)]; if (!row) { toast("목록이 바뀌었어요 - 다시 그렸어요. 한 번 더 눌러 주세요."); try { drawInbox(); } catch (e) {} return; } inboxAct(row, b.dataset.act); });   // (대표님 12-21 밤) 줄 번호(data-i)가 아니라 카드의 줄 id 로 찾아요 — 앞 줄을 저장해 목록에서 빼면 번호가 밀려 다른 줄 · 빈 줄이 잡혔어요
   });
   try { fqPaint(); } catch (e) { /* 표시만 */ }   // (20-02 교차검증) 목록을 다시 그려도 저장 중 · 실패 표시를 다시
 }
@@ -3104,6 +3219,7 @@ function ibSum(r) {
   if (aiEtc(r)) { o.flags.unshift("💭 기타 - AI: 주문이 아니에요"); o.ai = true; }
   else if (aiNbOf(r) && aiNbOf(r).kind === "order") { o.flags.unshift("🤖 AI: 주문으로 보여요"); o.ai = true; }
   if (d.needBook || d.bookErr) o.flags.push("⚠ 지점 확인 필요");
+  else if (r.kind === "sms" && ((d.numHit && Number(d.numHit.n) > 1) || d.numErr)) o.flags.push(d.numErr ? "⚠ 번호로 지점을 못 봤어요 - 지점 확인" : "⚠ 번호가 지점 " + Number(d.numHit.n) + "곳에 - 지점 확인");   // (주간 검수 12-20)
   if (d.photo) o.flags.push("📷 사진 문자 - 폰 문자함 확인");
   if (d.trunc) o.flags.push("⚠ 글이 잘렸어요");
   if (d.approve) o.flags.push(d.approve.auto ? (r.kind === "bank" ? "🤖 자동수금" : "🤖 자동승인") : "✓ 승인함");   // (장부 19-26) 은행 입금 줄은 자동수금
@@ -3458,8 +3574,9 @@ async function deLoadCust(st) {   // (장부 19-08) st = 그 창의 초안(기�
 // ── (장부 19-08 · 대표님 12-07) 거래처 [고르기] = 지점 + 거래처를 한 번에 ──
 //  이 사람이 맡은 지점 전체의 거래처를 한 목록으로([전체] [지점…] 단추 · 줄마다 지점 표시). 거래처를 고르면 지점도 같이 정해져요.
 //  문자 초안 · 전화주문이 같은 목록을 써요. 지점이 하나뿐인 사람은 예전처럼 그 지점 거래처만(지점 표시 없음).
-//  ─── (20-04 · 대표님 12-20) 새 주문 알림 — 팀장 · 대표 폰에 "받은 정보함에 새 주문이 있어요" ───
-//   알림에는 거래처 · 금액이 안 들어가요(잠금 화면에 안 보이게). 누르면 앱이 열리고 받은 정보함으로 가요.
+//  ─── (20-04 · 대표님 12-20) 새 주문 알림 — 팀장 · 대표 폰에 "○○식당 새 주문" ───
+//   (20-05) 알림 글 = 거래처 이름만(처음 보는 번호면 "새 주문 문자 (거래처 확인 필요)") — 품목 · 수량 · 금액은 안 들어가요(잠금 화면에 보여서).
+//   서버가 이 폰의 열쇠(p256dh · auth)로 잠가 보내서 알림 회사도 못 읽어요(sms-in pushEncrypt · sw.js). 누르면 앱이 열리고 받은 정보함으로 가요.
 //   켜면 서버 표 push_subs(28번 SQL)에 이 폰의 알림 주소 + 맡은 지점이 한 줄 남아요. 로그아웃하면 지워요.
 const PUSH_PUB = "BO2TAYd4xig7LThIr92TmdWyc-gy29w_ObUlwPYXHyfZ2FnBzpjRZ02WowfsYpE1Cn1sP_rADxBsRTGjIHVWtP4";   // 공개 열쇠(비밀 아님) — 비밀 열쇠는 서버 Secrets 에만
 function pushCan() { return !!(canAll() && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window); }
@@ -3592,7 +3709,7 @@ async function deSetCust(b, name) {
     c = got[0][0];
     if (!c) throw new Error("그 거래처를 장부에서 못 찾았어요.");
     list = got[0][1];
-    if (moved) { prods = got[1].filter(function (p) { return !p.regBook || p.regBook === b; }); rec = got[2]; }   // (19-11) 새 지점의 최근매출가 표
+    if (moved) { prods = got[1].filter(function (p) { return pSeenIn(p, b); }); rec = got[2]; }   // (19-11) 새 지점의 최근매출가 표
   } catch (e) {
     if (de !== st || !$("sheetBg")) return;
     toast("거래처를 그대로 뒀어요 - " + e.message);
@@ -3637,7 +3754,7 @@ async function deLoadProds(st) {
   st = st || de;
   const book = st.book;
   const got = await Promise.all([loadProds(), book == null ? null : pBookRecent(book)]);   // (20-04) 함께 받기
-  st.prods = book == null ? [] : got[0].filter(function (p) { return !p.regBook || p.regBook === book; });
+  st.prods = book == null ? [] : got[0].filter(function (p) { return pSeenIn(p, book); });
   st.rec = book == null ? null : got[1];   // (19-11) 지점이면 최근매출가 표
 }
 //  (장부 19-08) 19-05 의 따로 있던 [지점 고르기] 단추(dePickBook)는 없앴어요 — 지점은 거래처 [고르기]에서 같이 정해요(deSetCust)
@@ -4467,6 +4584,7 @@ async function fqRun0() {
       const op = head;
       try { const cur = await fqGet(op.key); if (!cur) { fq.list = fq.list.filter(function (o) { return o !== op; }); fqCardDone(op); continue; } } catch (e) { /* 저장함을 못 읽으면 그대로 보내요(같은 열쇠라 두 번 안 들어감) */ }
       op.state = "busy"; op.tries++; if (!op.t1) op.t1 = Date.now(); fqPaint();
+      try { await fqPut(op); } catch (e) { /* 저장함이 안 되면 그대로 보내요(같은 열쇠라 두 번 안 들어감) */ }   // (주간 검수 12-20 · 안티 · 코덱스) 보낸 횟수를 저장함에도 — 보내는 중에 앱이 꺼졌다 켜져도 [취소]가 서버에 먼저 물어요(다시 읽을 때 busy 는 wait 로)
       const left = FQ_SLOW - (Date.now() - op.t1);
       const slow = setTimeout(function () { if (op.state === "busy") { op.slow = true; fqPaint(); } }, Math.max(0, left));
       let res = null, err = null;
@@ -4857,7 +4975,7 @@ async function poOpen(book, name) {
     const got = await Promise.all([deLoadCust(mine), loadProds(), pBookRecent(book)]);   // (20-04) 함께 받기
     if (de !== mine) return;   // 불러오는 사이 다른 창을 열었어요
     if (!de.c) throw new Error("그 거래처를 장부에서 못 찾았어요.");
-    de.prods = got[1].filter(function (p) { return !p.regBook || p.regBook === book; });
+    de.prods = got[1].filter(function (p) { return pSeenIn(p, book); });
     de.rec = got[2];   // (19-11) 지점이면 최근매출가 표
     if (de !== mine) return;
     let cut = 0;
@@ -4942,7 +5060,7 @@ async function pDupYield(q, my, money) {
   const same = String(keep.cu || "") === String(my.customer || "") && String(keep.date || "") === String(my.date || "") && (!money || Math.round(pNum(keep.am)) === Math.round(pNum(my.amount)));
   if (!same) return { stuck: true, no: keep.no, id: keep.id };
   try {
-    const got = await api("/rest/v1/slips?id=eq." + my.id + "&deleted=eq.false" + (money ? "" : "&data->>phoneNew=eq.1"), { method: "PATCH", headers: { Prefer: "return=representation" }, body: { deleted: true } });
+    const got = await api("/rest/v1/slips?id=eq." + my.id + "&deleted=eq.false" + (money ? "" : "&data->>phoneNew=eq.1") + "&select=id", { method: "PATCH", headers: { Prefer: "return=representation" }, body: { deleted: true } });
     if (!got || !got.length) return { stuck: true, no: keep.no, id: keep.id };
   } catch (e) { return { stuck: true, no: keep.no, id: keep.id }; }
   return keep;
@@ -5344,6 +5462,7 @@ function custSheet(c, due, row, back) {   // (장부 19-29) row = 이번 주 나
     rc39Row((tel ? '<a class="btn sec2" href="tel:' + esc(tel) + '">📞 전화</a>' : "") + (c.d.addr ? '<a class="btn sec2" href="https://map.kakao.com/link/search/' + encodeURIComponent(c.d.addr) + '" target="_blank" rel="noopener">🗺️ 지도</a>' : ""), feat("memo") && sl("rec")) +
     (feat("memo") && sl("rec") ? '<div id="rcBox"></div>' : ""));
   lvWire(c);
+  rcBackWire(back);
   if ($("rcBox")) rcMount($("rcBox"), { book: c.book, name: c.name, kind: "cust", due: due || null }, function (t, res) {
     if (due) { dueDone[(c.book || "") + "|" + c.name] = res.r || res.react || "기록"; openDue(); }   // 주문 올 때 지남에서 왔으면 목록으로(방금 것은 ✓)
     else if (back) back();
@@ -5428,7 +5547,7 @@ function mmDraw(c) {
     const q = this.value.trim(), inp = this;
     if (!q) { $("mmHits").innerHTML = ""; return; }
     let all;
-    try { all = (await loadProds()).filter(function (p) { return !p.regBook || p.regBook === (c.book || ""); }); } catch (e) { $("mmHits").innerHTML = '<div class="msg err">' + esc(e.message) + "</div>"; return; }
+    try { all = (await loadProds()).filter(function (p) { return pSeenIn(p, (c.book || "")); }); } catch (e) { $("mmHits").innerHTML = '<div class="msg err">' + esc(e.message) + "</div>"; return; }
     if (inp.value.trim() !== q || !$("mmHits")) return;
     const hits = all.filter(function (p) { return (String(p.name || "") + " " + String(p.spec || "")).toLowerCase().indexOf(q.toLowerCase()) !== -1; }).slice(0, 8);
     $("mmHits").innerHTML = hits.map(function (p, i) { return '<div class="card list-row" data-h="' + i + '" style="display:block;padding:8px 10px">' + esc(p.name + (p.spec ? " " + p.spec : "")) + "</div>"; }).join("") || '<div class="tiny muted">없어요</div>';
@@ -5807,7 +5926,7 @@ function rcIsOf(m, book, name, pros) { return (m.book || "") === (book || "") &&
 function rcSampleOf(res) { return !!res && ((Array.isArray(res.sample) && res.sample.length > 0) || res.r === "샘플 줌"); }
 function rcLine(m) {   // 지난 기록 한 줄 — "12-08 사장 · 좋음 · 쌀 관심 · 샘플 김치 1"
   const d = m.data || {}, r = d.res || {}, want = Array.isArray(r.want) ? r.want : [], smp = Array.isArray(r.sample) ? r.sample : [];
-  const parts = [r.who, r.react, r.r, want.length ? want.join("·") + " 관심" : "", smp.length ? "샘플 " + smp.map(function (x) { return x.k + (x.q ? " " + x.q : ""); }).join("·") : "", r.boss ? "사장 " + r.boss : "", r.next ? "약속 " + String(r.next).slice(5) : "", r.memo || (!r.v ? String(d.text || "") : "")].filter(Boolean);
+  const parts = [r.hit ? "👆 " + hitName(r.hit) + (r.hday && r.hday !== ymd(new Date(m.at)) ? "(" + String(r.hday).slice(5) + ")" : "") : "", r.hit === "away" ? "" : r.who, r.react, r.r, want.length ? want.join("·") + " 관심" : "", smp.length ? "샘플 " + smp.map(function (x) { return x.k + (x.q ? " " + x.q : ""); }).join("·") : "", r.boss ? "사장 " + r.boss : "", r.next ? "약속 " + String(r.next).slice(5) : "", r.memo || (!r.v ? String(d.text || "") : "")].filter(Boolean);
   return mdhm(m.at).slice(0, 5) + " " + parts.join(" · ");
 }
 //  이미 있는 곳 찾기 — 거래처 → 영업 대상(장부가 넣은 것) → 폰에서 새로 만든 곳(newPros). 같은 곳에 새 번호가 또 생기지 않게
@@ -5815,9 +5934,11 @@ function rcLine(m) {   // 지난 기록 한 줄 — "12-08 사장 · 좋음 · �
 //   ① CSV '…구분' 칸(src): 영업 · 대상 · 신규 · 새 · 조사 · 잠재 = 신규(그 사이 거래처가 됐으면 기존) · 거래처 · 기존 = 기존  ② 비었으면 이름이 그 지점 거래처에 있으면 기존, 없으면 신규
 //   거래처 목록(custAll)을 못 받았으면 영업 대상 목록에 있으면 신규, 그것도 모르면 칩 없음
 function cpNm(s) { return String(s || "").replace(/\s+/g, "").toLowerCase(); }   // 빈칸 · 대소문자는 안 봐요(두 직원 검토)
+//  (20-05 · 피드백 h67q '기존 거래처도 신규로 나와요') 장부 거래처 이름은 '402국회-○○식당'처럼 앞에 번호 · 동네가 붙어 나침반 이름과 안 맞았어요 → 앞 번호 · 끝 (숫자) · (주) 떼고 한 번 더 견줘요(장부 cpBare 와 같은 규칙)
+function cpBare(s) { let t = String(s || "").trim().replace(/\s*\(\s*\d+\s*\)$/, ""); const m = /^(\d+)\s*[^\d\s-][^-]*-\s*(\S.*)$/.exec(t); if (m) t = m[2]; t = cpNm(t.replace(/\(주\)|㈜|주식회사/g, "")); return t.length >= 2 ? t : ""; }
 function cpNewOf(r, pros) {
   const nm = cpNm(r.name), s = String(r.src || ""), bk = String(r.book || "");
-  const isCust = !custAll ? null : !!nm && custAll.some(function (x) { return x && String(x.book || "") === bk && (cpNm(x.name) === nm || (x.d && Array.isArray(x.d.oldNames) && x.d.oldNames.some(function (o) { return cpNm(o) === nm; }))); });
+  const isCust = !custAll ? null : !!nm && custAll.some(function (x) { return x && String(x.book || "") === bk && (cpNm(x.name) === nm || (!!cpBare(r.name) && cpBare(x.name) === cpBare(r.name)) || (x.d && Array.isArray(x.d.oldNames) && x.d.oldNames.some(function (o) { return cpNm(o) === nm; }))); });
   if (isCust) return "old";   // 지금 장부 거래처면 늘 기존(CSV 에 신규라 적혀 있어도 — 그 사이 거래 시작)
   if (/팀장\s*발견/.test(String(r.kind || "") + " " + s)) return "new";   // (써니 12-15) 팀장이 발견해 다음 나침반에 넣은 곳(종류 = 팀장발견)
   if (/기존/.test(s)) return "old";
@@ -6252,6 +6373,7 @@ function recSheet(t, back) {
     rc39Row((tel ? '<a class="btn sec2" href="tel:' + esc(tel) + '">📞 전화</a>' : "") + (p.addr || t.addr ? '<a class="btn sec2" href="https://map.kakao.com/link/search/' + encodeURIComponent(p.addr || t.addr) + '" target="_blank" rel="noopener">🗺️ 지도</a>' : "") +
       (t.st === "거래 시작" && t.kind !== "cust" && pRegOn() ? '<button class="btn" type="button" id="rsReg">🏪 거래처로 등록</button>' : ""), sl("rec")) +   // (써니 12-15) 결과가 '거래 시작'인 곳 — 기록 카드에서 못 마쳤을 때 여기서 다시
     (sl("rec") ? '<div id="rcBox"></div>' : ""));
+  rcBackWire(back);
   if ($("rcBox")) rcMount($("rcBox"), t, back ? function () { back(); } : null);
   if ($("rsReg")) $("rsReg").addEventListener("click", function () { openCustReg(regPreOf(t, null, null)); });
 }
@@ -6299,7 +6421,9 @@ function rcCompassHtml(row) {
   const c = sl("card") ? row.cardObj : null;   // (19-30) 멘트 카드 — 글자 크게, 한 화면 · (19-31) 대표가 끄면 안 보여요
   return (c ? '<div class="card" style="margin-top:8px;background:#fffaf0;border:2px solid #f0c27a;font-size:18px;line-height:1.55"><div class="tiny muted">🗣 멘트 카드 · ' + esc(row.card) + "</div>" +
       (c.first ? "<div><b>첫마디</b> " + esc(c.first) + "</div>" : "") + (c.next ? "<div><b>이어갈 말</b> " + esc(c.next) + "</div>" : "") + (c.avoid ? '<div style="color:#c62828"><b>하지 않을 말</b> ' + esc(c.avoid) + "</div>" : "") + "</div>" : "") +
-    (!row.pitch && !row.say ? "" : '<div class="card small" style="margin-top:8px;background:#f6fbf4;border:1px solid #cfe5c6">' + (row.kind ? '<span class="pill">' + esc(row.kind) + "</span> " : "") + (row.pitch ? "<b>권할 것:</b> " + esc(row.pitch) : "") + (row.say ? '<div>💬 ' + esc(row.say) + "</div>" : "") + (row.time ? '<div class="tiny muted">시간 ' + esc(row.time) + "</div>" : "") + "</div>");   // (써니 12-15 덧붙임) 권할 것 · 한마디가 없으면 상자째 숨김
+    (!row.pitch && !row.say ? "" : '<div class="card small" style="margin-top:8px;background:#f6fbf4;border:1px solid #cfe5c6">' + (row.kind ? '<span class="pill">' + esc(row.kind) + "</span> " : "") + (row.pitch ? "<b>권할 것:</b> " + esc(row.pitch) : "") + (row.say ? '<div>💬 ' + esc(row.say) + "</div>" : "") + (row.time ? '<div class="tiny muted">시간 ' + esc(row.time) + "</div>" : "") + "</div>") +
+    //  (20-06 · 써니 12-21 덧붙임) 두 번째 질문 답 — 나침반 CSV 의 답1~답4 칸(사장님이 "뭐가 나은데요?" · "몇 시에 와요?" · "최소 주문은?" · "결제는?" 물을 때). 칸이 비면 안 보여요
+    (["a1", "a2", "a3", "a4"].some(function (k) { return row[k]; }) ? '<div class="card small" style="margin-top:8px;background:#f4f7fc;border:1px solid #c9d6ec"><div class="tiny muted">💡 물어보면 이렇게</div>' + ["a1", "a2", "a3", "a4"].filter(function (k) { return row[k]; }).map(function (k) { return "<div>" + esc(row[k]) + "</div>"; }).join("") + "</div>" : "");   // (써니 12-15 덧붙임) 권할 것 · 한마디가 없으면 상자째 숨김
 }
 //  찾은 곳(rcFind)으로 시트 열기 — 거래처면 custSheet, 아니면 recSheet
 function rcOpenFound(book, name, area, row, found, back, disc, geo) {   // disc = [＋ 팀장 발견 거래처]에서 새로 만든 곳(밤 영업자료에 '팀장 발견')
@@ -6334,7 +6458,7 @@ async function compassLoad(books) {
 function teamStats(memos, from, to) {
   const s = { 방문: 0, 샘플: 0, "한 가지 더": 0, "거래 시작": 0 }, vis = {}, smp = {}, last = {};
   memos.forEach(function (m) {   // 최근 것이 먼저
-    const day = m.at ? ymd(new Date(m.at)) : "";
+    const day = (m.data && m.data.res && m.data.res.hday) || (m.at ? ymd(new Date(m.at)) : "");   // (20-06) 지난 요일에 누른 것은 그날 방문으로
     if (!day || day < from || day > to || !rcName(m) || rcIsLive(m)) return;
     const d = m.data, r = d.res || {}, k = rcKey(m);
     if (!vis[k + "|" + day]) { vis[k + "|" + day] = 1; s.방문++; }
@@ -6363,6 +6487,307 @@ async function teamLinePaint() {
   } catch (e) { if ($("teamLine") && qn()) $("teamLine").innerHTML = "이번 주 숫자를 못 받았어요" + qTag(); }   // 끊겨도 남은 기록 수는 보여요
 }
 let weekDay = "", weekDayAt = 0;
+// ─────────────────────────────────────────────
+// (20-06 · 써니 12-21 ④ '다녀와서 누르기' + 덧붙임 '통했어요 뜻') 나침반 카드 아래 [통했어요][그냥 그래요][안 통했어요][부재]
+//  · 무엇을 남기나: 어느 곳 · 어느 날 · 어느 한마디(지금은 나침반 '한마디' 칸 하나 = 기본, ★ 3칸이 오면 고른 칸) — 영업 기록 한 줄(from rec, res.hit)
+//  · 통했어요 = 문이 열렸다(명함 · 다음 방문 · 맛보기 가운데 하나라도) — 주문은 장부 전표가 따로 세요
+//  · 누르면 그곳은 '끝낸 곳 ✓'(방문) · 부재 = 만난 사람 '못 만남'. 다시 누르면 새 줄이 이겨요(지우지 않아요)
+//  · 대표가 사람마다 켜요(영업 기능 표 '👆 다녀와서 누르기' · 처음 꺼짐). 개인 순위 · 점수는 만들지 않아요
+// ─────────────────────────────────────────────
+const HIT_K = [["good", "통했어요", "#2e7d32"], ["meh", "그냥 그래요", "#8d6e00"], ["bad", "안 통했어요", "#c62828"], ["away", "부재", "#616161"]];
+const hitBusy = {};
+function hitKey(r, day) { return String(r.book || "") + "|" + day + "|" + r._k; }   // (검토) 잠금 열쇠 = 지점 · 날 · 줄
+function hitName(k) { const x = HIT_K.find(function (y) { return y[0] === k; }); return x ? x[1] : ""; }
+function wkDayDate(mon, day) { const x = new Date(mon + "T00:00:00"); x.setDate(x.getDate() + Math.max(0, WD.indexOf(day))); return ymd(x); }
+// ── (써니 12-21 ★ 한마디 3칸 · 대표님 '★ 랜덤멘트박스 ★' 빨강 · 코4 팀장 답 '기본 한 줄이 늘 맨 앞') ──
+//  나침반 CSV 의 짧게 · 질문 · 랜덤 칸 — 카드에는 늘 기본(한마디)이 먼저, 나머지는 카드를 옆으로 밀거나 ‹ › 로. 랜덤은 [★ 랜덤멘트박스 ★]를 눌렀을 때만(자동으로 안 골라요).
+//  다녀와서 누른 결과(hitSave)에 그때 보던 한마디(k = 기본 · 짧게 · 질문 · 랜덤)가 같이 남아요. 고른 것은 이 폰 · 그날만 기억(cpSayPick)
+let cpSayPick = {}, cpSayDay = "";
+const SAY_KEY = "korice-phone.sayPick.v1";   // (검토) 고른 한마디 = 이 폰 · 그날 · 그 사람만 — 탭이 다시 열려도(지도 보고 돌아옴) 남게
+function cpSayLoad() {
+  if (cpSayDay) return;
+  try { const o = JSON.parse(localStorage.getItem(SAY_KEY) || "null"); if (o && o.day === todayStr() && o.uid === (sess && sess.uid || "")) cpSayPick = o.pick || {}; } catch (e) { /* 없으면 처음 */ }
+  cpSayDay = todayStr();
+}
+function cpSaySave() { try { localStorage.setItem(SAY_KEY, JSON.stringify({ day: cpSayDay, uid: sess && sess.uid || "", pick: cpSayPick })); } catch (e) { /* 못 적어도 화면은 그대로 */ } }
+function cpSayFresh() { cpSayLoad(); if (cpSayDay !== todayStr()) { cpSayPick = {}; cpSayDay = todayStr(); cpSaySave(); } }   // 목록을 그릴 때만 날짜를 봐요(자정 넘어 누른 결과가 보던 한마디와 다르지 않게)
+function cpSayList(r) { return [["기본", r && r.say], ["짧게", r && r.short], ["질문", r && r.q]].filter(function (x) { return String(x[1] || "").trim(); }).map(function (x) { return { k: x[0], t: String(x[1]).trim() }; }); }
+function cpSayKey(r) { return String(r.book || "") + "|" + String(r.date || r.day || "") + "|" + String(r._k || r.name || ""); }
+function cpSayGet(r) { cpSayLoad(); return cpSayPick[cpSayKey(r)]; }   // 값 = "짧게" · "질문" · "rnd" (없음 = 첫 한마디)
+function cpSaySet(r, v) { if (v) cpSayPick[cpSayKey(r)] = v; else delete cpSayPick[cpSayKey(r)]; cpSaySave(); }
+function cpSayIx(l, p) { const i = l.findIndex(function (x) { return x.k === p; }); return i < 0 ? 0 : i; }
+function cpSayCur(r) {
+  if (!r) return null;
+  const p = cpSayGet(r), rnd = String(r.rnd || "").trim();
+  if (p === "rnd" && rnd) return { k: "랜덤", t: rnd };
+  const l = cpSayList(r);
+  return l.length ? l[cpSayIx(l, p)] : null;
+}
+function cpSayHtml(r) {
+  const s = cpSayCur(r);
+  if (!s) return "";
+  return '<span class="cp50-s' + (s.k === "랜덤" ? " rnd" : "") + '">' + (s.k === "기본" ? "한마디: " : s.k === "랜덤" ? "★ 랜덤: " : "한마디(" + s.k + "): ") + esc(s.t) + "</span>";
+}
+function cp53Row(r, i) {
+  const l = cpSayList(r), rnd = String(r.rnd || "").trim();
+  if (l.length < 2 && !rnd) return "";
+  const p = cpSayGet(r), ix = p === "rnd" && rnd ? -1 : cpSayIx(l, p);
+  return '<div class="cp53row">' + (l.length > 1 ? '<button type="button" class="btn sec2" data-sv="' + i + '" data-sd="-1" aria-label="' + esc(r.name) + ' 앞 한마디">‹</button><span class="cp53dots" aria-hidden="true">' + l.map(function (x, j) { return j === ix ? "●" : "○"; }).join(" ") + "</span>" +
+    '<span class="cp53k">' + esc(ix >= 0 ? l[ix].k : "랜덤") + '</span><button type="button" class="btn sec2" data-sv="' + i + '" data-sd="1" aria-label="' + esc(r.name) + ' 다음 한마디">›</button>' : "") +
+    (rnd ? '<button type="button" class="btn sec2 cp53rnd' + (ix < 0 ? " on" : "") + '" data-sr="' + i + '" aria-pressed="' + (ix < 0 ? "true" : "false") + '">★ 랜덤멘트박스 ★</button>' : "") + "</div>";
+}
+function cpSayStep(r, d) {   // 기본 → 짧게 → 질문 → (돌아서) 기본. 랜덤을 보던 중이면 › = 첫 한마디, ‹ = 마지막
+  const l = cpSayList(r);
+  if (l.length < 2) return false;
+  const p = cpSayGet(r), ix = p === "rnd" ? (d > 0 ? -1 : 0) : cpSayIx(l, p), n = (ix + d + l.length) % l.length;
+  cpSaySet(r, n === 0 ? "" : l[n].k);
+  return true;
+}
+async function hitSave(r, k, day, found) {
+  // (★ 한마디 3칸) res.say = 그때 카드에 보이던 한마디(기본 · 짧게 · 질문 · 랜덤)
+  if (!hitName(k) || !sess || !me) return null;
+  const t = found && found.kind === "cust" && found.c && found.c.name ? { kind: "cust", name: found.c.name } : found && found.p && found.p.id ? { kind: "pros", name: found.p.name || r.name, pros: String(found.p.id) } : { kind: "new", name: r.name, area: r.area || "" };
+  const res = { v: 2, r: "", why: "", who: k === "away" ? "못 만남" : "", react: "", want: [], sample: [], items: [], memo: "", hit: k,
+    say: (function () { const s = cpSayCur(r); return s ? { k: s.k, t: String(s.t).slice(0, 200) } : undefined; })(), hday: day || todayStr(), hat: new Date().toISOString(), cpn: String(r.name || "").slice(0, 60) };   // (검토) 날짜는 늘 그 카드 날(자정 · 끊겼다 다음 날 올라가도 그날) · hat = 누른 때(끊겨서 늦게 올라간 줄보다 나중에 누른 것이 이겨요) · cpn = 나침반 이름(장부 이름과 달라도 찾게)
+  const data = { cust: t.name, text: "[" + (t.kind !== "cust" ? "영업 대상 · " : "") + "나침반 · " + hitName(k) + "]" + (res.hday !== todayStr() ? " " + res.hday.slice(5) + " 방문" : ""), res: res, cid: "h" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), from: "rec" };
+  if (t.kind === "pros") data.pros = t.pros;
+  if (t.kind === "new") { const kk = pPrKey(t.name); data.pros = rcNewId(r.book, t.name); data.newPros = { name: t.name, area: t.area || kk.area }; }
+  const body = { src: "app", kind: "memo", book: r.book || "", by_uid: sess.uid, by_name: me.name, data: data };
+  const memo = { id: 0, at: new Date().toISOString(), book: body.book, status: "ok", data: data, by_name: me.name, by_uid: sess.uid };
+  let where = "server";
+  try { await rcPost(body); }
+  catch (e) {
+    if (!rcNetErr(e)) { toast("못 남겼어요 - " + e.message); return null; }
+    const q = rcqGet();
+    if (q.length >= RCQ_MAX || !rcqSet(q.concat([{ uid: sess.uid, at: Date.now(), body: body }]))) { toast("폰에도 못 남겼어요 - 인터넷이 되면 다시 눌러 주세요"); return null; }
+    where = "phone";
+  }
+  if (where === "server" && rcCache && rcKeyC.split("|")[0] === (sess && sess.uid || "")) rcCache = [memo].concat(rcCache);
+  try { refreshInboxCount(); } catch (e) { /* 건수만 */ }
+  Promise.resolve().then(teamLinePaint).catch(function () { /* 한 줄만 */ });
+  return { memo: memo, where: where };
+}
+// ─────────────────────────────────────────────
+// (20-06 · 써니 12-21 '팀원전달' ⑤ · 대표님 결정 07:08) 📌 팀원 전달 — 팀장이 전날 차분히 배송기사에게 쪽지
+//  · 보내기: 나침반 카드 아래 [📌 전달](기존 거래처만 — 신규 · 영업대상은 기사님이 안 들러서 흐림)
+//    받는 사람 = 거래처 기본 배송 담당(장부 custShip) → 없으면 최근 그 거래처 전표의 배송 담당 → 그래도 없으면 골라요
+//  · 받기: [오늘 배송] 카드 — 답 안 한 쪽지가 있으면 [더보기]가 주황 "📌 전달 있음" · 쪽지 두 줄이 펼친 채 · 열면 [✓ 했어요] [못 만남] + 들은 말 한 줄
+//  · 돌아오기: 나침반 위 "📌 보낸 전달" → 목록(보냄 → 했어요 · 못 만남)
+//  · 서버 32번 표 team_notes — 없으면(실행 전) 아무것도 안 보여요. 지점 스위치 = 영업 기능 표 '📌 팀원 전달'(지점마다 · 처음 모두 꺼짐)
+//  · 쪽지에는 금액 · 매입가 · 외상을 안 넣어요. 출입 비밀번호 · 계좌번호처럼 보이는 글은 막아요(말로 전하기)
+// ─────────────────────────────────────────────
+const NT_KINDS = [["compass", "🧭 나침반"], ["note", "⚠ 특이사항"]];
+const NT_COLS = "id,book,cust,to_uid,to_name,from_kind,kind,text,keep,day,status,answer,answer_at,answer_name,at,by_uid,by_name,updated_at";
+let ntNoTable = false, ntNoTableAt = 0, ntStaff = null, ntStaffAt = 0, ntBusy = {};
+function ntMissing(e) { return !!(e && (e.code === "PGRST205" || e.code === "42P01" || (e.status === 404 && /team_notes|relation|schema cache/i.test(String(e.message || ""))))); }
+function ntGone() { if (ntNoTable && Date.now() - ntNoTableAt > 600000) ntNoTable = false; return ntNoTable; }   // 10분 뒤 다시 물어요(그 사이 서버 32번을 실행했으면 바로 켜지게)
+function ntSetGone() { ntNoTable = true; ntNoTableAt = Date.now(); }
+//  사람 칸만(집 지점과 상관없이) — 지점은 쪽지마다 그 지점 스위치를 봐요(코4 만 켜도 본점 소속 대표 · 팀장이 코4 쪽지를 써요)
+function ntPerson() {
+  if (!me || me.role === "재고조회전용") return false;
+  if (me.role === "관리자") return true;
+  const rk = roleKey(), p = slRead().people && slRead().people[me.login_id];
+  if (p && Object.prototype.hasOwnProperty.call(p, "note")) return !!p.note;
+  return !!(SL_DEF[rk] || {}).note;
+}
+function ntOk(book) { return !ntGone() && ntPerson() && ui("note") && slNoteOn(book || "", slRead()); }
+function ntAny() { const v = slRead(), bs = v.noteBooks && typeof v.noteBooks === "object" ? v.noteBooks : {}; return !ntGone() && ntPerson() && ui("note") && Object.keys(bs).some(function (b) { return bs[b] && bookOk(b); }); }
+//  받는 사람이 될 수 있나(사람 칸 note 를 끈 사람 · 나 · 대표는 빼요)
+function ntCanGet(s) { const p = slRead().people && slRead().people[s.login_id]; return s.role !== "관리자" && !(p && p.note === false) && !(sess && s.uid === sess.uid); }
+function ntKindIcon(k) { return k === "compass" ? "🧭" : k === "photo" ? "📸" : k === "sample" ? "📦" : "⚠"; }
+function ntPending(n) { return !!n && !n.keep && n.status === "wait"; }
+function ntMine(n) { return !!n && !!sess && n.to_uid === sess.uid; }
+//  다음 배송일 = 내일(일요일이면 월요일)
+function ntNextDay(from) { const d = new Date((from || todayStr()) + "T12:00:00"); d.setDate(d.getDate() + 1); if (d.getDay() === 0) d.setDate(d.getDate() + 1); return ymd(d); }
+function ntDayText(d) { const t = new Date(todayStr() + "T12:00:00"); t.setDate(t.getDate() + 1); return d === todayStr() ? "오늘 " + dayLabel(d) : d === ymd(t) ? "내일 " + dayLabel(d) : dayLabel(d); }
+function ntStateText(n) {
+  if (!n) return "";
+  const who = n.to_name || "기사님";
+  if (n.keep) return "📌 늘 보임 · " + who;
+  if (n.status === "done") return "✓ " + who + ": 했어요" + (n.answer ? " · " + n.answer : "");
+  if (n.status === "miss") return "✕ " + who + ": 못 만남" + (n.answer ? " · " + n.answer : "");
+  return "📌 " + ntDayText(n.day) + " 보냄 · " + who + " 답 기다림";
+}
+//  출입 비밀번호 · 계좌처럼 보이는 글 막기(요청함과 같은 규칙)
+//  서버 team_note_bad 와 같은 규칙 — **바꾸면 서버 32번 · 장부 nt52 bad 도 같이**
+function ntBadText(t) {
+  t = String(t || "");
+  if (/비\s*밀\s*번\s*호|비\s*번|현관\s*번호|출입\s*번호|도어\s*락/.test(t) || /#\s*\d{3,}|\d{3,}\s*[#*]/.test(t)) return "출입 비밀번호는 적지 말고 말로 전해 주세요.";
+  const acct = (t.match(/\d[\d.\-]{8,}\d/g) || []).some(function (s) { const d = s.replace(/\D/g, ""); return d.length >= 10 && !(d.charAt(0) === "0" && (d.length <= 11 || (d.length === 12 && d.slice(0, 3) === "050"))); });
+  if (acct) return "계좌번호는 적지 말고 말로 전해 주세요 - 숫자가 길게 이어져 있어요.";
+  return "";
+}
+async function ntStaffLoad() {
+  if (ntStaff && Date.now() - ntStaffAt < 300000) return ntStaff;
+  const rows = (await api("/rest/v1/staff?select=uid,login_id,name,role,active,info&active=eq.true&order=name")) || [];
+  ntStaff = rows.filter(function (s) { return s && s.uid && s.role !== "재고조회전용"; }); ntStaffAt = Date.now();
+  return ntStaff;
+}
+function ntSeesBook(s, book) {   // 서버 my_books 와 같은 규칙 — books 칸이 없으면 본점만
+  if (s.role === "관리자") return true;
+  const bs = s.info && Array.isArray(s.info.books) ? s.info.books.map(function (x) { return String(x == null ? "" : x); }) : [""];
+  return bs.indexOf(book || "") !== -1;
+}
+//  받는 사람 처음 값: 거래처 기본 배송 담당 → 최근 전표의 배송 담당
+async function ntDefaultTo(book, cust, list) {
+  const byId = function (id) { return id ? list.find(function (s) { return s.login_id === id || s.uid === id; }) || null : null; };
+  try {
+    const m = (await metaGet("custShip")) || {}, e = m[(book || "") + "|" + rmCust(book, cust)];
+    if (e && !e.gone && e.by && byId(String(e.by))) return byId(String(e.by));
+  } catch (e) { /* 다음 길로 */ }
+  try {
+    const rows = await apiSlipsRead("/rest/v1/slips?select=data&kind=eq." + encodeURIComponent("매출") + "&deleted=eq.false&data->>customer=eq." + pEnc(cust) + "&order=date.desc&limit=20");
+    const d = (rows || []).map(function (r) { return r.data || {}; }).find(function (x) { return (x.book || "") === (book || "") && x.customer === cust && (x.shipUid || x.shipBy); });
+    if (d) return byId(d.shipUid || "") || byId(d.shipBy || "");
+  } catch (e) { /* 골라요 */ }
+  return null;
+}
+//  내가 보낸 쪽지(오늘 · 앞으로 + 지난 3일 답) — 나침반 카드 · 보낸 목록이 써요
+async function ntMineLoad() {
+  if (!sess || !ntAny()) return [];
+  const from = ymd(new Date(Date.now() - 3 * 864e5));
+  try { return ((await api("/rest/v1/team_notes?select=" + NT_COLS + "&by_uid=eq." + pEnc(sess.uid) + "&status=neq.off&or=(keep.eq.true,day.gte." + from + ")&order=at.desc&limit=200")) || []).filter(function (n) { return ntOk(n.book); }); }
+  catch (e) { if (ntMissing(e)) { ntSetGone(); return []; } throw e; }
+}
+//  배송 목록 날짜의 쪽지(기사님 = 나에게 온 것 · 팀장 = 그 지점 것)
+//  못 받으면 null(→ 배송 화면에 "전달을 못 받았어요") — 쪽지가 없는 것처럼 보이지 않게
+async function ntShipLoad(days) {
+  if (!sess || !ntAny() || !days || !days.length) return [];
+  try {
+    const rows = (await api("/rest/v1/team_notes?select=" + NT_COLS + "&status=neq.off&or=(keep.eq.true,day.in.(" + days.join(",") + "))" + (canAll() ? "" : "&to_uid=eq." + pEnc(sess.uid)) + "&order=at.desc&limit=500")) || [];
+    return rows.filter(function (n) { return ntOk(n.book) && (canAll() || ntMine(n)); }).reverse();
+  } catch (e) { if (ntMissing(e)) { ntSetGone(); return []; } return null; }
+}
+//  쪽지 창 — ctx = { book, cust, pitch, say, back }. 내가 보낸 기다림 쪽지가 있으면 고치기로 열어요
+async function openNt52(ctx) {
+  const seq = ++sheetSeq, back = ctx.back || closeSheet;
+  openSheet('<h2>📌 팀원 전달</h2><div class="small"><b>' + esc(ctx.cust) + '</b>' + (pPickBooks().length > 1 ? ' <span class="pill">' + esc(bookName(ctx.book)) + "</span>" : "") + '</div><div id="ntBody"><div class="empty">불러오는 중이에요…</div></div>');
+  let list, mine = [];
+  try {
+    const got = await Promise.all([ntStaffLoad(), ntMineLoad()]);
+    list = got[0].filter(function (s) { return ntCanGet(s) && ntSeesBook(s, ctx.book); });
+    mine = got[1];
+  } catch (e) { if (seq === sheetSeq && $("ntBody")) $("ntBody").innerHTML = '<div class="msg err">못 불러왔어요 - ' + esc(e.message) + "</div>"; return; }
+  if (seq !== sheetSeq || !$("ntBody")) return;
+  if (ntGone() || !ntOk(ctx.book)) { $("ntBody").innerHTML = '<div class="msg err">' + (ntGone() ? "아직 서버 준비 전이에요(32번)." : "이 지점은 팀원 전달이 꺼져 있어요.") + '</div>'; return; }
+  const today = todayStr();
+  const old = ctx.note || mine.find(function (n) { return (n.book || "") === (ctx.book || "") && n.cust === ctx.cust && n.status === "wait" && !n.keep && String(n.day) >= today; }) || null;
+  const def = old ? (list.find(function (s) { return s.uid === old.to_uid; }) || null) : await ntDefaultTo(ctx.book, ctx.cust, list);
+  if (seq !== sheetSeq || !$("ntBody")) return;
+  const st = { kind: old ? old.kind : (ctx.pitch || ctx.say ? "compass" : "note"), keep: old ? !!old.keep : false, day: old && old.day ? String(old.day) : ntNextDay(), to: def ? def.uid : "", busy: false, cid: "n" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) };
+  const prefill = old ? old.text : ctx.pitch || ctx.say ? [ctx.pitch ? "권할 것: " + ctx.pitch : "", ctx.say ? "한마디: " + ctx.say : ""].filter(Boolean).join("\n").slice(0, 300) : "";
+  const days3 = [today, ntNextDay(), ntNextDay(ntNextDay()), ntNextDay(ntNextDay(ntNextDay()))];   // 오늘도 고를 수 있어요(처음 값 = 다음 배송일)
+  if (st.day < today) st.day = days3[1];
+  if (days3.indexOf(st.day) === -1) days3.push(st.day);
+  pref.ntCap = typeof pref.ntCap === "number" && pref.ntCap >= 0 && pref.ntCap <= 8 ? pref.ntCap : 5;   // (써니 12-21 코4 팀장 답 — 5곳 넘게) 처음 값 3 → 5
+  $("ntBody").innerHTML =
+    '<div class="field"><label for="ntTo">받는 사람</label><select class="input" id="ntTo"><option value="">(골라 주세요)</option>' + list.map(function (s) { return '<option value="' + esc(s.uid) + '"' + (s.uid === st.to ? " selected" : "") + ">" + esc(s.name) + (def && s.uid === def.uid ? " (배송 담당)" : "") + "</option>"; }).join("") + "</select></div>" +
+    '<div class="field"><label>종류</label><div class="chips" id="ntKind">' + NT_KINDS.map(function (k) { return '<button class="chip" type="button" data-k="' + k[0] + '" aria-pressed="' + (st.kind === k[0]) + '">' + k[1] + "</button>"; }).join("") + "</div></div>" +
+    '<div class="field" id="ntKeepBox"><label>언제</label><div class="chips" id="ntKeep"><button class="chip" type="button" data-keep="0">한 번</button><button class="chip" type="button" data-keep="1">늘(갈 때마다)</button></div></div>' +
+    '<div class="field" id="ntDayBox"><label>전할 날</label><div class="chips" id="ntDays">' + days3.map(function (d) { return '<button class="chip" type="button" data-d="' + d + '">' + esc(ntDayText(d)) + "</button>"; }).join("") + "</div></div>" +
+    '<div class="field"><label for="ntText">전할 말</label><textarea class="input" id="ntText" rows="4" maxlength="300" placeholder="예: 사장님께 새로 나온 김치 맛보기 권해 주세요">' + esc(prefill) + "</textarea></div>" +
+    '<div class="tiny muted" style="margin:-4px 0 8px">출입 비밀번호 · 열쇠 위치 · 계좌번호는 적지 말고 말로 전해 주세요.</div>' +
+    '<div class="small" id="ntCapLine" style="margin-bottom:8px"></div>' +
+    (old ? '<div class="seg"><button class="btn" type="button" id="ntGo">고쳐서 보내기</button><button class="btn sec2" type="button" id="ntOff">거두기</button></div>' : '<button class="btn wide" type="button" id="ntGo">보내기</button>') +
+    '<div class="msg err" id="ntMsg"></div><button class="btn ghost wide" type="button" id="ntBack" style="margin-top:8px">돌아가기</button>';
+  const capCount = function () { return mine.filter(function (n) { return !n.keep && n.status !== "off" && String(n.day) === st.day && (!old || n.id !== old.id); }).length; };
+  const paint = function () {
+    $("ntKind").querySelectorAll("[data-k]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.k === st.kind)); });
+    $("ntKeepBox").classList.toggle("hidden", st.kind !== "note");
+    if (st.kind !== "note") st.keep = false;
+    $("ntKeep").querySelectorAll("[data-keep]").forEach(function (b) { b.setAttribute("aria-pressed", String((b.dataset.keep === "1") === st.keep)); });
+    $("ntDayBox").classList.toggle("hidden", st.keep);
+    $("ntDays").querySelectorAll("[data-d]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.d === st.day)); });
+    const n = capCount(), cap = pref.ntCap, full = !st.keep && n >= cap;
+    $("ntCapLine").innerHTML = st.keep ? '<span class="muted">늘 쪽지는 하루 개수에 안 들어가요.</span>' :
+      esc(ntDayText(st.day)) + ' 전달 <button class="btn sec2" type="button" id="ntCapM" style="min-height:30px;padding:0 10px">−</button> <b>' + cap + '</b> <button class="btn sec2" type="button" id="ntCapP" style="min-height:30px;padding:0 10px">＋</button>곳까지 · 지금 ' + n + "곳" +
+      (cap === 0 ? ' <b style="color:#c62828">그날은 전달 쉬어요</b>' : full ? ' <b style="color:#c62828">' + cap + "곳이 찼어요</b>" : "");
+    $("ntGo").disabled = st.busy || full;
+    if ($("ntCapM")) $("ntCapM").addEventListener("click", function () { pref.ntCap = Math.max(0, pref.ntCap - 1); savePref(); paint(); });
+    if ($("ntCapP")) $("ntCapP").addEventListener("click", function () { pref.ntCap = Math.min(8, pref.ntCap + 1); savePref(); paint(); });
+  };
+  $("ntKind").addEventListener("click", function (e) { const b = e.target.closest("[data-k]"); if (b) { st.kind = b.dataset.k; paint(); } });
+  $("ntKeep").addEventListener("click", function (e) { const b = e.target.closest("[data-keep]"); if (b) { st.keep = b.dataset.keep === "1"; paint(); } });
+  $("ntDays").addEventListener("click", function (e) { const b = e.target.closest("[data-d]"); if (b) { st.day = b.dataset.d; paint(); } });
+  $("ntBack").addEventListener("click", function () { back(); });
+  paint();
+  const fail = function (t) { $("ntMsg").textContent = t; };
+  $("ntGo").addEventListener("click", async function () {
+    if (st.busy) return;
+    const to = list.find(function (s) { return s.uid === $("ntTo").value; }), text = $("ntText").value.trim();
+    if (!to) { fail("받는 사람을 골라 주세요."); return; }
+    if (!text) { fail("전할 말을 써 주세요."); return; }
+    const bad = ntBadText(text); if (bad) { fail(bad); return; }
+    if (!st.keep && capCount() >= pref.ntCap) { fail(pref.ntCap === 0 ? "그날은 전달 쉬어요." : "그날은 " + pref.ntCap + "곳이 찼어요."); return; }
+    st.busy = true; paint(); fail("");
+    const body = { to_uid: to.uid, to_name: to.name, kind: st.kind, text: text, keep: st.keep, day: st.keep ? null : st.day };
+    const live = function () { return seq === sheetSeq && !!$("ntGo"); };   // 그 사이 창을 닫거나 다른 창을 열었으면 화면은 안 건드려요
+    try {
+      if (old) {
+        const got = await api("/rest/v1/team_notes?id=eq." + old.id + "&status=eq.wait&updated_at=eq." + pEnc(old.updated_at), { method: "PATCH", headers: { Prefer: "return=representation" }, body: body });
+        if (!got || !got.length) throw new Error("그 사이 바뀌었어요 - 닫고 다시 열어 주세요.");
+      } else {
+        try { await api("/rest/v1/team_notes", { method: "POST", headers: { Prefer: "return=minimal" }, body: Object.assign({ cid: st.cid, book: ctx.book || "", cust: ctx.cust, from_kind: me.role === "관리자" ? "boss" : "mgr", data: { src: ctx.src || "" }, by_uid: sess.uid, by_name: me.name }, body) }); }
+        catch (e2) { if (!(e2 && (e2.status === 409 || e2.code === "23505") && /cid/.test(String((e2.body && e2.body.message) || e2.message || "")))) throw e2; }   // 끊겼다 다시 누름 — 앞에서 이미 들어감(창 번호 cid 가 같음)
+      }
+      toast((old ? "고쳐서 보냈어요" : "보냈어요") + " - " + to.name + "님 폰 [오늘 배송]에 그날 이 거래처가 있으면 떠요");
+      if (live()) back();
+    } catch (e) { st.busy = false; if (live()) { paint(); fail("못 보냈어요 - " + (e && e.message || e)); } }
+  });
+  if ($("ntOff")) $("ntOff").addEventListener("click", async function () {
+    if (st.busy) return;
+    if (!this.dataset.sure) { this.dataset.sure = "1"; this.textContent = "한 번 더 누르면 거둬요"; const b = this; setTimeout(function () { if (b.isConnected && !st.busy) { delete b.dataset.sure; b.textContent = "거두기"; } }, 4000); return; }   // 잘못 눌러 거두지 않게 — 두 번 누르기
+    const live = function () { return seq === sheetSeq && !!$("ntOff"); };
+    st.busy = true; this.disabled = true;
+    try {
+      const got = await api("/rest/v1/team_notes?id=eq." + old.id + "&status=eq.wait&updated_at=eq." + pEnc(old.updated_at), { method: "PATCH", headers: { Prefer: "return=representation" }, body: { status: "off" } });
+      if (!got || !got.length) throw new Error("그 사이 바뀌었어요 - 닫고 다시 열어 주세요.");
+      toast("거뒀어요"); if (live()) back();
+    } catch (e) { st.busy = false; if (live()) { $("ntOff").disabled = false; fail("못 거뒀어요 - " + (e && e.message || e)); } }
+  });
+}
+//  보낸 전달 목록(나침반 위 한 줄에서)
+function ntListLine(mine, err) {
+  if (err) return '<div class="tiny" style="color:#c62828">📌 보낸 전달을 못 받았어요 - 닫고 다시 열어 주세요.</div>';
+  if (ntGone() || !mine || !mine.length) return "";
+  const one = mine.filter(function (n) { return !n.keep; });
+  const c = function (s) { return one.filter(function (n) { return n.status === s; }).length; };
+  return '<button class="card list-row" type="button" id="ntListBtn" style="display:block;width:100%;text-align:left;font:inherit;color:inherit;padding:8px"><b>📌 보낸 전달</b> <span class="small">기다림 ' + c("wait") + " · 했어요 " + c("done") + " · 못 만남 " + c("miss") + (mine.length - one.length ? " · 늘 " + (mine.length - one.length) : "") + '</span> <span class="tiny muted">보기 ›</span></button>';
+}
+function openNtList(mine, back) {
+  const l = mine.slice().sort(function (a, b) { return String(b.day || "9999") < String(a.day || "9999") ? -1 : String(b.day || "9999") > String(a.day || "9999") ? 1 : String(b.at) < String(a.at) ? -1 : 1; });
+  openSheet('<h2>📌 보낸 전달</h2>' + (l.length ? l.map(function (n, i) {
+    return '<button class="card list-row" type="button" data-nl="' + i + '" style="display:block;width:100%;text-align:left;font:inherit;color:inherit;padding:8px">' + (pPickBooks().length > 1 ? '<span class="pill">' + esc(bookName(n.book)) + "</span> " : "") +
+      "<b>" + esc(n.cust) + '</b> <span class="tiny muted">' + esc(n.keep ? "늘" : ntDayText(String(n.day))) + " · " + esc(n.to_name || "") + '</span><div class="small nt52t">' + ntKindIcon(n.kind) + " " + esc(n.text) + '</div><div class="small' + (n.status === "done" ? '" style="color:var(--ok,#2e7d32)' : n.status === "miss" ? '" style="color:#c62828' : " muted") + '">' + esc(ntStateText(n)) + "</div></button>";
+  }).join("") : '<div class="empty">보낸 전달이 없어요.</div>') + '<button class="btn ghost wide" type="button" id="nlBack" style="margin-top:8px">돌아가기</button>');
+  $("nlBack").addEventListener("click", function () { back(); });
+  document.querySelectorAll("[data-nl]").forEach(function (b) {
+    b.addEventListener("click", function () { const n = l[Number(b.dataset.nl)]; if (n.status === "wait") openNt52({ book: n.book, cust: n.cust, note: n, back: back }); });
+  });
+}
+//  [오늘 배송] — 기사님 답
+async function ntAnswer(n, v, text) {
+  const got = await rpc("note_answer", { p_id: n.id, p_st: v, p_text: text || null });
+  if (!got || !got.id || (got.status !== v)) throw new Error("서버가 답을 받지 않았어요 - 다시 눌러 주세요.");
+  Object.assign(n, got);
+  return n;
+}
+function ntShipLine(list) {
+  if (shipData && shipData.ntErr) return '<div class="small" style="margin-top:4px;color:#c62828;font-weight:800">📌 전달을 못 받았어요 - [새로]를 눌러 주세요.</div>';
+  const n = list.filter(function (st) { return (st.notes || []).some(function (x) { return ntPending(x) && ntMine(x); }); }).length;
+  return n ? '<div class="small" style="margin-top:4px;color:#E8590C;font-weight:800">📌 전달 ' + n + "곳</div>" : "";
+}
+function ntStopHtml(st, i, open) {
+  const ns = st.notes || [];
+  if (!ns.length) return "";
+  return '<div class="nt52box">' + ns.map(function (n) {
+    const mineP = ntMine(n) && !n.keep && (n.status === "wait" || n._re);
+    return '<div class="nt52one"><div class="nt52t">📌 ' + ntKindIcon(n.kind) + " " + esc(n.text) + (n.keep ? ' <span class="tag">늘</span>' : "") + ' <span class="tiny muted">- ' + esc(n.by_name || "팀장") + "</span></div>" +
+      (n.keep ? "" : mineP ? (open ? '<input class="input nt52in" maxlength="200" placeholder="들은 말 (선택)" value="' + esc(n.answer || "") + '"' + (ntBusy[n.id] ? " disabled" : "") + '><div class="nt52ans"><button class="btn ok" type="button" data-act="nt" data-i="' + i + '" data-n="' + n.id + '" data-v="done"' + (ntBusy[n.id] ? " disabled" : "") + '>✓ 했어요</button><button class="btn sec2" type="button" data-act="nt" data-i="' + i + '" data-n="' + n.id + '" data-v="miss"' + (ntBusy[n.id] ? " disabled" : "") + '>못 만남</button></div>' : "") :
+        n.status !== "wait" ? '<div class="tiny" style="color:' + (n.status === "done" ? "var(--ok,#2e7d32)" : "#c62828") + '">' + esc(ntStateText(n)) + (ntMine(n) && open ? ' <button class="btn ghost" type="button" data-act="ntre" data-i="' + i + '" data-n="' + n.id + '" style="min-height:28px;padding:0 8px">다시</button>' : "") + "</div>" :
+        '<div class="tiny muted">' + esc(ntStateText(n)) + "</div>") + "</div>";
+  }).join("") + "</div>";
+}
 async function openWeek() {
   const seq = ++sheetSeq;
   openSheet('<h2>🧭 영업 나침반</h2><details class="card" style="margin:6px 0"><summary class="small"><b>공략집</b> (눌러서 펼치기)</summary><div class="small" style="margin-top:6px;line-height:1.7">' + PR_TIPS.map(esc).join("<br>") + "</div></details>" +
@@ -6376,13 +6801,18 @@ async function openWeek() {
   $("wkMent").classList.toggle("hidden", !sl("ment")); $("wkPros").classList.toggle("hidden", !sl("pros")); $("wkHere").classList.toggle("hidden", !sl("rec"));
   if (!sl("pros") && !sl("rec")) $("wkHere").parentNode.classList.add("hidden");
   const books = rcBooks(), mon = pWeekMon(todayStr());
-  let cps, memos, pros, raw = [], rcErr = false;
+  //  (써니 12-21 '나침반-읽는시각-전날저녁으로') 다음 배송일(일요일 건너뜀) — 서버가 전날 저녁 6시에 미리 받아 둔 나침반을 [내일]로 보여요(다음 주로 넘어가도)
+  const tmD = ntNextDay(todayStr()), tmWd = WD[(new Date(tmD + "T12:00:00").getDay() + 6) % 7], tmSame = pWeekMon(tmD) === mon;
+  const wkTabName = function (d) { return d === "내일" ? "내일(" + tmWd + ")" : d + (tmSame && d === tmWd ? "(내일)" : ""); };
+  let cps, memos, pros, raw = [], rcErr = false, ntM = [], ntErr = false;
   try {
     await rcqFlush().catch(function () { /* 다음에 */ });   // 남은 기록을 먼저 올리고 받아요
-    const got = await Promise.all([compassLoad(books), rcLoadRaw().catch(function () { rcErr = true; return []; }), prosLoadRaw(books).catch(function () { return []; }), pDueLoad().catch(function () { return null; })]);
-    cps = got[0]; raw = got[1]; memos = raw.filter(rcIsRec); pros = got[2];
+    const got = await Promise.all([compassLoad(books), rcLoadRaw().catch(function () { rcErr = true; return []; }), prosLoadRaw(books).catch(function () { return []; }), pDueLoad().catch(function () { return null; }), ntMineLoad().catch(function () { ntErr = true; return []; })]);
+    cps = got[0]; raw = got[1]; memos = raw.filter(rcIsRec); pros = got[2]; ntM = got[4] || [];
   } catch (e) { if (seq === sheetSeq && $("wkList")) $("wkList").innerHTML = '<div class="msg err">못 불러왔어요 - ' + esc(e.message) + "</div>"; return; }
   if (seq !== sheetSeq || !$("wkList")) return;
+  //   (검토) 폰에 남아 아직 안 올라간 누르기도 같이 봐요(다시 열어도 색 · ✓ 이 그대로 — 두 번 안 누르게). 고르는 것은 누른 때(hat)가 가장 늦은 줄
+  rcqGet().forEach(function (q) { const d = q && q.uid === (sess && sess.uid) && q.body && q.body.data; if (d && d.res && d.res.hit && !memos.some(function (x) { return x.data && x.data.cid === d.cid; })) memos.unshift({ id: 0, at: d.res.hat || new Date(q.at || Date.now()).toISOString(), book: q.body.book || "", status: "wait", data: d, by_name: me.name, by_uid: sess.uid }); });
   const multi = books.length > 1, now = Date.now(), today = todayStr();
   //  위: 약속한 날 · 샘플 확인(3일 지남) — 곳마다 그 뒤에 결과 기록이 없을 때만. 거래 시작 · 안 됨인 곳은 빼요
   const byK = {};
@@ -6398,7 +6828,7 @@ async function openWeek() {
   });
   promise.sort(function (a, b) { return a.when < b.when ? -1 : 1; }); sample.sort(function (a, b) { return a.when < b.when ? -1 : 1; });   // 오래된 것 먼저
   const topRow = function (x, i, tag) { const m = x.m; return '<button class="card list-row" type="button" data-wt="' + tag + i + '" style="display:block;width:100%;text-align:left;font:inherit;color:inherit;padding:8px">' + (multi ? '<span class="pill">' + esc(bookName(m.book)) + "</span> " : "") + "<b>" + esc(rcName(m)) + '</b><div class="tiny muted">' + esc(rcLine(m)) + "</div></button>"; };
-  $("wkTop").innerHTML = wkSayHtml(cps, books, multi) + (cps.fresh === false ? '<div class="tiny" style="color:#c62828">인터넷이 안 돼서 전에 받아 둔 나침반이에요</div>' : "") + (rcErr ? '<div class="tiny" style="color:#c62828">영업 기록 · 약속 · 배송 눈을 못 받았어요 - 끝낸 곳 ✓ 도 안 보여요. 닫고 다시 열어 주세요.</div>' : "") + eyeTopHtml(raw, multi) + (promise.length ? '<div class="sec">📌 약속한 날이 됐어요 ' + promise.length + "</div>" + promise.slice(0, 30).map(function (x, i) { return topRow(x, i, "p"); }).join("") : "") +
+  $("wkTop").innerHTML = wkSayHtml(cps, books, multi) + ntListLine(ntM, ntErr) + (cps.fresh === false ? '<div class="tiny" style="color:#c62828">인터넷이 안 돼서 전에 받아 둔 나침반이에요</div>' : "") + (rcErr ? '<div class="tiny" style="color:#c62828">영업 기록 · 약속 · 배송 눈을 못 받았어요 - 끝낸 곳 ✓ 도 안 보여요. 닫고 다시 열어 주세요.</div>' : "") + eyeTopHtml(raw, multi) + (promise.length ? '<div class="sec">📌 약속한 날이 됐어요 ' + promise.length + "</div>" + promise.slice(0, 30).map(function (x, i) { return topRow(x, i, "p"); }).join("") : "") +
     (sample.length ? '<div class="sec">🧪 샘플 확인 (3일 지남) ' + sample.length + "</div>" + sample.slice(0, 30).map(function (x, i) { return topRow(x, i, "s"); }).join("") : "");
   const openMemo = function (m) {
     const book = m.book || "", name = rcName(m);
@@ -6407,6 +6837,7 @@ async function openWeek() {
     recSheet({ book: book, name: p.name || name, kind: "pros", pros: String(m.data.pros), p: p }, openWeek);
   };
   $("wkTop").querySelectorAll("[data-wt]").forEach(function (el) { el.addEventListener("click", function () { const tg = el.dataset.wt, i = Number(tg.slice(1)); openMemo((tg[0] === "p" ? promise : sample)[i].m); }); });
+  if ($("ntListBtn")) $("ntListBtn").addEventListener("click", function () { openNtList(ntM, openWeek); });   // (20-06 ⑤) 보낸 전달 목록
   eyeTopWire(raw);
   //  나침반 — 이번 주만. (19-30) 날짜가 적힌 하루치 줄은 그 날짜의 요일로, 같은 요일의 예전 주간 줄은 하루치가 있으면 빼요
   const rows = [];
@@ -6418,7 +6849,7 @@ async function openWeek() {
     r0.forEach(function (r) {
       if (!r || typeof r !== "object" || !r.name) return;
       let day = r.day;
-      if (r.date) { if (!okD(r.date) || pWeekMon(r.date) !== mon) return; day = WD[(new Date(r.date + "T00:00:00").getDay() + 6) % 7]; }
+      if (r.date) { if (!okD(r.date)) return; if (pWeekMon(r.date) !== mon) { if (r.date !== tmD) return; day = "내일"; } else day = WD[(new Date(r.date + "T00:00:00").getDay() + 6) % 7]; }
       else if (x.v.week !== mon || datedWd[r.day]) return;
       const card = r.card && Object.prototype.hasOwnProperty.call(cards, r.card) ? cards[r.card] : null;
       rows.push(Object.assign({}, r, { book: x.book, day: day, cardObj: card, cardNames: names }));   // 지점은 서버 줄의 것으로(행 안 글자가 덮지 않게)
@@ -6426,25 +6857,38 @@ async function openWeek() {
   });
   if (!rows.length) { $("wkTabs").innerHTML = ""; $("wkList").innerHTML = '<div class="empty">오늘 나침반이 아직 안 왔어요 - 본사에서 올리면 보여요.</div>'; return; }
   const todayWd = WD[(new Date().getDay() + 6) % 7];
-  const days = WD.filter(function (d) { return rows.some(function (r) { return r.day === d; }) && (sl("week") || d === todayWd); });   // (19-31) 🧭 이번 주를 끄면 오늘 것만
+  const days = WD.concat(["내일"]).filter(function (d) { return rows.some(function (r) { return r.day === d; }) && (sl("week") || d === todayWd || d === "내일" || (tmSame && d === tmWd)); });   // (써니 12-21) 🧭 이번 주를 꺼도 오늘 · 내일은 보여요   // (19-31) 🧭 이번 주를 끄면 오늘 것만
   if (!days.length) { $("wkTabs").innerHTML = ""; $("wkList").innerHTML = '<div class="empty">오늘 갈 곳이 아직 없어요.</div>'; return; }
   if (days.indexOf(weekDay) === -1 || Date.now() - weekDayAt > 30 * 60000) weekDay = days.indexOf(todayWd) !== -1 ? todayWd : days[0];   // 처음 열면 오늘 — 기록하고 돌아오면 보던 요일
   //  이번 주에 기록이 있는 곳(미리 한 번만)
   const doneSet = [];
   memos.forEach(function (m) { if (ymd(new Date(m.at)) >= mon && rcName(m) && !rcIsLive(m)) doneSet.push({ book: m.book || "", name: rcName(m) }); });
-  rows.forEach(function (r) { r.done = doneSet.some(function (x) { return x.book === r.book && (x.name === r.name || pPrSame(x.name, "", r.name, "")); }); });
+  rows.forEach(function (r) { r.done = r.date !== tmD && r.day !== "내일" && doneSet.some(function (x) { return x.book === r.book && (x.name === r.name || pPrSame(x.name, "", r.name, "")); }); });
   //  (교차검증) 줄마다 그 지점 · 요일 안에서 하나뿐인 열쇠 _k(같은 이름 두 줄도 갈라요) + CSV 순서 _b(순서 칸이 숫자면 그것, 아니면 받은 차례)
   const kCnt = {};
   rows.map(function (r, i) { const o = String(r.ord == null ? "" : r.ord).trim(); return { r: r, n: o !== "" && isFinite(Number(o)) ? Number(o) : Infinity, i: i }; })
     .sort(function (a, b) { return a.n - b.n || a.i - b.i; })
     .forEach(function (x, j) { const g = String(x.r.book || "") + "|" + x.r.day + "|" + cpRowKey(x.r); kCnt[g] = (kCnt[g] || 0) + 1; x.r._k = cpRowKey(x.r) + "#" + kCnt[g]; x.r._b = j; });
+  //  (20-06 ④) 그 곳 · 그날 마지막으로 누른 것(memos 는 최근 것이 먼저 — 마음을 바꿔 다시 누르면 새 것이 이겨요)
+  const hitOf = function (r, day) {
+    let best = null, bt = "";
+    memos.forEach(function (x) {
+      const rs = x.data && x.data.res;
+      if (!(rs && rs.hit) || (x.book || "") !== String(r.book || "") || (rs.hday || ymd(new Date(x.at))) !== day) return;
+      if (!(rs.cpn === r.name || rcName(x) === r.name || pPrSame(rcName(x), "", r.name, ""))) return;
+      const t = String(rs.hat || x.at || "");
+      if (!best || t > bt) { best = x; bt = t; }
+    });
+    return best ? best.data.res.hit : "";
+  };
+  const ntCustOf = function (r) { let f = null; try { f = rcFind(String(r.book || ""), r.name, "", pros, memos); } catch (e) { f = null; } return f && f.kind === "cust" ? f.c.name : ""; };   // (20-06 ⑤) 나침반 이름 → 장부 거래처 이름
   let opening = false;
   //  (써니 12-15 '나침반목록-최종' · 대표님) 열면 바로 코스 순서 = 써니님 CSV 순서(써니님이 늘 코스 순서로 만들어요 — 앱이 다시 짜지 않아요)
   //   [▲][▼] = 한 칸 옮기기 — 그날 그 폰에서만(앱을 껐다 켜도 그대로, 다음 날은 새 나침반 순서). 끝낸 곳 ✓ 은 그 지점 맨 아래 그대로
   const grpOf = function (r) { return String(r.book || "") + "|" + weekDay; };
   const draw = function () {
     weekDayAt = Date.now();
-    $("wkTabs").innerHTML = days.map(function (d) { const n = rows.filter(function (r) { return r.day === d; }).length; return '<button class="chip' + (weekDay === d ? " on" : "") + '" type="button" data-wd="' + d + '" style="min-height:38px">' + d + " " + n + "</button>"; }).join("");
+    $("wkTabs").innerHTML = days.map(function (d) { const n = rows.filter(function (r) { return r.day === d; }).length; return '<button class="chip' + (weekDay === d ? " on" : "") + '" type="button" data-wd="' + d + '" style="min-height:38px">' + esc(wkTabName(d)) + " " + n + "</button>"; }).join("");
     $("wkTabs").querySelectorAll("[data-wd]").forEach(function (b) { b.addEventListener("click", function () { weekDay = b.dataset.wd; draw(); }); });
     const om = wkOrdGet();
     const posOf = function (r) { const o = om[grpOf(r)], i = Array.isArray(o) ? o.indexOf(r._k) : -1; return i >= 0 ? i : 100000 + r._b; };   // 옮긴 순서가 먼저, 그 뒤에 새로 온 줄은 CSV 순서
@@ -6458,8 +6902,11 @@ async function openWeek() {
     //  (써니 12-15 '나침반-기존신규-표식' · '나침반목록-최종') 위 한 줄 요약 — 기존 파랑 · 신규 빨강 · 코스 순서 거리
     const ks = l.map(function (r) { return cpNewOf(r, pros); }), nOld = ks.filter(function (k) { return k === "old"; }).length, nNew = ks.filter(function (k) { return k === "new"; }).length;
     const kmT = function (v) { return v < 10 ? v.toFixed(1) : String(Math.round(v)); };
-    let area = null, h = '<div class="small muted cpk-sum">' + (weekDay === todayWd ? "오늘" : weekDay + "요일") + " " + l.length + '곳 · <b class="cpk-o">기존 ' + nOld + '</b> · <b class="cpk-n">신규 ' + nNew + "</b>" + (l.length - nOld - nNew ? " · 모름 " + (l.length - nOld - nNew) : "") + ' · <span class="cpk-km">코스 순서' + (km > 0 ? " 약 " + kmT(km) + "km" : "") + "</span></div>" +   // (20-01 · 써니 12-18 점검 37번) '코스 순서 약 ○km' 는 한 덩어리
-      (cpGeoErr ? '<div class="tiny" style="color:#c62828">' + esc(cpGeoErr) + "</div>" : "");
+    let area = null, h = (weekDay === "내일" || (tmSame && weekDay === tmWd) ? '<div class="tiny wk-tmr" style="color:#2e5fb4;font-weight:700;margin-bottom:4px">📅 내일 나침반 - 전날 저녁에 미리 받아 둔 거예요. 새벽 2시에 한 번 더 맞춰요.</div>' : "") + '<div class="small muted cpk-sum">' + (weekDay === todayWd ? "오늘" : weekDay === "내일" || (tmSame && weekDay === tmWd) ? "내일" : weekDay + "요일") + " " + l.length + '곳 · <b class="cpk-o">기존 ' + nOld + '</b> · <b class="cpk-n">신규 ' + nNew + "</b>" + (l.length - nOld - nNew ? " · 모름 " + (l.length - nOld - nNew) : "") + ' · <span class="cpk-km">코스 순서' + (km > 0 ? " 약 " + kmT(km) + "km" : "") + "</span></div>" +   // (20-01 · 써니 12-18 점검 37번) '코스 순서 약 ○km' 는 한 덩어리
+      (cpGeoErr ? '<div class="tiny" style="color:#c62828">' + esc(cpGeoErr) + "</div>" : "");    //  (20-06 · 써니 12-21 ④) 다녀와서 누르기 — 오늘 · 이번 주 지난 요일 카드만(앞날은 아직 안 갔으니 안 보여요). 대표가 사람마다 켜요(처음 꺼짐)
+    const hitOn = sl("hit") && WD.indexOf(weekDay) >= 0 && wkDayDate(mon, weekDay) <= todayStr(), hday = hitOn ? wkDayDate(mon, weekDay) : "";
+    if (hitOn) h += '<div class="tiny muted cp51-note">통했어요 = 명함 · 다음 방문 · 맛보기 가운데 하나라도(주문은 장부가 따로 세요)</div>';
+    cpSayFresh();   // (★ 한마디 3칸) 날이 바뀌었으면 고른 한마디를 여기서만 비움
     l.forEach(function (r, i) {
       const k = (multi ? bookName(r.book) + " · " : "") + (r.done ? "끝낸 곳" : r.area || "갈 곳");
       if (k !== area) { area = k; h += '<div class="sec" style="margin-top:8px">' + esc(k) + "</div>"; }
@@ -6470,10 +6917,16 @@ async function openWeek() {
       h += '<div class="cp50w"><button class="card cp50 ' + (kk || "unk") + '" type="button" data-wi="' + i + '"' + (r.done ? ' style="opacity:.55"' : "") + '><span class="cp50-k" aria-label="' + (kk === "old" ? "기존" : kk === "new" ? "신규" : "") + '">' + (kk === "old" ? "기<br>존" : kk === "new" ? "신<br>규" : "") + '</span><span class="cp50-b">' +
         '<span class="cp50-n">' + (r.done ? "✓ " : r._no + ". ") + esc(r.name) + (found ? '<span class="cp50-f">팀장 발견</span>' : "") + (r.time ? ' <span class="tiny muted">' + esc(r.time) + "</span>" : "") + "</span>" +
         (ad ? '<span class="cp50-a' + (ad.none ? " none" : "") + '">' + esc(ad.text) + "</span>" : "") +
-        (r.pitch ? '<span class="cp50-p">권할 것: ' + esc(r.pitch) + "</span>" : "") + (r.say ? '<span class="cp50-s">한마디: ' + esc(r.say) + "</span>" : "") + "</span></button>" +
+        (r.pitch ? '<span class="cp50-p">권할 것: ' + esc(r.pitch) + "</span>" : "") + cpSayHtml(r) + "</span></button>" +
         '<div class="cp50side"><button class="btn sec2 cp50mv" type="button" data-wu="' + i + '"' + (up ? "" : " disabled") + ' aria-label="' + esc(r.name) + ' 한 칸 위로">▲</button>' +
         (mapU ? '<a class="btn sec2" href="' + esc(mapU) + '" target="_blank" rel="noopener noreferrer" aria-label="' + esc(r.name) + ' 지도">지도</a>' : '<span class="btn sec2 off" aria-disabled="true">지도</span>') +
         '<button class="btn sec2 cp50mv" type="button" data-wn="' + i + '"' + (dn ? "" : " disabled") + ' aria-label="' + esc(r.name) + ' 한 칸 아래로">▼</button></div></div>';
+      h += cp53Row(r, i);   // (★ 한마디 3칸) 짧게 · 질문 ‹ › · [★ 랜덤멘트박스 ★]
+      if (ntOk(r.book)) {   // (20-06 ⑤) 📌 팀원 전달 — 기존 거래처만(신규 · 영업대상은 기사님이 안 들러서 흐림)
+        const nc = kk === "old" ? ntCustOf(r) : "", nm = nc ? ntM.find(function (n) { return (n.book || "") === String(r.book || "") && n.cust === nc; }) : null;
+        h += '<div class="cp52row">' + (nc ? '<button class="btn sec2" type="button" data-ni="' + i + '" aria-label="' + esc(r.name) + ' 팀원 전달">📌 전달</button>' : '<span class="btn sec2 off" aria-disabled="true" title="배송기사가 들르지 않는 곳이에요">📌 전달</span>') + (nm ? '<span class="tiny nt52st">' + esc(ntStateText(nm)) + "</span>" : "") + "</div>";
+      }
+      if (hitOn) { const hk = hitOf(r, hday); h += '<div class="cp51hit" role="group" aria-label="' + esc(r.name) + ' 다녀와서">' + HIT_K.map(function (x) { const on = hk === x[0]; return '<button class="btn sec2" type="button" data-hi="' + i + '" data-hk="' + x[0] + '"' + (on ? ' aria-pressed="true" style="background:' + x[2] + ";border-color:" + x[2] + ';color:#fff"' : "") + (hitBusy[hitKey(r, hday)] ? " disabled" : "") + ">" + x[1] + "</button>"; }).join("") + "</div>"; }
     });
     $("wkList").innerHTML = l.length ? h : '<div class="empty">이 요일에는 없어요.</div>';
     //  ▲▼ — 같은 지점의 남은 곳끼리 한 칸. 옮긴 뒤 그 지점 남은 곳 순서를 통째로 이 폰에 적어요(그날만)
@@ -6489,10 +6942,52 @@ async function openWeek() {
       const btn = $("wkList").querySelector("[data-" + (d < 0 ? "wu" : "wn") + '="' + (i + d) + '"]');   // 옮긴 카드를 따라 커서도(계속 누르기 쉽게)
       if (btn && !btn.disabled) btn.focus(); else { const c = $("wkList").querySelector('[data-wi="' + (i + d) + '"]'); if (c) c.focus(); }
     };
+    $("wkList").querySelectorAll("[data-hi]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        const r = l[Number(b.dataset.hi)], k = b.dataset.hk, day = hday, bk = r ? hitKey(r, day) : "";
+        if (!r || hitBusy[bk]) return;
+        if (hitOf(r, day) === k) { toast("이미 눌렀어요"); return; }
+        let found = null;
+        try { found = rcFind(r.book, r.name, "", pros, memos); } catch (e) { found = null; }
+        hitBusy[bk] = 1; draw();
+        hitSave(r, k, day, found).then(function (got) {
+          if (got) { memos.unshift(got.memo); r.done = true; toast(got.where === "phone" ? "폰에 남겼어요 - 인터넷이 되면 올라가요" : hitName(k) + " — 남겼어요"); }
+        }).catch(function (e) { toast("못 남겼어요 - " + (e && e.message || e)); }).finally(function () { delete hitBusy[bk]; if (seq === sheetSeq && $("wkList")) draw(); });
+      });
+    });
+    //  (★ 한마디 3칸) ‹ › · [★ 랜덤멘트박스 ★] · 카드를 옆으로 밀기 — 바뀐 그 카드의 한마디 줄만 다시 그려요(스크롤 그대로)
+    const sayPaint = function (i) {
+      const r = l[i], card = $("wkList").querySelector('.cp50[data-wi="' + i + '"]'), row = $("wkList").querySelector('[data-sv="' + i + '"], [data-sr="' + i + '"]');
+      if (!r || !card) return;
+      const old = card.querySelector(".cp50-s"), nw = cpSayHtml(r);
+      if (old) old.outerHTML = nw; else if (nw) { const t = card.querySelector(".cp50-p") || card.querySelector(".cp50-a") || card.querySelector(".cp50-n"); if (t) t.insertAdjacentHTML("afterend", nw); }
+      if (row && row.closest(".cp53row")) row.closest(".cp53row").outerHTML = cp53Row(r, i);
+      sayWire();
+    };
+    const sayWire = function () {
+      $("wkList").querySelectorAll("[data-sv]").forEach(function (b) { if (b._sw) return; b._sw = 1; b.addEventListener("click", function () { const i = Number(b.dataset.sv), sd = b.dataset.sd; if (cpSayStep(l[i], Number(sd) || 1)) { sayPaint(i); const nb = $("wkList").querySelector('[data-sv="' + i + '"][data-sd="' + sd + '"]'); if (nb) nb.focus(); } }); });
+      $("wkList").querySelectorAll("[data-sr]").forEach(function (b) { if (b._sw) return; b._sw = 1; b.addEventListener("click", function () { const i = Number(b.dataset.sr), r = l[i]; if (!r) return; cpSaySet(r, cpSayGet(r) === "rnd" ? "" : "rnd"); sayPaint(i); const nb = $("wkList").querySelector('[data-sr="' + i + '"]'); if (nb) nb.focus(); }); });
+    };
+    sayWire();
+    $("wkList").querySelectorAll(".cp50[data-wi]").forEach(function (c) {   // 옆으로 밀기 = ‹ › 와 같아요(위아래 스크롤과 헷갈리지 않게 가로로 50px 넘게 · 세로보다 두 배)
+      let x0 = null, y0 = 0;
+      c.addEventListener("touchstart", function (e) { c._swiped = 0; const t = e.touches && e.touches.length === 1 ? e.touches[0] : null; x0 = t ? t.clientX : null; y0 = t ? t.clientY : 0; }, { passive: true });
+      c.addEventListener("touchcancel", function () { x0 = null; }, { passive: true });
+      c.addEventListener("touchend", function (e) {
+        const t = e.changedTouches && e.changedTouches[0]; if (x0 == null || !t) return;
+        const dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
+        if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 2) return;
+        const i = Number(c.dataset.wi);
+        c._swiped = Date.now();   // 가로로 민 손가락은 한마디가 하나뿐이어도 누르기로 안 이어지게
+        if (cpSayStep(l[i], dx < 0 ? 1 : -1)) sayPaint(i);
+      }, { passive: true });
+    });
+    $("wkList").querySelectorAll("[data-ni]").forEach(function (b) { b.addEventListener("click", function () { const r = l[Number(b.dataset.ni)], nc = r ? ntCustOf(r) : ""; if (nc) openNt52({ book: String(r.book || ""), cust: nc, pitch: r.pitch || "", say: r.say || "", src: "compass", back: openWeek }); }); });
     $("wkList").querySelectorAll("[data-wu]").forEach(function (b) { b.addEventListener("click", function () { move(Number(b.dataset.wu), -1); }); });
     $("wkList").querySelectorAll("[data-wn]").forEach(function (b) { b.addEventListener("click", function () { move(Number(b.dataset.wn), 1); }); });
     $("wkList").querySelectorAll("[data-wi]").forEach(function (el) {
       el.addEventListener("click", function () {
+        if (el._swiped && Date.now() - el._swiped < 400) { el._swiped = 0; return; }   // (★ 한마디 3칸) 옆으로 민 그 손가락만 막고 바로 풀어요(다음 누르기는 그대로)
         if (opening) return;   // 두 번 눌러 두 장 뜨지 않게
         opening = true; setTimeout(function () { opening = false; }, 800);
         const r = l[Number(el.dataset.wi)];
@@ -6501,13 +6996,22 @@ async function openWeek() {
           $("wkBack").addEventListener("click", function () { openWeek(); });
           return;
         }
+        const shW = $("sheetRoot").querySelector(".sheet");
+        wkScrollMem = { y: shW ? shW.scrollTop : 0, day: weekDay, at: Date.now() };   // (써니 12-21 피드백 4) 돌아올 때 보던 자리로
         rcOpenFound(r.book, r.name, r.area, r, rcFind(r.book, r.name, "", pros, memos), openWeek);
       });
     });
   };
   draw();
+  //  (써니 12-21 피드백 4) 방문 기록에서 돌아왔으면 보던 스크롤로 — 30분 안 · 같은 요일일 때만
+  const keepY = wkScrollMem && wkScrollMem.day === weekDay && Date.now() - wkScrollMem.at < 30 * 60000 ? wkScrollMem.y : null;
+  wkScrollMem = null;
+  const dayY = weekDay;
+  let lastY = null;   // 처음 맞춘 스크롤 — 주소를 받아 다시 그린 뒤에는 그 사이 사람이 안 움직였고 같은 요일일 때만 다시 맞춰요(교차검증)
+  const reY = function (pre) { const e = $("sheetRoot").querySelector(".sheet"); if (keepY == null || !e || weekDay !== dayY) return; if (lastY != null && Math.abs((pre != null ? pre : e.scrollTop) - lastY) > 2) return; if (e.scrollTop < keepY - 5) e.scrollTop = keepY; lastY = e.scrollTop; };
+  reY();
   //  장부 주소 · 기억해 둔 위치를 새로 받아 다시 그려요(주소 줄 · 지도 · 코스 거리) — 못 받으면 CSV 에 적힌 것으로
-  Promise.all([cpAddrLoad(rows.filter(function (r) { return cpNewOf(r, pros) === "old"; })).catch(function () { /* 거래처 목록에 있던 주소로 */ }), cpGeoMem ? null : cpGeoLoad().catch(function () { /* 적힌 위치로만 */ })]).then(function () { if (seq === sheetSeq && $("wkList")) draw(); });
+  Promise.all([cpAddrLoad(rows.filter(function (r) { return cpNewOf(r, pros) === "old"; })).catch(function () { /* 거래처 목록에 있던 주소로 */ }), cpGeoMem ? null : cpGeoLoad().catch(function () { /* 적힌 위치로만 */ })]).then(function () { if (seq === sheetSeq && $("wkList")) { const e0 = $("sheetRoot").querySelector(".sheet"), pre = e0 ? e0.scrollTop : null; draw(); reY(pre); } });
 }
 //  [+ 여기 기록] — 목록에 없는 곳: 이름 · 동네만 쓰면 새 영업 대상이 저절로 생겨요(기록 안의 newPros). 이미 있는 곳이면 그곳으로
 function openHere() {
