@@ -226,6 +226,15 @@ body.sk-login { padding-bottom: 0; min-height: 0; }   /* (써니 12-13) 로그�
 .ib-clean { display: block; margin: 0 0 6px auto; border: 0; background: none; color: #596375; font-size: 13px; font-weight: 700; padding: 6px 4px; text-decoration: underline; }
 .pcw-id { display: block; padding: 6px 12px; background: #1B365D; color: #fff; font-weight: 800; font-size: 14px; }
 .pcw-id.diff { background: #ffe08a; color: #5a3b00; }
+/* (20-14 · 업무폰 창 1 · 2계단) PC 창이 넓을 때(1000px 이상)만 — 왼쪽 목록 · 오른쪽 내용. 폰과 좁은 창은 그대로 */
+#pcwHint { display: none; }
+html.pcw.wide main { max-width: none; width: 470px; margin: 0; }
+html.pcw.wide nav.tabs { right: auto; width: 470px; }
+html.pcw.wide .sheet-bg { left: 470px; top: var(--pcw-top, 90px); background: var(--bg, #f5f6f8); border-left: 1px solid var(--line, #d8dde6); align-items: stretch; justify-content: flex-start; }
+html.pcw.wide .sheet { max-width: 760px; max-height: none; border-radius: 0; border-top: 0 !important; box-shadow: none !important; padding: 10px 18px 14px; }
+html.pcw.wide .sheet .btn, html.pcw.wide main .btn { min-height: 38px; }
+html.pcw.wide #pcwHint { display: block; position: fixed; left: 470px; right: 0; top: var(--pcw-top, 90px); bottom: 0; padding: 40px 30px; color: var(--muted, #667); border-left: 1px solid var(--line, #d8dde6); font-size: 15px; line-height: 1.9; }
+html.pcw.wide .card.pcw-cur { outline: 3px solid #1B65D9; outline-offset: -1px; }
 .bx-band { display: block; width: 100%; border: 0; background: #fff3d6; color: #6b4a00; font-weight: 800; font-size: 15px; padding: 10px 12px; text-align: left; cursor: pointer; }
 .bx-band.bad { background: #c62828; color: #fff; }
 .bx-wait { font-size: 12px; font-weight: 800; color: #8a6d1a; margin-left: 6px; }
@@ -819,7 +828,7 @@ h2.me50 .tiny { font-weight: 400; }
 <script>
 "use strict";
 //  (써니 12-12 22:26) 앱 판 번호 · 만든 날 — 업무폰 앱을 올릴 때마다 이 두 값만 고쳐요(로그인 화면 아래 · 제목 밑 두 곳이 같이 바뀌어요)
-const APP_VER = "20-13", APP_DATE = "2026-12-22";   // 안쪽 번호(새 판 알아보기용 — 모양 '20-03' 그대로 둘 것). 화면에는 verLabel = '20-01-D'
+const APP_VER = "20-14", APP_DATE = "2026-12-22";   // 안쪽 번호(새 판 알아보기용 — 모양 '20-03' 그대로 둘 것). 화면에는 verLabel = '20-01-D'
 //  (대표님 12-19 22:10 '뒷자리는 01로') 화면 판 이름 — 20-02 = 20-01-B · 20-03 = 20-01-C (안쪽 번호는 그대로 올라가요 · 장부 kbVerName 과 같은 규칙)
 function verLabel(v) { const m7 = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(v || "")); if (m7) { const rv = +m7[3]; return m7[1] + "-" + String(+m7[2]).padStart(2, "0") + "-" + (rv >= 1 && rv <= 26 ? String.fromCharCode(96 + rv) : rv); }   /* (대표님 12-20 밤) 2027 정식판 = APP_VER "2701-01-01"(숫자 모양 — 이미 나간 폰이 verNum 으로 읽어요) → 화면 "2701-01-a" */ const m = /^(\d{1,3})-(\d{1,3})$/.exec(String(v || "")); const n = m ? +m[1] * 1000 + +m[2] : 0; return n >= 20002 && n <= 20027 ? "20-01-" + String.fromCharCode(n <= 20003 ? 66 : 63 + n - 20000) : String(v || ""); }   // 20-02 · 20-03 = 20-01-B · 20-04 = 20-01-C · 20-05 = 20-01-D (대표님 22:13 한 번에)
 try { document.getElementById("topVer").textContent = verLabel(APP_VER) + " · " + APP_DATE.slice(5); } catch (_e) { /* 글자만 */ }
@@ -1614,7 +1623,7 @@ function openSheet(html) {
   $("sheetRoot").innerHTML = '<div class="sheet-bg" id="sheetBg"><div class="sheet" role="dialog" aria-modal="true">' + html + "</div></div>";
   sfbPlace($("sheetRoot").querySelector(".sheet"));
   $("sheetBg").addEventListener("click", function (e) { if (e.target.id === "sheetBg") closeSheet(); });
-  history.pushState({ sheet: 1 }, "");   // 폰 뒤로 = 창 닫기
+  if (!(PCW && history.state && history.state.sheet)) history.pushState({ sheet: 1 }, "");   // 폰 뒤로 = 창 닫기 (PC 창은 줄을 넘길 때마다 쌓이지 않게)
   hudFx();
 }
 //  (써니 12-15 '업무폰-올라오는창-전부-피드백단추') [💬] 자리 — 창 머리에 [닫기] · ✕ 가 있으면 그 바로 오른쪽(20-01 점검 26번 — 💬 가 늘 맨 오른쪽), 없으면 오른쪽 위 붙박이. 피드백 쓰는 창 자신에는 안 달아요
@@ -2102,6 +2111,40 @@ function shipSentHtml() {
   });
   return '<div class="small" style="margin-top:4px">📱 ' + parts.join(" · ") + (canAll() ? "" : " · 내 배송 " + shipData.stops.length + "곳") + "</div>" + (shipData.changed ? '<div class="small" style="color:var(--warn,#c60);font-weight:800">새 순서로 바뀌었어요.</div>' : "");
 }
+//  (20-14 · 코4 12-17 '폰에서도 출고증 보기') 보낸 목록의 실을 물건 합계 — 장부 출고증과 같은 셈(같은 날 · 같은 거래처 안에서만 − 를 빼고 0 아래로 안 내려감 · 관리코드+규격+단위).
+//   지금 화면에 고른 담당자만. 장부를 켜지 않아도 되고, 신호가 없으면 받아 둔 목록으로(분류 없이)
+const CG_KO = [["rice", "쌀"], ["egg", "계란"], ["kimchi", "김치"], ["pepper", "고춧가루"], ["oil", "기름 · 깨"], ["grain", "잡곡"], ["", "기타"]];
+function cgSum(stops, groupOf) {
+  const m = {}, fl = function (s) { return String(s || "").replace(/\s+/g, "").toLowerCase(); };
+  stops.forEach(function (st) { (st.slips || []).forEach(function (s) { (s.items || []).forEach(function (it) {
+    const q = pNum(it.qty); if (!q || (!it.code && !String(it.name || "").trim())) return;
+    const k = (it.code ? "c:" + it.code : "n:" + fl(it.name)) + "|" + fl(it.spec) + "|" + fl(it.unit), o = m[k] = m[k] || { name: it.name || "", spec: it.spec || "", unit: it.unit || "", g: groupOf(it), by: {} }, c = st.day + "|" + st.book + "|" + st.name;
+    o.by[c] = (o.by[c] || 0) + q;
+  }); }); });
+  return Object.keys(m).map(function (k) { const o = m[k]; o.qty = Math.round(Object.keys(o.by).reduce(function (t, c) { return t + Math.max(0, o.by[c]); }, 0) * 1000) / 1000; return o; })
+    .filter(function (o) { return o.qty > 0; }).sort(function (a, b) { return b.qty - a.qty || (a.name < b.name ? -1 : 1); });
+}
+async function openShipSum() {
+  const all = shipData ? shipData.stops : [], list = shipWho ? all.filter(function (s) { return (s.who || "(담당 없음)") === shipWho; }) : all;
+  const days = Array.from(new Set(list.map(function (s) { return s.day; }))).sort(), td = todayStr();
+  let day = days.indexOf(td) !== -1 ? td : days[0];
+  openSheet('<div class="empty">불러오는 중이에요…</div>'); const v = sheetVer;
+  let map = null; try { map = {}; (await loadProds()).forEach(function (p) { map[p.code] = p.regBook && (branches || []).some(function (b) { return b && b.code === p.regBook && b.agency; }) ? "ag" : pKindOf(p); }); try { localStorage.setItem("korice-phone.cgmap.v1", JSON.stringify({ u: sess.uid, m: map })); } catch (e2) { /* 신호 없을 때 분류만 못 써요 */ } }   // ag = 대리점 자체 제품 — 장부 출고증처럼 빼요
+  catch (e) { map = null; try { const k = JSON.parse(localStorage.getItem("korice-phone.cgmap.v1") || "null"); if (k && k.u === sess.uid && k.m) map = k.m; } catch (e2) { /* 없음 */ } }   // 신호가 없으면 마지막에 받아 둔 분류
+  if (v !== sheetVer || !$("sheetBg")) return;
+  const draw = function () {
+    const l = list.filter(function (s) { return s.day === day; }), rows = cgSum(l, function (it) { return map ? map[it.code] || "" : ""; }).filter(function (x) { return x.g !== "ag"; }), sums = function (r) { const u = {}; r.forEach(function (x) { const k = x.unit && x.unit !== "EA" ? x.unit : "개"; u[k] = (u[k] || 0) + x.qty; }); return Object.keys(u).map(function (k) { return won(Math.round(u[k] * 1000) / 1000) + k; }).join(" · "); };
+    rows.forEach(function (x) { if (!CG_KO.some(function (g) { return g[0] === x.g; })) x.g = ""; });   // 모르는 분류도 '기타'에 꼭 보이게
+    const li = function (x) { return '<div class="row" style="padding:7px 0;border-bottom:1px solid var(--line,#e5e7eb)"><span class="grow">' + esc(x.name) + (x.spec ? ' <span class="small muted">' + esc(x.spec) + "</span>" : "") + '</span><b style="font-size:20px">' + won(x.qty) + (x.unit && x.unit !== "EA" ? ' <span class="small">' + esc(x.unit) + "</span>" : "") + "</b></div>"; };
+    sheetSet("<h2>출고증 - " + esc(dayLabel(day)) + "</h2>" + (days.length > 1 ? '<div class="chips">' + days.map(function (d) { return '<button class="chip" type="button" data-cgd="' + esc(d) + '" aria-pressed="' + (d === day) + '">' + esc(dayLabel(d)) + "</button>"; }).join("") + "</div>" : "") +
+      '<div class="small muted">' + (shipWho ? esc(shipWho) + " · " : "") + l.length + "곳 · 품목 " + rows.length + "가지 · 모두 " + (sums(rows) || "0") + " (보낸 목록 기준)</div>" + (map ? "" : '<div class="small" style="color:#C62828;font-weight:800">신호가 없어 분류를 못 받았어요 - 대리점이 따로 파는 물건도 섞여 있을 수 있어요.</div>') +
+      (map ? CG_KO.map(function (g) { const r = rows.filter(function (x) { return x.g === g[0]; }); return r.length ? '<div class="sec">' + g[1] + ' <span class="small muted">' + sums(r) + "</span></div>" + r.map(li).join("") : ""; }).join("") : rows.map(li).join("")) +
+      (rows.length ? "" : '<div class="empty">실을 물건이 없어요.</div>') + '<button class="btn ghost wide" type="button" id="cgX" style="margin-top:12px">닫기</button>');
+    $("cgX").addEventListener("click", closeSheet);
+    $("sheetRoot").querySelectorAll("[data-cgd]").forEach(function (b) { b.addEventListener("click", function () { day = b.dataset.cgd; draw(); }); });
+  };
+  draw();
+}
 function stopItems(st) {
   const m = {};
   st.slips.forEach(function (s) { (s.items || []).forEach(function (it) { if (!it || !String(it.name || "").trim()) return; const k = it.name + "|" + (it.spec || ""); m[k] = m[k] || { name: it.name, spec: it.spec, unit: it.unit, qty: 0 }; m[k].qty += num(it.qty); }); });
@@ -2130,7 +2173,7 @@ function drawShip() {
   list.forEach(function (st) { dayN[st.day] = (dayN[st.day] || 0) + 1; noOf.push(dayN[st.day]); if (st.done) dayDone[st.day] = (dayDone[st.day] || 0) + 1; });
   const todayN = dayN[tday] || 0, todayDone = dayDone[tday] || 0;
   h += '<div class="card"><div class="row"><b class="grow" style="font-size:20px">' + (multi ? "오늘 완료 " + todayDone + " / " + todayN + "곳" : "오늘 완료 " + done + " / " + list.length + "곳") + "</b>" +
-    '<button class="btn sec2" type="button" id="shReload" style="min-height:40px">새로</button></div>' +
+    (list.length ? '<button class="btn sec2" type="button" id="shSum" style="min-height:40px;margin-right:6px">출고증</button>' : "") + '<button class="btn sec2" type="button" id="shReload" style="min-height:40px">새로</button></div>' +
     '<label class="tog"><input type="checkbox" id="shNavNext"' + (pref.navNext ? " checked" : "") + "> 완료하면 다음 곳 길안내 켜기</label>" +
     hudProgHtml(multi ? todayDone : done, multi ? todayN : list.length) + (keepOld ? '<div class="small" style="color:#8a6d1a;font-weight:800;margin-top:4px">📡 신호가 없어요 - ' + esc(hm(new Date(keepOld))) + "에 받은 목록이에요. 완료 · 메모 · 사진은 눌러도 돼요.</div>" : "") + shipSentHtml() + ntShipLine(list) + fx40AlertHtml(all) + "</div>";
   h += list.length ? list.map(function (st, i) {
@@ -2181,6 +2224,7 @@ function drawShip() {
   $("main").classList.toggle("hud-sort", !multi);   // (20-01 새 테마) 하루치만 보일 때 다 한 곳은 아래로(새 테마에서만 — CSS)
   hudJust = "";
   ph68Load(list);   // (20-01 · 써니 12-16 1번) 팀장: 사진 있는 곳에 [📷 N]
+  if ($("shSum")) $("shSum").addEventListener("click", openShipSum);
   $("shReload").addEventListener("click", function () { ph68.at = 0; go("ship"); });   // [새로] = 사진 건수도 다시
   if ($("fx40Alert")) $("fx40Alert").addEventListener("click", function () { fx40AlertOpen(all); });
   $("shNavNext").addEventListener("change", function () { pref.navNext = this.checked; savePref(); });
@@ -5622,7 +5666,17 @@ function pWbPick(who, list) {
   const top = rows.length ? rows[0].t : 0, best = rows.filter(function (x) { return x.t === top; });
   let one = best.length === 1 ? best[0] : null;
   if (!one && top >= 2 && best[0].m && best.every(function (x) { return x === best[0] || (x.m.length < best[0].m.length && best[0].m.indexOf(x.m) !== -1); })) one = best[0];
-  return { one: one ? one.c : null, top: best.map(function (x) { return x.c; }) };
+  return { one: one ? one.c : null, top: best.map(function (x) { return x.c; }), near: rows.length ? [] : pWbNear(who, list) };
+}
+//  (20-14 · 써니 12-22 A2·A3) 은행이 이름을 잘라 보낼 때 — 맞는 거래처가 **하나도 없을 때만**, 앞 3글자 이상 같은 거래처를 '비슷한 이름' 단추로(고르지는 않아요).
+//   (주) · 주식회사 · 띄어쓰기를 떼고 가게 이름의 앞부분을 견줘요. 가장 길게 같은 곳만, 3곳까지. 금액 · 날짜는 안 봐요
+function pWbNear(who, list) {
+  const st = function (s) { return wbFlat(String(s == null ? "" : s).replace(/\(주\)|㈜|\(유\)|주식회사|유한회사/g, "")); }, w = st(who), out = [];
+  if (w.length < 3) return out;
+  (list || []).forEach(function (c) { const n = st(String(c.name).replace(/\s*\(\d+\)\s*$/, "").replace(/^\s*\d+\s*[가-힣A-Za-z]*\s*-\s*/, "")); let p = 0; while (p < w.length && p < n.length && w[p] === n[p]) p++; if (p >= 3) out.push({ c: c, p: p }); });
+  const top = Math.max.apply(null, out.map(function (x) { return x.p; }).concat(0));
+  const best = out.filter(function (x) { return x.p === top; });
+  return best.length > 3 ? [] : best.map(function (x) { return x.c; });   // 넷 넘게 비슷하면 안 보여요 — 일부만 보이면 잘못 누르기 쉬워서([찾기]로)
 }
 async function openBankOk(r) {
   fqWarm(false);   // (20-02) 수금 창을 보는 동안 연결을 데워 둬요
@@ -5698,6 +5752,7 @@ async function openBankOk(r) {
         const wp = pWbPick(p.who, [].concat.apply([], lists).filter(function (c) { return !c.linkBook && !c.headLink; }));
         if (wp.one) { st.cust = wp.one.name; st.book = wp.one.book; st.wbKey = wp.one.book + "|" + wp.one.name; }
         wp.top.forEach(function (c) { if (st.cands.length < 8 && !hasCand(c)) st.cands.push({ book: c.book, name: c.name }); });
+        if (!st.cands.length && !st.cust) wp.near.forEach(function (c) { st.near = true; st.cands.push({ book: c.book, name: c.name }); });
       } catch (e) { /* 못 찾으면 [찾기]로 골라요 */ }
     }
     if (bk !== st || !$("sheetBg")) return;
@@ -5723,7 +5778,7 @@ function bkDraw() {
       : bk.cust && (bk.memKeys || []).indexOf(bk.book + "|" + bk.cust) !== -1 ? '<div class="tiny muted">지난번에 이 입금자 이름으로 저장한 거래처예요 (기억)</div>' : bk.mem === 2 && !bk.cust ? '<div class="tiny" style="color:#c62828">같은 입금자 이름으로 저장한 거래처가 여러 곳이에요 - 골라 주세요</div>'
       : bk.mem === 3 && !bk.cust ? '<div class="tiny" style="color:#c62828">지난번에 저장한 거래처가 있어요 - 아래 (기억) 단추가 맞으면 눌러 주세요(지점을 꼭 봐 주세요)</div>'
       : bk.book == null ? '<div class="tiny" style="color:#c62828">어느 지점 돈인지 아직 몰라요 - [찾기]에서 지점이 붙은 거래처를 골라 주세요</div>' : "") +
-    (bk.cands.length > 1 || (!bk.cust && bk.cands.length) ? '<div class="tiny muted">입금자 이름과 맞는 거래처</div><div class="chips" style="flex-wrap:wrap">' + bk.cands.map(function (x, k) { return '<button class="chip" type="button" data-cd="' + k + '" aria-pressed="' + (x.name === bk.cust && x.book === bk.book) + '">' + (bkMulti(bk) ? "[" + esc(bookName(x.book)) + "] " : "") + esc(x.name) + ((bk.memKeys || []).indexOf(x.book + "|" + x.name) !== -1 ? " (기억)" : "") + "</button>"; }).join("") + "</div>" : "") +
+    (bk.near || bk.cands.length > 1 || (!bk.cust && bk.cands.length) ? '<div class="tiny ' + (bk.near ? "" : "muted") + '"' + (bk.near ? ' style="color:#C62828;font-weight:800"' : "") + ">" + (bk.near ? "비슷한 이름 (앞글자만 같아요 - 맞는지 확인하고 저장해요)" : "입금자 이름과 맞는 거래처") + '</div><div class="chips" style="flex-wrap:wrap">' + bk.cands.map(function (x, k) { return '<button class="chip" type="button" data-cd="' + k + '" aria-pressed="' + (x.name === bk.cust && x.book === bk.book) + '">' + (bkMulti(bk) ? "[" + esc(bookName(x.book)) + "] " : "") + esc(x.name) + ((bk.memKeys || []).indexOf(x.book + "|" + x.name) !== -1 ? " (기억)" : "") + "</button>"; }).join("") + "</div>" : "") +
     (bk.cust && bk.wbKey === bk.book + "|" + bk.cust ? '<div class="tiny" style="color:#c62828">입금자 이름이 이 거래처의 가게 이름 · 대표자(담당자) 이름과 맞아서 골랐어요 - ' + (bkMulti(bk) ? "지점 · " : "") + '거래처를 꼭 봐 주세요</div>' : "") +
     '<div id="bkCuBox"></div>' +
     //  (교차검증) 그 폰의 지점이 아닌 장부에 넣을 때는 눈에 띄게 한 줄 — 돈이 다른 지점 미수에서 빠지는 실수를 막아요
@@ -8591,12 +8646,27 @@ PAGES.req = async function () {
     return '<div class="card"' + (fresh ? ' style="border-color:var(--pri)"' : "") + '><div class="tiny muted">' + esc(mdhm(r.at)) + " · " + esc(bookName(r.book || "")) + (r.kb ? " · 📷" : "") + "</div><div><b>" + g[1] + " " + esc(q.name || "") + "</b>" +
       (q.f && q.f.cust ? " · " + esc(q.f.cust.name || q.f.cust) : "") + ' <span class="pill">' + esc(RQ_ST[st]) + (fresh ? " 🔔" : "") + "</span></div>" +
       (q.f && q.f.text ? '<div class="small" style="white-space:pre-wrap">' + esc(q.f.text) + "</div>" : "") +
-      (a.text && st !== "new" && st !== "seen" && st !== "pass" ? '<div class="small" style="margin-top:4px;padding:6px;background:#eef6ff;border-radius:6px">✉ ' + esc(a.text) + ' <span class="tiny muted"> - ' + esc(a.byName || "") + "</span></div>" : "") + "</div>";
+      (a.text && st !== "new" && st !== "seen" && st !== "pass" ? '<div class="small" style="margin-top:4px;padding:6px;background:#eef6ff;border-radius:6px">✉ ' + esc(a.text) + ' <span class="tiny muted"> - ' + esc(a.byName || "") + "</span>" + (a.kb ? '<br><button class="btn sec2" type="button" data-rqpic="' + esc(String(r.id)) + '" style="margin-top:6px;min-height:40px">📷 답장 사진 보기</button>' : "") + "</div>" : "") + "</div>";
   }).join("") : '<div class="empty">아직 보낸 요청이 없어요.</div>';
+  $("rqList").querySelectorAll("[data-rqpic]").forEach(function (b) { b.addEventListener("click", function () { rqPic(b); }); });
   const top = mine.map(rqAnsAt).filter(Boolean).sort().pop();
   if (top && top > seen) rqSeenSet(top);
   rqNew = 0; drawTabs();
 };
+//  (20-14 · 대표님 12-21) 답장에 붙은 사진 — 누를 때만 받아요
+async function rqPic(b) {
+  if (b.disabled) return;
+  b.disabled = true; const v = sheetVer;
+  try {
+    const g = await api("/rest/v1/phone_inbox?select=img:data->>ansImg&id=eq." + pEnc(b.dataset.rqpic)), d = g && g[0] && g[0].img;
+    if (typeof d !== "string" || !/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(d)) throw new Error("사진이 없어요");
+    if (v !== sheetVer || page !== "req") { b.disabled = false; return; }   // 받는 사이 다른 창 · 화면으로 갔으면 안 띄워요
+    openSheet('<h2>답장 사진</h2><div id="rqPicBox"></div><button class="btn ghost wide" type="button" id="rqPicX" style="margin-top:12px">닫기</button>');
+    const im = document.createElement("img"); im.alt = "답장 사진"; im.src = d; im.style.cssText = "max-width:100%;border-radius:8px"; $("rqPicBox").appendChild(im);
+    $("rqPicX").addEventListener("click", closeSheet);
+  } catch (e) { toast("사진을 못 불러왔어요 - " + e.message); }
+  b.disabled = false;
+}
 function rqDrawChips() {
   const list = rqChips();
   $("rqChips").innerHTML = RQ_GROUPS.map(function (g) {
@@ -9143,6 +9213,136 @@ window.addEventListener("pageshow", function () { verCheck(false); });   // 아�
 setTimeout(function () { verCheck(false); }, 4000);   // 켠 직후 한 번(바로 위 pageshow 가 이미 봤으면 건너뛰어요)
 skApply();   // (19-18) 테마 · 그림 · 글씨 크기 — 로그인 화면을 그리기 전에
 boot();
+
+// ─── (20-14 · 써니 12-22 '업무폰 창' 1 · 2계단) PC 창: 왼쪽 목록 · 오른쪽 내용 · 키보드 ───
+//   · 승인 · 수금 창은 폰의 그 창 그대로(저장 길도 하나) — 여기는 자리와 키만. 폰 · 좁은 창에서는 아무 일도 안 해요
+//   · ↑↓ 줄(오른쪽이 바로 바뀜) · Enter = 오른쪽 [승인]·[저장] · 끝나면 다음 줄 · Esc = 칸에서 나오기 → 창 닫기
+//   · 안전: Enter 를 길게 눌러도 한 건만(뗀 뒤에만 다시) · 같은 창에서 두 번째 Enter 는 안 받음(겹친 전표 · 미수 물음은 읽고 마우스로) · 고치던 창은 ↑↓ 로 안 넘어감
+//   · Enter 는 **오른쪽 창이 지금 고른 줄의 창일 때만**(줄을 옮긴 직후 0.1초 남짓은 앞 줄 창이 아직 떠 있어요 — pcwMine) (두 직원 검토)
+const pcw2 = { id: null, up: true, press: "", pend: null, dirty: -1, at: 0, t: 0, n: 0, wait: false, openId: null, esc: false, escAt: 0 };
+function pcwDirty() { return !!$("sheetBg") && (pcw2.dirty === sheetVer || !!($("deNext") && de && de.edited)); }
+function pcwMine(b) {   // 이 단추가 지금 고른 줄의 창 것인가
+  if (pcw2.wait || pcw2.id == null || pcw2.openId !== pcw2.id) return false;
+  const o = b.id === "dcGo" || b.id === "deNext" ? de : b.id === "bkGo" ? bk : null;
+  return b.id === "soYes" || !!(o && o.r && String(o.r.id) === pcw2.id);
+}
+function pcwSaved(id) {   // 정말 저장(보내기 줄에 올라감 · 목록에서 빠짐 · 승인 표시)됐나 — 그냥 닫은 것과 갈라요
+  if (fqMine().some(function (o) { return String(o.row) === id; })) return true;
+  const r = inboxRows.find(function (x) { return String(x.id) === id; });
+  return !r || !!(r.data && r.data.approve);
+}
+const PCW_GO = ["dcGo", "deNext", "bkGo", "soYes"];
+function pcwWide() { return PCW && window.innerWidth >= 1000; }
+function pcwCards() { return Array.from($("main").querySelectorAll(".card[data-row]")).filter(function (c) { return !c.classList.contains("hidden"); }); }
+function pcwMark() { $("main").querySelectorAll(".card[data-row]").forEach(function (c) { c.classList.toggle("pcw-cur", c.dataset.row === pcw2.id); }); }
+//  줄을 고르면 오른쪽에 그 창 — 볼 것(짐작 · 못 읽은 말 · 날짜 확인)이 있으면 고치는 창, 없으면 확인 창
+function pcwOpen(id) {
+  const c = pcwCards().find(function (x) { return x.dataset.row === String(id); });
+  if (!c) return;
+  pcw2.id = String(id); pcw2.dirty = -1; pcw2.pend = null; pcw2.wait = true; pcw2.at = Date.now(); pcwMark();
+  $("main").querySelectorAll(".ibc.open").forEach(function (x) { if (x !== c) { x.classList.remove("open"); const l = x.querySelector(".ib-line"); if (l) l.setAttribute("aria-expanded", "false"); } });
+  if (c.classList.contains("ibc")) { c.classList.add("open"); const l = c.querySelector(".ib-line"); if (l) l.setAttribute("aria-expanded", "true"); }   // 문자 원문은 왼쪽 줄에 펼쳐요
+  c.scrollIntoView({ block: "nearest" });
+  clearTimeout(pcw2.t); const n = ++pcw2.n;
+  pcw2.t = setTimeout(function () {   // 빨리 넘길 때는 멈춘 줄만 열어요
+    if (n !== pcw2.n) return;
+    pcw2.wait = false;
+    if (!pcwWide() || !me || pcw2.id !== String(id) || page !== "inbox" || $("fbLayer") || !c.isConnected) return;
+    const r = inboxRows.find(function (x) { return String(x.id) === String(id); }), dr = (r && r.data && r.data.draft) || {};
+    const need = (dr.items || []).some(function (it) { return it && it.g; }) || Number(dr.miss) > 0 || dr.weak || (dr.dchk && !dr.dateOk);
+    const b = (need ? ["ordedit", "smsok"] : ["ordok", "smsok", "ordedit"]).concat("bankok").map(function (a) { return c.querySelector('button[data-act="' + a + '"]'); }).find(function (x) { return x && !x.disabled; });
+    pcw2.openId = String(id);
+    if (b) b.click(); else if ($("sheetBg")) closeSheet();
+  }, 140);
+}
+function pcwMove(k) {
+  const l = pcwCards(); if (!l.length) return;
+  if (pcwDirty()) { toast("고치던 것이 있어요 - 승인하거나 Esc 두 번으로 닫고 옮겨요"); return; }
+  const i = l.findIndex(function (c) { return c.dataset.row === pcw2.id; }), j = k === "Home" ? 0 : k === "End" ? l.length - 1 : i < 0 ? 0 : Math.max(0, Math.min(l.length - 1, i + (k === "ArrowDown" ? 1 : -1)));
+  if (j !== i) pcwOpen(l[j].dataset.row);
+}
+function pcwGoBtn() { const s = $("sheetBg"); return s ? PCW_GO.map(function (id) { return $(id); }).find(function (b) { return b && s.contains(b); }) || null : null; }
+function pcwPend() {   // 승인을 누른 줄 → 창이 닫히면 다음 줄로
+  const l = pcwCards(), i = l.findIndex(function (c) { return c.dataset.row === pcw2.id; });
+  pcw2.pend = { id: pcw2.id, next: i < 0 ? null : (l[i + 1] || l[i - 1] || { dataset: {} }).dataset.row || null, at: Date.now() };
+}
+if (PCW) {
+  document.body.insertAdjacentHTML("beforeend", '<div id="pcwHint"><b>↑ ↓</b> 줄 고르기 - 여기에 바로 보여요<br><b>Enter</b> 승인 · 저장 → 저절로 다음 줄<br><b>Esc</b> 칸에서 나오기 → 창 닫기<br><b>Home · End</b> 맨 위 · 맨 아래<br><br>고칠 것이 있는 주문(짐작 · 못 읽은 말)은 고치는 창으로 열려요.<br>창을 좁히면 폰 모양으로 돌아가요.</div>');
+  const lay = function () {
+    const w = pcwWide() && !!me, was = document.documentElement.classList.contains("wide");
+    if (w !== was) { document.documentElement.classList.toggle("wide", w); if (!w) { clearTimeout(pcw2.t); pcw2.wait = false; pcw2.pend = null; } }
+    if (w && pcw2.top !== $("main").offsetTop) { pcw2.top = $("main").offsetTop; if (pcw2.top > 0) document.documentElement.style.setProperty("--pcw-top", pcw2.top + "px"); }
+    $("pcwHint").style.visibility = me && page === "inbox" ? "visible" : "hidden";
+  };
+  lay(); window.addEventListener("resize", lay);
+  document.addEventListener("input", function (e) { if (e.target.closest && e.target.closest("#sheetBg") && !e.target.closest(".de-q")) pcw2.dirty = sheetVer; }, true);
+  document.addEventListener("click", function (e) {
+    if (!pcwWide() || page !== "inbox" || !e.target.closest) return;
+    pcw2.at = Date.now();
+    const go = e.target.closest("#dcGo, #bkGo, #soYes, #deNext, #dcAuto");
+    if (go && !go.disabled) { pcw2.press = sheetVer + go.id; if (go.id === "dcAuto") pcw2.press = sheetVer + "dcGo"; if (go.id !== "deNext" && pcw2.openId === pcw2.id) pcwPend(); }   // 마우스로 한 번 눌렀어도 되묻는 상자에서 Enter 로 못 지나가게
+    const c = e.target.closest("#main .card[data-row]"); if (!c) return;
+    const bt = e.target.closest("button, a, input, select, textarea");
+    if (!bt && window.getSelection && String(window.getSelection())) return;   // 글을 끌어 복사하는 중
+    if (pcwDirty()) { e.preventDefault(); e.stopPropagation(); toast("고치던 것이 있어요 - 승인하거나 Esc 두 번으로 닫고 옮겨요"); return; }
+    if (bt) {   // 카드 안 단추(수정 · 수금 저장 …)로 열어도 고른 줄을 맞춰요
+      if (/^(ordok|ordedit|smsok|smsedit|bankok|ibopen)$/.test(bt.dataset.act || "")) { clearTimeout(pcw2.t); pcw2.n++; pcw2.wait = false; pcw2.pend = null; pcw2.id = c.dataset.row; pcw2.openId = c.dataset.row; pcwMark(); }
+      return;
+    }
+    e.preventDefault(); e.stopPropagation();   // 줄을 누르면 펼치기 대신 오른쪽에
+    pcwOpen(c.dataset.row);
+  }, true);
+  document.addEventListener("keyup", function (e) { if (e.key === "Enter") pcw2.up = true; });
+  document.addEventListener("wheel", function () { pcw2.at = Date.now(); }, { passive: true });
+  window.addEventListener("blur", function () { pcw2.up = true; });
+  document.addEventListener("keydown", function (e) {
+    pcw2.at = Date.now();
+    if (!pcwWide() || !me || page !== "inbox" || $("fbLayer") || e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return;
+    const t = e.target, typing = t && t.closest && !!t.closest("input:not([type=checkbox]), textarea, select"), chk = t && t.type === "checkbox";
+    if (e.key === "Escape") {
+      e.preventDefault();
+      if (e.repeat) return;
+      if (typing) { t.blur(); return; }
+      if (pcwDirty() && Date.now() - pcw2.escAt > 2500) { pcw2.escAt = Date.now(); toast("고치던 것이 있어요 - Esc 를 한 번 더 누르면 닫아요"); return; }
+      pcw2.pend = null; pcw2.dirty = -1; pcw2.escAt = 0; if ($("sheetBg")) closeSheet();
+      return;
+    }
+    if (typing && e.key === "Enter") { if (e.repeat || !pcw2.up) { e.preventDefault(); e.stopPropagation(); } pcw2.up = false; return; }   // 칸 안 Enter 도 한 번에 하나
+    if (typing) return;   // 칸 안에서는 그 칸의 키(↑↓ · Enter)가 먼저
+    if (/^(ArrowDown|ArrowUp|Home|End)$/.test(e.key)) { e.preventDefault(); pcwMove(e.key); return; }
+    if (e.key !== "Enter") return;
+    if (t && t.closest && t.closest("#sheetBg button") && PCW_GO.indexOf(t.closest("#sheetBg button").id) === -1) { if (e.repeat || !pcw2.up) e.preventDefault(); pcw2.up = false; return; }   // 다른 단추에 커서가 있으면 그 단추
+    e.preventDefault();
+    if (e.repeat || !pcw2.up) return;
+    pcw2.up = false;
+    const b = pcwGoBtn();
+    if (!b) { if (!$("sheetBg") && !chk) { const l = pcwCards(); if (l.length) pcwOpen(pcw2.id && l.some(function (c) { return c.dataset.row === pcw2.id; }) ? pcw2.id : l[0].dataset.row); } return; }
+    if (!pcwMine(b)) return;   // 앞 줄의 창이 아직 떠 있는 사이 — 아무 일도 안 해요
+    const key = sheetVer + b.id;
+    if (b.disabled) { toast("아직 누를 수 없어요 - 오른쪽 빨간 글을 봐 주세요"); return; }
+    if (pcw2.press === key) { toast("한 번 더 확인할 것이 있어요 - 오른쪽 글을 읽고 마우스로 눌러 주세요"); return; }   // 겹친 전표 · 미수 같은 물음을 Enter 로 지나치지 않게
+    b.click();   // press 는 누르는 순간(위 click)에 적어요
+  });
+  setInterval(function () {
+    lay();
+    if (!pcwWide() || !me || page !== "inbox") return;
+    pcwMark();
+    const p = pcw2.pend;
+    if (p && Date.now() - p.at > 20000) pcw2.pend = null;
+    else if (p && !$("sheetBg") && pcwSaved(p.id)) {   // 창이 닫히고 정말 저장됐을 때만 다음 줄로(취소 · 실패면 그대로)
+      pcw2.pend = null;
+      if (p.next && pcw2.id === p.id) { const l = pcwCards(); if (l.some(function (c) { return c.dataset.row === p.next; })) pcwOpen(p.next); else pcw2.id = null; }
+    }
+    const n = inboxRows.filter(function (r) { return !(r.data && r.data.approve); }).length, tt = (n ? "(" + n + ") " : "") + "코라이스 업무폰";
+    if (document.title !== tt) document.title = tt;
+  }, 250);
+  //  새 문자 — 손을 쉬고 있고 오른쪽 창이 비었을 때만 30초마다 목록을 새로(보던 자리 그대로)
+  setInterval(async function () {
+    if (!pcwWide() || !me || page !== "inbox" || document.hidden || $("sheetBg") || $("fbLayer") || pcw2.pend || Date.now() - pcw2.at < 8000) return;
+    const y = window.scrollY, a0 = pcw2.at; try { await PAGES.inbox(); } catch (e) { return; }
+    if (page === "inbox") { if (pcw2.at === a0) window.scrollTo(0, y); pcwMark(); }
+  }, 30000);
+}
 
 // (12-02) 앱으로 설치할 수 있게 — 서비스 워커(sw.js, 아무것도 저장하지 않음). 파일로 열었을 때(file://)는 안 함.
 if ("serviceWorker" in navigator && location.protocol === "https:") {
