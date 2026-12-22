@@ -833,7 +833,7 @@ h2.me50 .tiny { font-weight: 400; }
 <script>
 "use strict";
 //  (써니 12-12 22:26) 앱 판 번호 · 만든 날 — 업무폰 앱을 올릴 때마다 이 두 값만 고쳐요(로그인 화면 아래 · 제목 밑 두 곳이 같이 바뀌어요)
-const APP_VER = "20-15", APP_DATE = "2026-12-23";   // 안쪽 번호(새 판 알아보기용 — 모양 '20-03' 그대로 둘 것). 화면에는 verLabel = '20-01-D'
+const APP_VER = "20-16", APP_DATE = "2026-12-23";   // 안쪽 번호(새 판 알아보기용 — 모양 '20-03' 그대로 둘 것). 화면에는 verLabel = '20-01-D'
 //  (대표님 12-19 22:10 '뒷자리는 01로') 화면 판 이름 — 20-02 = 20-01-B · 20-03 = 20-01-C (안쪽 번호는 그대로 올라가요 · 장부 kbVerName 과 같은 규칙)
 function verLabel(v) { const m7 = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(v || "")); if (m7) { const rv = +m7[3]; return m7[1] + "-" + String(+m7[2]).padStart(2, "0") + "-" + (rv >= 1 && rv <= 26 ? String.fromCharCode(96 + rv) : rv); }   /* (대표님 12-20 밤) 2027 정식판 = APP_VER "2701-01-01"(숫자 모양 — 이미 나간 폰이 verNum 으로 읽어요) → 화면 "2701-01-a" */ const m = /^(\d{1,3})-(\d{1,3})$/.exec(String(v || "")); const n = m ? +m[1] * 1000 + +m[2] : 0; return n >= 20002 && n <= 20027 ? "20-01-" + String.fromCharCode(n <= 20003 ? 66 : 63 + n - 20000) : String(v || ""); }   // 20-02 · 20-03 = 20-01-B · 20-04 = 20-01-C · 20-05 = 20-01-D (대표님 22:13 한 번에)
 try { document.getElementById("topVer").textContent = verLabel(APP_VER) + " · " + APP_DATE.slice(5); } catch (_e) { /* 글자만 */ }
@@ -3832,7 +3832,8 @@ function pHist(list) {   // 이 거래처가 산 품목: 관리코드 → 가장
     (s.items || []).forEach(function (it) {
       const code = String(it.code || "").trim();
       if (!code || !(pNum(it.qty) > 0) || !(pNum(it.price) > 0)) return;
-      if (!h[code] || key >= h[code].key) h[code] = { code: code, name: it.name, spec: it.spec || "", unit: it.unit || "", price: pNum(it.price), key: key };
+      if (!h[code] || key >= h[code].key) h[code] = { code: code, name: it.name, spec: it.spec || "", unit: it.unit || "", price: pNum(it.price), key: key, l: h[code] ? h[code].l : [] };
+      h[code].l.push({ date: String(s.date || ""), no: String(s.no || ""), cr: String(s.createdAt || ""), price: pNum(it.price) });   // 본점 규칙(pHeadPrice)이 봐요
     });
   });
   return h;
@@ -3846,6 +3847,7 @@ function pGradePrice(p, c) {
 //  이 거래처 지난 가격 → 없으면 등급가. (장부 19-11 · 대표님 12-07) rec = 그 지점의 최근매출가 표(pBookRecent — 지점 · 대리점 장부일 때만):
 //   지점에서는 등급가(= 본점 출고가 기반 = 지점 원가) 대신 최근매출가 → 없으면 0(사람이 단가를 넣어요). 장부 defaultPrice 와 같은 규칙(바꾸면 같이)
 function pPrice(p, c, hist, rec) {
+  if (rec && rec.headRule) return pHeadPrice(p, c, hist, rec);
   const h = hist && hist[p.code];
   if (h) return h.price;
   if (rec) return rec[p.code] ? rec[p.code].price : 0;
@@ -3853,8 +3855,44 @@ function pPrice(p, c, hist, rec) {
 }
 //  그 지점 장부에서 제품마다 가장 최근에 판 단가(매출 · 수량 > 0 · 단가 > 0 · 같은 전표면 뒤 줄) — 장부 재고관리 '최근매출가'(recentSale03)와 같은 값. 본점이면 null(예전 규칙)
 const pRecMemo = {};
+//  (12-23 · 써니 · 대표님) 본점 장부의 단가 — 장부 defaultPrice 와 같은 규칙(18-073 가격 고친 뒤 · 18-078 섞기 · 처음 사는 품목은 다른 거래처에 가장 최근에 판 값).
+//   서버 함수 phone_head_prices(38번)가 판매가 기록만 골라 줘요(매입가 없음). 함수가 없으면 null = 예전 규칙. **장부 defaultPrice · pc73Cut · pc78Bases 를 바꾸면 여기도**
+async function pHeadRec() {
+  const k = "|head|";
+  if (pRecMemo[k] && Date.now() - pRecMemo[k].t < 120000) return pRecMemo[k].m;
+  let g = null;
+  try { g = await api("/rest/v1/rpc/phone_head_prices", { method: "POST", body: {} }); }
+  catch (e) { if (!(e && (e.status === 404 || e.code === "PGRST202"))) throw e; }
+  const m = g && g.log && g.any ? { headRule: 1, log: g.log, any: g.any } : null;
+  pRecMemo[k] = { t: Date.now(), m: m };
+  return m;
+}
+const P_SALE_F = ["price", "retail", "priceA", "priceB", "priceC", "priceD", "priceE"];
+function pNoCmp(x, y) {
+  const a = String(x || ""), b = String(y || ""), ia = a.lastIndexOf("-"), ib = b.lastIndexOf("-");
+  if (ia > 0 && ib > 0 && a.slice(0, ia) === b.slice(0, ib)) { const ta = a.slice(ia + 1), tb = b.slice(ib + 1); if (/^\d+$/.test(ta) && /^\d+$/.test(tb) && Number(ta) !== Number(tb)) return Number(ta) - Number(tb); }
+  return a.localeCompare(b);
+}
+function pHeadPrice(p, c, hist, rec) {
+  const code = String(p.code || "").trim(), base = pGradePrice(p, c), log = Array.isArray(rec.log[code]) ? rec.log[code] : [], gf = c && P_GRADE[c.grade] ? P_GRADE[c.grade] : "";
+  let cut = ""; log.forEach(function (x) { if ((x[1] === "price" || (gf && x[1] === gf)) && x[0] > cut) cut = x[0]; });
+  const later = function (a, l) { return !a || l.date > a.date || (l.date === a.date && pNoCmp(l.no, a.no) >= 0); };   // 같은 전표 안이면 뒤 줄
+  let mine = null, post = null;
+  ((hist && hist[code] && hist[code].l) || []).forEach(function (l) { if (later(mine, l)) mine = l; if (!(cut && l.cr < cut) && later(post, l)) post = l; });
+  if (post) mine = post;
+  if (mine && cut && mine.cr < cut) {
+    const at = function (t, noDisc) { const q = Object.assign({}, p); P_SALE_F.forEach(function (f) { const e = log.filter(function (x) { return x[1] === f && x[0] > t; }).sort(function (a, b) { return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0; })[0]; q[f] = e ? pNum(e[2]) : pNum(p[f]); });
+      return noDisc ? (gf && pNum(q[gf]) > 0 ? pNum(q[gf]) : pNum(q.price)) : pGradePrice(q, c); };
+    const olds = [at(mine.cr), at(mine.cr, true)];
+    log.forEach(function (x) { if (x[0] > mine.cr && !(x[0] > cut)) olds.push(at(x[0]), at(x[0], true)); });
+    return mine.price !== base && olds.indexOf(mine.price) === -1 ? mine.price : base;
+  }
+  if (mine) return mine.price;
+  const any = (Array.isArray(rec.any[code]) ? rec.any[code] : []).find(function (x) { return x[0] === cut; });
+  return any && pNum(any[1]) > 0 ? pNum(any[1]) : base;
+}
 async function pBookRecent(book) {
-  if (!book) return null;
+  if (!book) return pHeadRec();
   if (pRecMemo[book] && Date.now() - pRecMemo[book].t < 120000) return pRecMemo[book].m;
   //  (20-04) 서버 함수 branch_recent_prices(26번 SQL) 가 있으면 품목마다 가장 최근 값만 받아요(수 MB → 몇 KB, 같은 규칙). 없으면 예전처럼 전표를 받아 셈
   try {
@@ -3885,7 +3923,7 @@ async function pBookRecent(book) {
 //  초안 줄 옆 작은 표시 — (최근매출가) / (단가를 넣어 주세요)
 function pPriceTag(st, it) {
   if (it && it.op && pNum(it.op) === pNum(it.price)) return ' <b style="color:#c62828">(지난 단가 - 스피드장부 9~11월)</b>';   // (19-28) 지금 단가 규칙으로 안 나와서 예전 장부의 그때 단가를 넣은 품목(고치면 빠져요)
-  if (!st || !st.rec || (st.hist && st.hist[it.code])) return "";
+  if (!st || !st.rec || st.rec.headRule || (st.hist && st.hist[it.code])) return "";
   if (!(pNum(it.price) > 0)) return ' <b style="color:#c62828">(단가를 넣어 주세요)</b>';
   return st.rec[it.code] && pNum(it.price) === st.rec[it.code].price ? ' <span class="tiny muted">(최근매출가 · ' + esc(String(st.rec[it.code].date || "").slice(5)) + ")</span>" : "";   // 날짜 — 옛날 값이면 알아보게 (안티그래비티 검토)
 }
