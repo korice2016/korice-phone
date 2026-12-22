@@ -243,6 +243,11 @@ html.pcw.wide .card.pcw-cur { outline: 3px solid #1B65D9; outline-offset: -1px; 
 .ibc .ib-band { width: 7px; align-self: stretch; border-radius: 0 4px 4px 0; background: var(--c-etc); flex: none; }
 .ibc .ib-who { flex: 1; min-width: 0; }
 .ibc .ib-nm { font-weight: 800; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ib-nl { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-width: 0; } .ib-nl .ib-nm { min-width: 0; max-width: 100%; } .ibc .ib-nl.dbl .ib-nm { white-space: normal; overflow-wrap: anywhere; }
+.dbl-tag, :root[data-skin] .dbl-tag { appearance: none; border: 0; border-radius: 6px; background: #C62828 !important; color: #fff !important; font: inherit; font-size: 13px; font-weight: 800; line-height: 1.2; padding: 4px 7px; min-height: 0 !important; white-space: nowrap; position: relative; flex: none; box-shadow: 0 0 0 1.5px #fff; }
+.dbl-tag::after { content: ""; position: absolute; inset: -11px -6px; }
+.dbl-lines { margin: 0 10px 8px 28px; padding: 7px 10px; border-left: 4px solid #C62828; border-radius: 0 8px 8px 0; background: rgba(198,40,40,.08); color: var(--ink); font-size: 14px; line-height: 1.6; }
+.ib-tm { color: var(--ink); font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 14px; } .ib-tm b { font-weight: 800; }
 .ibc .ib-it { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ibc .ib-flag { font-size: 12px; color: var(--warn); }
 .ibc .ib-flag.ai { color: #6a4fa0; }
@@ -828,7 +833,7 @@ h2.me50 .tiny { font-weight: 400; }
 <script>
 "use strict";
 //  (써니 12-12 22:26) 앱 판 번호 · 만든 날 — 업무폰 앱을 올릴 때마다 이 두 값만 고쳐요(로그인 화면 아래 · 제목 밑 두 곳이 같이 바뀌어요)
-const APP_VER = "20-14", APP_DATE = "2026-12-22";   // 안쪽 번호(새 판 알아보기용 — 모양 '20-03' 그대로 둘 것). 화면에는 verLabel = '20-01-D'
+const APP_VER = "20-15", APP_DATE = "2026-12-23";   // 안쪽 번호(새 판 알아보기용 — 모양 '20-03' 그대로 둘 것). 화면에는 verLabel = '20-01-D'
 //  (대표님 12-19 22:10 '뒷자리는 01로') 화면 판 이름 — 20-02 = 20-01-B · 20-03 = 20-01-C (안쪽 번호는 그대로 올라가요 · 장부 kbVerName 과 같은 규칙)
 function verLabel(v) { const m7 = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(v || "")); if (m7) { const rv = +m7[3]; return m7[1] + "-" + String(+m7[2]).padStart(2, "0") + "-" + (rv >= 1 && rv <= 26 ? String.fromCharCode(96 + rv) : rv); }   /* (대표님 12-20 밤) 2027 정식판 = APP_VER "2701-01-01"(숫자 모양 — 이미 나간 폰이 verNum 으로 읽어요) → 화면 "2701-01-a" */ const m = /^(\d{1,3})-(\d{1,3})$/.exec(String(v || "")); const n = m ? +m[1] * 1000 + +m[2] : 0; return n >= 20002 && n <= 20027 ? "20-01-" + String.fromCharCode(n <= 20003 ? 66 : 63 + n - 20000) : String(v || ""); }   // 20-02 · 20-03 = 20-01-B · 20-04 = 20-01-C · 20-05 = 20-01-D (대표님 22:13 한 번에)
 try { document.getElementById("topVer").textContent = verLabel(APP_VER) + " · " + APP_DATE.slice(5); } catch (_e) { /* 글자만 */ }
@@ -1542,7 +1547,7 @@ function slBookDef(code) {
   if (!code) return false;
   const b = (branches || []).find(function (x) { return x && x.code === code; });
   if (!b || b.agency) return false;
-  return /코(?:라이스)?\s*0?[456](\D|$)/.test(String(b.name || "") + " " + String(b.corp || ""));   // (19-38) '코라이스04' 모양도 — 예전 규칙은 '코4'만 찾아 실제 지점 이름이 하나도 안 맞았어요(처음 값이 모두 꺼짐)
+  return /코(?:라이스)?\s*0?[456](\D|$)/.test(String(b.name || "") + " " + String(b.corp || ""));   // (19-38) '코라이스04' 모양도 — 예전 규칙은 '코4'만 찾아 실제 지점 이름이 하나도 안 맞았어요(처음 값이 모두 꺼짐)
 }
 function slBookOn(code, v) { const bs = v.books && typeof v.books === "object" ? v.books : null; return bs && Object.prototype.hasOwnProperty.call(bs, code || "") ? !!bs[code || ""] : slBookDef(code || ""); }
 function slHome() {
@@ -3337,7 +3342,7 @@ function drawInbox() {
     else if (r.kind === "sms" && smsCanEdit(r)) acts += '<button class="btn sec2" type="button" data-act="ordedit" data-i="' + i + '">' + (d.draft ? "고쳐서 넣기" : "직접 넣기") + "</button>";   // 거래처 · 품목을 못 읽은 문자도 폰에서 채워 넣을 수 있어요
     else if (r.kind === "sms" && d.approve) acts += '<span class="small" style="align-self:center">' + (d.approve.auto ? "🤖 자동승인" : "✓ 승인함") + " - 장부가 켜져 있으면 저절로 전표가 돼요</span>";   // (장부 19-21)
     else acts += '<span class="small muted" style="align-self:center">' + (r.kind === "sms" && !d.draft && !d.needBook && !d.bookErr ? "초안을 만드는 중이에요 - [새로]를 눌러 보세요" : "장부 받은 정보함에서 승인") + "</span>";
-    const inner = '<div class="row"><span class="pill">' + (r.kind === "bank" && r.src !== "boss" ? "💰 수금 초안" : KIND_TXT[r.kind]) + '</span><span class="grow"></span><span class="tiny muted">' + esc(mdhm(r.at || "")) + "</span></div>" +
+    const inner = '<div class="row"><span class="pill">' + (r.kind === "bank" && r.src !== "boss" ? "💰 수금 초안" : KIND_TXT[r.kind]) + '</span><span class="grow"></span>' + ibTmHtml(r.at, true) + "</div>" +
       '<div style="margin:8px 0">' + body + '</div><div class="tiny muted">' + ((r.kind === "sms" || (r.kind === "bank" && r.src !== "boss")) && r.data && r.data.phone != null ? esc(inboxWhere(r)) : esc(r.by_name || "") + (r.book ? " · " + esc(bookName(r.book)) : "")) + '</div><div class="seg" style="margin-top:8px">' + acts + "</div>";
     return skOn() ? ibSkCard(r, i, inner, acts) : '<div class="card" data-row="' + r.id + '" data-g="' + ibGroupOf(r) + '">' + inner + "</div>";   // (19-18) 크림 테마 = 색 띠 줄 + 누르면 펼침
   }).join("") + '<div class="empty" id="ibEmpty"></div>';
@@ -3370,6 +3375,7 @@ function drawInbox() {
   if (canAll()) pKaCard($("main"), $("main").querySelector(".row"));   // (장부 19-05) 팀장 · 대표 시작 화면에 오늘 농산물 시세
   $("ibReload").addEventListener("click", function () { go("inbox"); });
   inboxBalFill();   // (장부 18-118) 수금 초안 카드의 '지금 미수'
+  dblPaint(); dblLoad();   // (써니 12-23) 1일2문자 딱지 — 뒤에서
   if (skOn()) { ibSkWire(); skTick(); }   // (19-18) 줄 누르면 펼침 · 품목 색 띠 · 제목 줄 날짜 칩
   $("main").querySelectorAll("button[data-act]").forEach(function (b) {
     b.addEventListener("click", function () { if (b.dataset.act === "ibopen") { const c = b.closest(".ibc"), ln = c && c.querySelector(".ib-line"); if (c) { c.classList.add("open"); if (ln) ln.setAttribute("aria-expanded", "true"); c.scrollIntoView({ block: "nearest" }); } return; } const cd = b.closest("[data-row]"), rid = cd ? String(cd.dataset.row) : "", row = rid ? inboxRows.find(function (x) { return String(x.id) === rid; }) : inboxRows[Number(b.dataset.i)]; if (!row) { toast("목록이 바뀌었어요 - 다시 그렸어요. 한 번 더 눌러 주세요."); try { drawInbox(); } catch (e) {} return; } inboxAct(row, b.dataset.act); });   // (대표님 12-21 밤) 줄 번호(data-i)가 아니라 카드의 줄 id 로 찾아요 — 앞 줄을 저장해 목록에서 빼면 번호가 밀려 다른 줄 · 빈 줄이 잡혔어요
@@ -3413,12 +3419,96 @@ function ibSum(r) {
   return o;
 }
 function ibWhen(at) { const md = mdhm(at || ""), td = mdhm(new Date().toISOString()).slice(0, 5); return md.slice(0, 5) === td ? md.slice(6) : md; }   // 오늘이면 시각만, 그 앞 날이면 날짜 + 시각
+// ─── DBL-START (1일2문자 딱지 — 장부와 업무폰이 똑같은 글. 바꾸면 둘 다 · 시험 36번이 견줘요) ───
+//  같은 지점 · 같은 거래처 · 같은 배송일의 주문 문자가 두 통 이상이면 모두에 딱지. 답장 · 광고(aiEtc) · 입금 · 반려한 것은 안 세요
+//  rows = [{ id, book, cust, date, at, ord }] → { id: { n, sibs: [{ id, dir: "앞"|"뒤" }] } }
+function dblTxt(n) { return "1일" + n + "문자(확인요망)"; }
+function dblMap(rows) {
+  const g = new Map(), out = Object.create(null), seen = Object.create(null);
+  (rows || []).forEach(function (x) {
+    if (!x || !x.ord || !x.cust || !x.date || seen[x.id]) return;
+    seen[x.id] = 1;
+    const k = JSON.stringify([String(x.book || ""), String(x.cust), String(x.date)]);
+    if (!g.has(k)) g.set(k, []);
+    g.get(k).push(x);
+  });
+  g.forEach(function (l) {
+    if (l.length < 2) return;
+    l.sort(function (a, b) { return (Date.parse(a.at) || 0) - (Date.parse(b.at) || 0) || Number(a.id) - Number(b.id); });
+    l.forEach(function (x, i) { out[x.id] = { n: l.length, sibs: l.map(function (y, j) { return { id: y.id, dir: j < i ? "앞" : "뒤" }; }).filter(function (y) { return y.id !== x.id; }) }; });
+  });
+  return out;
+}
+//  서버에서 온 한 줄 → 견줄 모양. 폰에서 고쳐 승인한 것은 승인본의 거래처 · 날짜가 먼저. 지점은 사람이 고른 것이 먼저(piRowBook · pRowBook 과 같은 규칙)
+const DBL_SEL = "id,book,status,at,pb:data->pick->>b,bs:data->books,c:data->draft->>cust,d:data->draft->>date,e:data->draft->>aiEtc,i0:data->draft->items->0->>name,sn:data->draft->>seen,ms:data->draft->>miss,ac:data->approve->draft->>cust,ad:data->approve->draft->>date";
+function dblRow(r) {
+  const bs = Array.isArray(r.bs) ? r.bs.map(String) : [];
+  return { id: r.id, status: r.status, at: r.at, book: r.pb != null && bs.indexOf(String(r.pb)) !== -1 ? String(r.pb) : String(r.book || ""), cust: r.ac || r.c || "", date: r.ad || r.d || "",
+    ord: (r.status === "wait" || r.status === "ok") && (!r.e || r.e === "0" || r.e === "false" || !!r.ac) && !!(r.i0 || r.ac || Number(r.sn) > 0 || Number(r.ms) > 0) };
+}
+//  상대 문자 한 줄: "앞 문자 · 12-22 18:00 · 쌀 2 · 대기 중 / 승인됨(전표번호)"
+function dblItems(d) {
+  const dr = (d && ((d.approve && d.approve.draft) || d.draft)) || {}, its = (dr.items || []).filter(function (x) { return x && x.name; });
+  return its.length ? its.slice(0, 4).map(function (x) { return String(x.name) + " " + (x.qty != null ? x.qty : ""); }).join(", ") + (its.length > 4 ? " 외 " + (its.length - 4) : "") : "품목 못 읽음";
+}
+// ─── DBL-END ───
+//  (써니 12-23 '1일2문자') 폰 쪽 — 목록을 그린 뒤 뒤에서 한 번 받아 붙여요(못 받으면 딱지만 없음 · 승인 규칙은 그대로)
+let dblNow = Object.create(null), dblSeq = 0, dblUid = "";
+async function dblLoad() {
+  const seq = ++dblSeq, uid = sess && sess.uid;
+  if (dblUid !== uid) { dblNow = Object.create(null); dblUid = uid; }   // 다른 사람이 들어오면 앞 사람 것은 비워요
+  if (!canAll() && roleKey() !== "boss") { dblNow = Object.create(null); return; }
+  if (!inboxRows.some(function (r) { return r.kind === "sms"; })) { dblNow = Object.create(null); return; }
+  try {
+    const t0 = Math.min.apply(null, inboxRows.filter(function (r) { return r.kind === "sms"; }).map(function (r) { return Date.parse(r.at) || Date.now(); })) - 4 * 864e5;
+    let got = []; for (let off = 0; off < 3000; off += 1000) { const g = await api("/rest/v1/phone_inbox?select=" + DBL_SEL + "&kind=eq.sms&status=in.(wait,ok)&data->>dupOf=is.null&or=(data->draft.not.is.null,data->approve->draft.not.is.null)&at=gte." + encodeURIComponent(new Date(Math.max(t0, Date.now() - 12 * 864e5)).toISOString()) + "&order=at.desc,id.desc&limit=1000&offset=" + off); got = got.concat(g || []); if (!g || g.length < 1000) break; }
+    if (seq !== dblSeq || !sess || sess.uid !== uid) return;
+    dblNow = dblMap(got.map(dblRow));
+    dblPaint();
+  } catch (e) { if (seq === dblSeq) { dblNow = Object.create(null); dblPaint(); } }   // 못 받으면 딱지만 없어요(옛 딱지를 남기지 않아요)
+}
+function dblPaint() {
+  const main = $("main"); if (!main || !sess || dblUid !== sess.uid) return;
+  main.querySelectorAll(".card[data-row]").forEach(function (c) {
+    const x = dblNow[c.dataset.row], old = c.querySelector(".dbl-tag");
+    if (!x) { if (old) { old.remove(); const l = c.querySelector(".dbl-lines"); if (l) l.remove(); } return; }
+    if (old) { old.textContent = dblTxt(x.n); return; }
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "dbl-tag"; b.textContent = dblTxt(x.n); b.title = "누르면 상대 문자가 보여요"; b.setAttribute("aria-expanded", "false");
+    const nl = c.querySelector(".ib-nl"), row = c.querySelector(".row");
+    if (nl) { nl.classList.add("dbl"); nl.appendChild(b); } else if (row) row.insertAdjacentElement("afterend", b); else c.prepend(b);
+    b.addEventListener("click", function (e) { e.stopPropagation(); dblOpen(c, b); });
+  });
+}
+async function dblOpen(card, btn) {
+  const had = card.querySelector(".dbl-lines"), x = dblNow[card.dataset.row];
+  if (had) { had.remove(); btn.setAttribute("aria-expanded", "false"); return; }
+  if (!x) return;
+  const box = document.createElement("div"); box.className = "dbl-lines"; box.textContent = "불러오는 중…"; btn.setAttribute("aria-expanded", "true");
+  const line = card.querySelector(".ib-line"); if (line) line.insertAdjacentElement("afterend", box); else btn.insertAdjacentElement("afterend", box);
+  try {
+    const ids = x.sibs.map(function (s) { return s.id; });
+    const got = await Promise.all([api("/rest/v1/phone_inbox?select=id,status,at,data&id=in.(" + ids.join(",") + ")"),
+      api("/rest/v1/slips?select=no:data->>no,s:data->>smsId&deleted=eq.false&data->>smsId=in.(" + ids.map(function (i) { return "pi" + i; }).join(",") + ")").catch(function () { return []; })]);
+    for (const r of got[0] || []) if (r.status === "ok" && !(got[1] || []).some(function (y) { return y.s === "pi" + r.id; })) {   // '앞 전표에 더하기'로 넣은 문자
+      const g = await api("/rest/v1/slips?select=no:data->>no&deleted=eq.false&data->mergedSms=cs." + encodeURIComponent('["pi' + r.id + '"]') + "&limit=1").catch(function () { return []; }); if (g && g[0]) got[1].push({ no: g[0].no, s: "pi" + r.id });
+    }
+    if (!box.isConnected) return;
+    box.innerHTML = x.sibs.map(function (s) {
+      const r = (got[0] || []).find(function (y) { return String(y.id) === String(s.id); }); if (!r) return "";
+      const no = ((got[1] || []).find(function (y) { return y.s === "pi" + s.id; }) || {}).no, st = r.status === "ok" ? "승인됨" + (no ? "(" + no + ")" : "") : r.status === "no" ? "반려됨" : r.data && r.data.approve ? "승인함 - 넣는 중" : "대기 중";
+      return "<div><b>" + s.dir + " 문자</b> · " + ibTmHtml(r.at) + " · " + esc(dblItems(r.data)) + " · <b>" + esc(st) + "</b></div>";
+    }).join("") || "상대 문자를 못 찾았어요";
+  } catch (e) { if (box.isConnected) box.textContent = "못 불러왔어요 - 다시 눌러 주세요"; }
+}
+//  (써니 12-23 3번) 받은 시각은 굵고 진하게, 날짜는 앞에 보통 굵기로
+function ibTmHtml(at, full) { const s = mdhm(at || ""), t = full ? s : ibWhen(at), m = /^(\d\d-\d\d )?(.*)$/.exec(t); return '<span class="ib-tm">' + esc(m[1] || "") + "<b>" + esc(m[2] || "") + "</b></span>"; }
 function ibSkCard(r, i, inner, acts) {
   //  (두 직원 검토) 펼친 카드의 그 단추가 눌리는 상태일 때만 줄 끝에도 — 막힌 단추(disabled)면 안 둬요
   const s = ibSum(r), m = /<button\b[^>]*\bdata-act="(ordok|smsok|bankok)"[^>]*>/.exec(acts), q = m && !/\bdisabled\b/.test(m[0]) ? m : null;
   return '<div class="card ibc" data-row="' + r.id + '" data-g="' + ibGroupOf(r) + '"><div class="ib-line" role="button" tabindex="0" aria-expanded="false">' +
     '<span class="ib-band ib-k-' + ibGroupOf(r) + '">' + esc(IB_SHORT[ibGroupOf(r)] || "") + "</span>" +   // (대표님 12-21 밤) 품목 색 대신 종류 글자 띠(주문 파랑 · 수금 빨강 · 확인 주황)
-    '<div class="ib-who"><div class="ib-nm">' + esc(s.nm) + '</div><div class="ib-it">' + esc(ibWhen(r.at) + (s.it ? " · " + s.it : "")) + "</div>" +
+    '<div class="ib-who"><div class="ib-nl"><div class="ib-nm">' + esc(s.nm) + '</div></div><div class="ib-it">' + ibTmHtml(r.at) + esc(s.it ? " · " + s.it : "") + "</div>" +
       (s.flags.length ? '<div class="ib-flag' + (s.ai ? " ai" : "") + '">' + esc(s.flags.join(" · ")) + "</div>" : "") + "</div>" +
     (s.amt ? '<div class="ib-amt">' + won(s.amt) + "</div>" : "") +
     (q ? '<button class="btn ok ib-ok" type="button" data-act="ibopen" data-i="' + i + '" title="펼쳐서 문자 · 읽은 결과를 보고 승인해요">확인</button>' : "") +   // (19-47 · 대표님 12-14) 목록의 파란 단추 = 펼쳐 보기(진짜 승인은 확인 창에서)
