@@ -813,7 +813,7 @@ h2.me50 .tiny { font-weight: 400; }
 <script>
 "use strict";
 //  (써니 12-12 22:26) 앱 판 번호 · 만든 날 — 업무폰 앱을 올릴 때마다 이 두 값만 고쳐요(로그인 화면 아래 · 제목 밑 두 곳이 같이 바뀌어요)
-const APP_VER = "20-09", APP_DATE = "2026-12-21";   // 안쪽 번호(새 판 알아보기용 — 모양 '20-03' 그대로 둘 것). 화면에는 verLabel = '20-01-D'
+const APP_VER = "20-10", APP_DATE = "2026-12-22";   // 안쪽 번호(새 판 알아보기용 — 모양 '20-03' 그대로 둘 것). 화면에는 verLabel = '20-01-D'
 //  (대표님 12-19 22:10 '뒷자리는 01로') 화면 판 이름 — 20-02 = 20-01-B · 20-03 = 20-01-C (안쪽 번호는 그대로 올라가요 · 장부 kbVerName 과 같은 규칙)
 function verLabel(v) { const m7 = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(v || "")); if (m7) { const rv = +m7[3]; return m7[1] + "-" + String(+m7[2]).padStart(2, "0") + "-" + (rv >= 1 && rv <= 26 ? String.fromCharCode(96 + rv) : rv); }   /* (대표님 12-20 밤) 2027 정식판 = APP_VER "2701-01-01"(숫자 모양 — 이미 나간 폰이 verNum 으로 읽어요) → 화면 "2701-01-a" */ const m = /^(\d{1,3})-(\d{1,3})$/.exec(String(v || "")); const n = m ? +m[1] * 1000 + +m[2] : 0; return n >= 20002 && n <= 20027 ? "20-01-" + String.fromCharCode(n <= 20003 ? 66 : 63 + n - 20000) : String(v || ""); }   // 20-02 · 20-03 = 20-01-B · 20-04 = 20-01-C · 20-05 = 20-01-D (대표님 22:13 한 번에)
 try { document.getElementById("topVer").textContent = verLabel(APP_VER) + " · " + APP_DATE.slice(5); } catch (_e) { /* 글자만 */ }
@@ -2198,7 +2198,7 @@ function fx40Why(s) {
   if (s.kind !== "매출") return "매출 전표만 고칠 수 있어요.";
   if (s.link || s.linkTo || s.buyReq || s.outGen) return "지점과 이어진 전표라 여기서는 못 고쳐요 - 팀장에게(장부) 부탁해 주세요.";
   if (pLocked(s.date)) return "마감된 날짜의 전표예요 - 팀장에게 부탁해 주세요.";
-  if (!(s.items || []).some(function (it) { return pNum(it.qty) !== 0 && String(it.name || "").trim(); })) return "품목이 없는 전표예요.";
+  if (!(s.items || []).some(function (it) { return pNum(it.qty) !== 0 && String(it.name || "").trim(); })) return (s.items || []).some(function (it) { return it && String(it.code || "").trim(); }) ? "수량 적기 전표예요 - 수량은 장부(PC)에서 넣어 주세요." : "품목이 없는 전표예요.";
   return "";
 }
 function openFix40(st) {
@@ -2975,11 +2975,11 @@ function pDupFind(r, cust, date) {
 }
 async function pDupFind0(r, cust, date, bk) {   // (장부 19-05) 고른 지점 장부에서 찾아요
   //  (20-09 · 대표님 12-22) 앞뒤 하루도 받아 둬요 — PC 에서 오늘 날짜로 손으로 넣은 전표와 폰 승인(다음 날)은 날짜가 달라 안 걸렸어요. 앞뒤 날 것은 near 표시만 하고, 같은 품목 · 20시간 안에 넣은 것만 pDupGate 가 물어요
-  const l = (await apiSlipsRead("/rest/v1/slips?select=id,date,data&deleted=eq.false&kind=eq." + pEnc("매출") + "&date=gte." + pAddDays(date, -1) + "&date=lte." + pAddDays(date, 1) + "&data->>customer=eq." + pEnc(cust) + pBookQ(bk) + "&limit=500")) || [];
-  const out = l.filter(function (x) { return x && x.data && String(x.data.smsId || "") !== "pi" + r.id && !(Array.isArray(x.data.mergedSms) && x.data.mergedSms.indexOf("pi" + r.id) >= 0); });
+  const l = (await apiSlipsRead("/rest/v1/slips?select=id,date,data&deleted=eq.false&kind=eq." + pEnc("매출") + "&date=gte." + pAddDays(date, -3) + "&date=lte." + pAddDays(date, 3) + "&data->>customer=eq." + pEnc(cust) + pBookQ(bk) + "&limit=500")) || [];
+  const out = l.filter(function (x) { const d = x && x.data && (x.date || x.data.date); return x && x.data && (d === date || pDupNearDay(d, date)) && String(x.data.smsId || "") !== "pi" + r.id && !(Array.isArray(x.data.mergedSms) && x.data.mergedSms.indexOf("pi" + r.id) >= 0); });
   out.forEach(function (x) { const d = x.date || x.data.date; if (d !== date) { x.near = 1; x.day = d; } });
   //  (안티그래비티 검토) 아직 전표가 안 된 '승인한 문자'도 — 장부가 꺼진 아침에 같은 거래처 문자 두 통을 차례로 승인할 때
-  const w = (await api("/rest/v1/phone_inbox?select=id,book,data&status=eq.wait&kind=eq.sms&data->approve=not.is.null&id=neq." + r.id + "&data->approve->draft->>cust=eq." + pEnc(cust) + "&data->approve->draft->>date=in.(" + [pAddDays(date, -1), date, pAddDays(date, 1)].join(",") + ")&limit=500")) || [];
+  const w = (await api("/rest/v1/phone_inbox?select=id,book,data&status=eq.wait&kind=eq.sms&data->approve=not.is.null&id=neq." + r.id + "&data->approve->draft->>cust=eq." + pEnc(cust) + "&data->approve->draft->>date=in.(" + [-3, -2, -1, 0, 1, 2, 3].map(function (n) { return pAddDays(date, n); }).filter(function (d) { return d === date || pDupNearDay(d, date); }).join(",") + ")&limit=500")) || [];
   w.forEach(function (x) {
     const a = x && x.data && x.data.approve && x.data.approve.draft;
     if (!a || a.cust !== cust || pRowBook(x) !== bk) return;
@@ -2992,7 +2992,11 @@ async function pDupFind0(r, cust, date, bk) {   // (장부 19-05) 고른 지점 
 }
 //  (20-09) 앞뒤 하루 전표가 같은 주문으로 보이나 — 넣은 지 20시간 안 + 같은 품목이 하나라도 (장부 dupNear20 과 같은 규칙 — 바꾸면 둘 다)
 function pDupKeys(it) { const c = String((it && it.code) || "").trim(), n = String((it && it.name) || "").replace(/\s+/g, ""); return (c ? ["c" + c] : []).concat(n ? ["n" + n + "|" + String((it && it.spec) || "").replace(/\s+/g, "")] : []); }   // 관리코드가 같거나 품명+규격이 같으면 같은 품목
-function pDupNear(x, dr) {
+//  (20-10 · 페이블 검수) 앞뒤 날 = 하루 차이 또는 배송일 규칙(금 · 토 문자 → 월요일) — 장부 dupNearDay 와 같은 규칙
+function pDupNearDay(a, b) { return a === pAddDays(b, 1) || b === pAddDays(a, 1) || a === pNextDay(b) || b === pNextDay(a); }
+function pDupNear(x, dr, r) {
+  //  서로 다른 문자 두 통은 다른 주문이에요(매일 시키는 집) — 문자는 손으로 넣은 전표하고만 견줘요
+  if (r && r.kind === "sms" && (x.data.wait || x.data.smsId || x.data.inboxId || x.data.auto || (Array.isArray(x.data.mergedSms) && x.data.mergedSms.length))) return false;
   const t = Date.parse((x.data && x.data.createdAt) || ""); if (!t || Math.abs(Date.now() - t) > 20 * 3600000) return false;
   const mine = {}; (dr.items || []).forEach(function (it) { if (it && pNum(it.qty) >= 0) pDupKeys(it).forEach(function (k) { mine[k] = 1; }); });
   return (x.data.items || []).some(function (it) { return it && pNum(it.qty) >= 0 && pDupKeys(it).some(function (k) { return mine[k]; }); });
@@ -3000,7 +3004,7 @@ function pDupNear(x, dr) {
 async function pDupGate(r, dr, btn, label) {   // true = 그대로 진행 / false = 물어보는 중(단추를 다시 살려 둠)
   delete dr.dupOk;   // (코덱스 검토) 앞 시도의 동의를 들고 가지 않게 — 이번에 찾은 전표에 동의했을 때만 다시 붙여요
   if (r && r.kind === "return") return true;   // (장부 19-00) 반품은 그날 배송한 전표가 늘 있어서 묻지 않아요 — 장부도 반품(반입)은 안 물어요 (Fable 검수)
-  const l = (await pDupFind(r, dr.cust, dr.date)).filter(function (x) { return !x.near || pDupNear(x, dr); });
+  const l = (await pDupFind(r, dr.cust, dr.date)).filter(function (x) { return !x.near || pDupNear(x, dr, r); });
   if (!btn.isConnected) return false;   // (코덱스 검토) 찾는 사이 [취소] · [돌아가기]를 눌렀으면 그만
   if (!l.length) return true;
   const ids = l.map(function (x) { return String(x.id); }), key = dr.cust + "|" + dr.date + "|" + ids.slice().sort().join(",");
