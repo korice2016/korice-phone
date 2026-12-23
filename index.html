@@ -355,6 +355,27 @@ details.at50[open] { background: var(--card); border: 1px solid var(--line); bor
 .qpt { flex: none; font-size: 18px; font-variant-numeric: tabular-nums; padding: 0 2px; }   /* (20-01 · 써니 17) 수량 고치기의 단가 — 상자 없이 글자만(못 고쳐요) */
 .qt { margin-left: auto; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .qt[id^="seL"] { font-size: 18px; font-weight: 700; }   /* (20-01 · 써니 12-16 수정3차 17) 수량 고치기 줄 금액 = 단가 글씨와 같은 크기 */
+/* (12-23 · 대표님 시안 4) 주문 확인 — 품목 한 줄(이름 · 직전가격 | 수량 × 단가) · 최근 품목에 직전 가격 · '+N개 ›' · 배송일 한 줄 · 미수 크게 */
+.de-it.n2 { display: flex; align-items: center; gap: 4px; padding: 6px 4px 6px 10px; }
+.n2 .de-nm { flex: 1; min-width: 0; line-height: 1.25; overflow-wrap: anywhere; }
+.n2 .qstk { width: 42px; height: 58px; } .n2 .qbox.q3 { width: calc(3ch + 8px); height: 58px; padding: 0 2px; } .n2 .qx { font-size: 12px; }
+.n2 .de-pr { flex: none; width: calc(7ch + 26px); text-align: right; } .n2 .de-pr .qbox.p7 { width: 100%; height: 36px; font-size: 17px; padding: 0 6px; }
+.n2 .de-pr .qt { display: block; margin: 2px 4px 0 0; font-size: 13px; font-weight: 700; line-height: 20px; overflow: visible; }
+.de50 .n2 .de-x { position: relative; min-width: 26px; width: 26px; min-height: 44px; } .de50 .n2 .de-x::after { content: ""; position: absolute; inset: -6px -6px -6px 0; } .n2 .de-nm .t24tag { display: block; margin-left: 0; white-space: normal; }
+.de-pv { display: block; font-size: 13px; color: var(--muted); } .de-pv.r { color: #c62828; font-weight: 700; }
+.de-pvc { display: block; color: #c62828; font-weight: 700; font-size: 13px; white-space: nowrap; }
+.de50 .chip.ch2 { height: 42px; min-height: 42px !important; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; line-height: 1.15; border-radius: 10px; padding: 0 11px; }
+.ch2 b { font-size: 13px; font-weight: 600; } .ch2 small { font-size: 12px; font-weight: 700; } .ch2 i { font-style: normal; font-weight: 400; opacity: .7; margin-left: 5px; font-size: 11px; }
+.de-cw { position: relative; } .de-cw.more .de-chips { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 84px), transparent calc(100% - 26px)); mask-image: linear-gradient(90deg, #000 calc(100% - 84px), transparent calc(100% - 26px)); }
+.de-more { display: none; position: absolute; right: 0; top: 50%; transform: translateY(-50%); margin-top: 3px; border: 0; border-radius: 999px; background: #1A2A63; color: #fff; font-family: inherit; font-size: 12px; font-weight: 700; line-height: 1; padding: 8px 10px; min-height: 0 !important; height: auto; } .de-more::after { content: ""; position: absolute; inset: -10px -4px; } .de-cw.more .de-more { display: block; }
+.de50 .de-l1 { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; } .de-l1 > span:first-child { flex: none; } .de-l1 .de-hint { flex: 1; min-width: 0; margin: 0; font-size: 11.5px; font-weight: 400; letter-spacing: -.3px; } .de-l1 .t24tag { flex: none; }
+.de50 .de-day { margin-top: 8px; } .de-dl { font-size: 16px; font-weight: 700; flex: none; margin-right: 2px; } .de50 .input.de-dt { flex: 0 1 128px; min-width: 104px; } .de50 .input.de-dt.bad { border: 2px solid #c62828; color: #c62828; font-weight: 700; }
+.de-dmsg .de-dn { display: block; margin: 4px 2px 0; font-size: 13.5px; overflow: visible; }
+.de50 .de-bal { font-size: 16px; color: var(--ink); } .de50 .de-bal b { font-size: 18px; }
+.de50 .de-cn { white-space: normal; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow-wrap: anywhere; line-height: 1.2; flex: 1 1 84px; min-width: 84px; } .de50 .de-cu { flex-wrap: wrap; } .de50 .de-bal { margin-left: auto; }
+@media (max-width: 399px) { .de-l1 .h2 { display: none; } .n2 .qstk { width: 38px; } .n2 .qbox.q3 { width: calc(3ch + 4px); } .n2 .de-pr { width: calc(7ch + 14px); } .n2 .de-pr .qbox.p7 { font-size: 15px; } .de50 .btn.de-db, .de50 .btn.de-sb { padding: 0 9px; } }
+@media (max-width: 345px) { .de-it.n2 { flex-wrap: wrap; } .n2 .de-nm { flex: 1 0 100%; } .n2 .de-pr { margin-left: auto; } }
+:root[data-skin="cream"][data-tone="dark"] .de-pv.r, :root[data-skin="cream"][data-tone="dark"] .de-pvc, :root[data-skin="cream"][data-tone="dark"] .de50 .input.de-dt.bad { color: #FF8A80; border-color: #FF8A80; }
 .fx-big { font-size: 20px; }   /* (20-01 · 써니 수정3차 28) 배송중 전표수정 바뀐 뒤 합계 크게 */
 .rg-more { border: 1px solid var(--line); border-radius: 12px; background: var(--card, #fff); padding: 0 12px; margin-top: 4px; }   /* (20-01 · 써니 12-16 수정3차 41) [＋ 더 적기 (선택)] 접기 */
 .rg-more > summary { list-style: none; display: flex; align-items: center; gap: 8px; min-height: 48px; cursor: pointer; }
@@ -1020,7 +1041,7 @@ try {
 <script>
 "use strict";
 //  (써니 12-12 22:26) 앱 판 번호 · 만든 날 — 업무폰 앱을 올릴 때마다 이 두 값만 고쳐요(로그인 화면 아래 · 제목 밑 두 곳이 같이 바뀌어요)
-const APP_VER = "20-17", APP_DATE = "2026-12-23";   // 안쪽 번호(새 판 알아보기용 — 모양 '20-03' 그대로 둘 것). 화면에는 verLabel = '20-01-D'
+const APP_VER = "20-18", APP_DATE = "2026-12-23";   // 안쪽 번호(새 판 알아보기용 — 모양 '20-03' 그대로 둘 것). 화면에는 verLabel = '20-01-D'
 //  (대표님 12-19 22:10 '뒷자리는 01로') 화면 판 이름 — 20-02 = 20-01-B · 20-03 = 20-01-C (안쪽 번호는 그대로 올라가요 · 장부 kbVerName 과 같은 규칙)
 function verLabel(v) { const m7 = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(v || "")); if (m7) { const rv = +m7[3]; return m7[1] + "-" + String(+m7[2]).padStart(2, "0") + "-" + (rv >= 1 && rv <= 26 ? String.fromCharCode(96 + rv) : rv); }   /* (대표님 12-20 밤) 2027 정식판 = APP_VER "2701-01-01"(숫자 모양 — 이미 나간 폰이 verNum 으로 읽어요) → 화면 "2701-01-a" */ const m = /^(\d{1,3})-(\d{1,3})$/.exec(String(v || "")); const n = m ? +m[1] * 1000 + +m[2] : 0; return n >= 20002 && n <= 20027 ? "20-01-" + String.fromCharCode(n <= 20003 ? 66 : 63 + n - 20000) : String(v || ""); }   // 20-02 · 20-03 = 20-01-B · 20-04 = 20-01-C · 20-05 = 20-01-D (대표님 22:13 한 번에)
 try { document.getElementById("topVer").textContent = verLabel(APP_VER) + " · " + APP_DATE.slice(5); } catch (_e) { /* 글자만 */ }
@@ -3955,8 +3976,8 @@ async function csFresh(st) {
     const r = await pCustAndSlips(st.book, st.cust);
     if (de !== st || !r[0] || csKey(st.book, st.cust) !== k) return;
     //  자료는 늘 새것으로(세액 · 결제방법 · 한도만 바뀌었어도, [수정] 화면으로 넘어갔어도) — 화면은 보이는 것이 달라졌을 때만 다시(재점검)
-    const face = function (c, b) { return JSON.stringify([Math.round(Number(b) || 0), c && [c.taxMode, c.payMethod, c.creditLimit, c.linkBook, c.headLink, c.group, c.invMode]]); };
-    const bal = pBalance(r[0], r[1]), same = st.bal != null && face(st.c, st.bal) === face(r[0], bal);
+    const face = function (c, b, hs) { return JSON.stringify([Math.round(Number(b) || 0), c && [c.taxMode, c.payMethod, c.creditLimit, c.linkBook, c.headLink, c.group, c.invMode], st.items.map(function (it) { const h = pPrevOf({ hist: hs }, it); return h ? h.price : 0; })]); };
+    const bal = pBalance(r[0], r[1]), same = st.bal != null && face(st.c, st.bal, st.hist) === face(r[0], bal, pHist(r[1]));
     st.c = r[0]; st.hist = pHist(r[1]); st.bal = bal;
     if (same || !$("dcGo") || $("dcGo").disabled) return;
     deConfirm(); toast("그 사이 이 거래처 자료(외상 · 설정)가 바뀌어서 고쳐 보여 드려요");
@@ -4112,6 +4133,14 @@ async function pBookRecent(book) {
   return m;
 }
 //  초안 줄 옆 작은 표시 — (최근매출가) / (단가를 넣어 주세요)
+//  (12-23 · 대표님) 이 거래처에 마지막으로 판 값 — 품목마다 보여 주고, 이번 단가와 다르면 빨갛게. 승인 창에서는 다른 것만
+function pPrevOf(st, it) { const h = st && st.hist && it && st.hist[String(it.code || "").trim()]; return h && h.price > 0 ? h : null; }
+function pPrevHtml(st, it, k) {
+  const h = pPrevOf(st, it), p = pNum(it.price);
+  if (!h) return st && st.c && !pPriceTag(st, it) ? '<span class="de-pv">직전가격 없음</span>' : "";
+  return '<span class="de-pv' + (p > 0 && p !== h.price ? " r" : "") + '" id="depv' + k + '">직전가격 ' + won(h.price) + "</span>";
+}
+function pPrevTag(st, it) { const h = pPrevOf(st, it), p = pNum(it && it.price); return h && p > 0 && p !== h.price ? '<span class="de-pvc">직전 ' + won(h.price) + " →</span>" : ""; }
 function pPriceTag(st, it) {
   if (it && it.op && pNum(it.op) === pNum(it.price)) return ' <b style="color:#c62828">(지난 단가 - 스피드장부 9~11월)</b>';   // (19-28) 지금 단가 규칙으로 안 나와서 예전 장부의 그때 단가를 넣은 품목(고치면 빠져요)
   if (!st || !st.rec || st.rec.headRule || (st.hist && st.hist[it.code])) return "";
@@ -4438,7 +4467,7 @@ function deDiscAmt(dc) { if (!dc) return ""; const a = dc.t === "퍼센트" ? de
 function deTotal() { return deTotalOf(de.items); }
 function deLive() {   // 치는 동안 줄 금액 · 합계만 다시
   const now = de.items.map(function (it, k) { const q = $("deq" + k), p = $("dep" + k); return { name: it.name, qty: q ? q.value : it.qty, price: p ? p.value : it.price }; });
-  now.forEach(function (it, k) { const l = $("del" + k); if (l) l.textContent = "= " + won(pRound(pNum(it.qty) * pNum(it.price))); });
+  now.forEach(function (it, k) { const l = $("del" + k); if (l) l.textContent = "= " + won(pRound(pNum(it.qty) * pNum(it.price))); const v = $("depv" + k), h = pPrevOf(de, de.items[k]); if (v && h) v.textContent = "직전가격 " + won(h.price); if (v) v.classList.toggle("r", !!h && pNum(it.price) > 0 && pNum(it.price) !== h.price); });
   { const dv = $("deDiscV"); if (dv && de.disc) de.disc.v = dv.value.trim(); }   // (장부 19-31) 할인 칸을 치는 동안에도 합계에
   if ($("deTot")) $("deTot").textContent = won(deTotalOf(now));
   if ($("deDiscMsg")) $("deDiscMsg").textContent = deDiscWhy();
@@ -4448,9 +4477,9 @@ function deDraw() {
   //  (19-50 · 써니 12-15 ② ③ — 대표님이 고른 시안 v7 · v2) 안내 글은 한 줄씩 · 선택 단추 · 칩 · 검색 칸은 낮게 · 수량 [+/−] 두 층 · [+ 할인]은 합계 왼쪽
   //   품목 3~5개면 [승인]까지 한 화면에 들어오게 여백을 줄였어요. 동작 · 저장은 그대로
   const rows = de.items.map(function (it, k) {
-    return '<div class="de-it"><div class="row de-nm"><span class="grow"><b>' + esc(it.name) + (it.spec ? " " + esc(it.spec) : "") + "</b>" + (it.g ? ' <b style="color:#c62828">(짐작)</b>' : "") + pPriceTag(de, it) + '</span><button class="de-x" type="button" data-rm="' + k + '" aria-label="이 품목 빼기">✕</button></div>' +
-      '<div class="qline">' + qStkHtml("deq" + k) + '<input class="qbox q3" id="deq' + k + '" inputmode="decimal" autocomplete="off" value="' + esc(String(it.qty)) + '" aria-label="수량"><span class="qx">×</span>' +
-      '<input class="qbox p7" id="dep' + k + '" inputmode="numeric" autocomplete="off" value="' + (pNum(it.price) > 0 ? esc(Number.isInteger(pNum(it.price)) ? won(pNum(it.price)) : String(pNum(it.price))) : "") + '" placeholder="단가" aria-label="단가"><span class="qt num" id="del' + k + '"></span></div></div>';
+    return '<div class="de-it n2"><div class="de-nm"><span class="grow"><b>' + esc(it.name) + (it.spec ? " " + esc(it.spec) : "") + "</b>" + (it.g ? ' <b style="color:#c62828">(짐작)</b>' : "") + pPriceTag(de, it) + "</span>" + pPrevHtml(de, it, k) + "</div>" +
+      qStkHtml("deq" + k) + '<input class="qbox q3" id="deq' + k + '" inputmode="decimal" autocomplete="off" value="' + esc(String(it.qty)) + '" aria-label="수량"><span class="qx">×</span>' +
+      '<div class="de-pr"><input class="qbox p7" id="dep' + k + '" inputmode="numeric" autocomplete="off" value="' + (pNum(it.price) > 0 ? esc(Number.isInteger(pNum(it.price)) ? won(pNum(it.price)) : String(pNum(it.price))) : "") + '" placeholder="단가" aria-label="단가"><span class="qt num" id="del' + k + '"></span></div><button class="de-x" type="button" data-rm="' + k + '" aria-label="이 품목 빼기">✕</button></div>';
   }).join("");
   const used = {}; de.items.forEach(function (it) { used[it.code] = 1; });
   const hl = Object.keys(de.hist).map(function (k) { return de.hist[k]; }).filter(function (h) { return !used[h.code]; }).sort(function (a, b) { return a.key < b.key ? 1 : -1; }).slice(0, 14);
@@ -4459,10 +4488,11 @@ function deDraw() {
   const multi = deMulti(de), dd0 = r.data || {};
   //  (장부 19-08) 여러 지점을 맡은 사람에게만 — 지점은 [업체검색](예전 [바꾸기] · [고르기])에서 거래처와 같이 정해요
   const hint = !de.po && multi ? (de.book == null ? '<div class="de-hint bad">' + (dd0.why === "both" ? "여러 지점에 있는 번호예요" : "어느 지점에도 없는 번호예요") + " - [업체검색]에서 지점이 붙은 거래처를 골라요</div>"
-      : !de.cust ? '<div class="de-hint">지금은 ' + esc(bookName(de.book)) + " 문자 · 다른 지점이면 [업체검색]</div>"
-      : '<div class="de-hint">' + (de.bookSet ? "고른 지점" : dd0.bookBy === "mem" ? "지난번에 고른 지점(기억)" : "번호로 찾은 지점") + " · 다르면 [업체검색] → 저장하면 기억해요</div>") : "";
+      : !de.cust ? '<span class="de-hint">(지금은 ' + esc(bookName(de.book)) + " 문자 · 다른 지점이면 [업체검색])</span>"
+      : '<span class="de-hint">(' + (de.bookSet ? "고른 지점" : dd0.bookBy === "mem" ? "지난번에 고른 지점(기억)" : "번호로 찾은 지점") + ' · 다르면 [업체검색]<span class="h2"> → 저장하면 기억해요</span>)</span>') : "", hintBad = hint.indexOf("de-hint bad") !== -1;
   //  (장부 18-125) 배송일 까닭 · 날짜 확인 — 날짜 칸 오른쪽에 짧게(눌러 보면 전체)
-  const dnote = de.dwhy && !de.dateSet ? '<span class="de-dn' + (de.dchk ? " bad" : "") + '" title="' + esc((de.dchk ? "날짜 확인 - " : "") + de.dwhy + (de.dchk ? " · 문자를 보고 날짜를 골라 주세요" : "")) + '">' + (de.dchk ? "⚠ 날짜 확인 - " : "") + esc(de.dwhy) + "</span>" : "";
+  //  (12-23 · 대표님) 평소에는 까닭('다음 날' …)을 안 보여요 — 날짜를 꼭 봐야 할 때만 날짜 칸 밑에 빨간 줄. 하루 기준을 못 읽은 것도
+  const dbad = !!(de.dchk && de.dwhy && !de.dateSet) || (!de.dateSet && /못 읽어/.test(de.dwhy || "")), dnote = dbad ? '<span class="de-dn bad">⚠ 날짜 확인 - ' + esc(de.dwhy) + "</span>" : "";
   //  (장부 19-31 · 코4 팀장) 할인 — [+ 할인]을 누르면 금액 / % 와 칸이 나와요. 금액에 − 를 적으면 추가금액(장부와 같음)
   const disc = de.disc && !ui("disc") ? '<div class="de-sec">할인</div><div class="small">' + esc(de.disc.t === "퍼센트" ? String(de.disc.v) + "%" : won(de.disc.v) + "원") + ' <span class="muted">(할인은 팀장님이 고쳐요)</span></div>'   // (19-43) 할인을 끈 사람 — 들어 있던 할인은 보기만
     : de.disc ? '<div class="de-sec">할인</div><div class="row de-disc"><div class="seg" style="flex:0 0 auto"><button class="btn de-db' + (de.disc.t === "퍼센트" ? " ghost" : "") + '" type="button" data-dt="금액">금액</button><button class="btn de-db' + (de.disc.t === "퍼센트" ? "" : " ghost") + '" type="button" data-dt="퍼센트">%</button></div>' +
@@ -4472,15 +4502,15 @@ function deDraw() {
   sheetSet('<div class="de50"><div class="row de-h"><h2 class="grow">' + (de.po ? "☎ 전화주문 - 수량 넣기" : "주문 확인 · 고치기") + "</h2></div>" +   // (20-01 · 써니 답47 8번) 위 ✕ 뺌 — 아래 [닫기]만
     (de.po ? '<div class="de-hint">최근 산 품목이에요 · 주문한 것만 수량을 넣어요(빈칸은 빠져요)</div>' : "") +
     (r.raw ? '<div class="de-msg"><div class="de-mh" id="deWho">' + esc(deMsgHead(r)) + '</div><div class="de-raw" id="deRaw" title="눌러서 펼치기 · 접기">' + esc(r.raw) + "</div></div>" : "") +
-    '<div class="de-sec">거래처' + (multi ? " · 지점" : "") + '</div><div class="row de-cu">' + (multi && de.book != null ? '<span class="pill de-bk">' + esc(bookName(de.book)) + "</span>" : "") +
+    '<div class="de-sec de-l1"><span>거래처' + (multi ? " · 지점" : "") + "</span>" + (hintBad ? "" : hint) + '</div><div class="row de-cu">' + (multi && de.book != null ? '<span class="pill de-bk">' + esc(bookName(de.book)) + "</span>" : "") +
       '<b class="grow de-cn"' + (de.cust ? ' title="' + esc(de.cust) + '"' : "") + ">" + (de.cust ? esc(de.cust) : '<span style="color:#c62828">거래처를 골라 주세요</span>') + "</b>" +
-      (de.bal != null ? '<span class="small muted de-bal">미수 ' + pMinus(de.bal) + "</span>" : "") + '<button class="btn sec2 de-sb" type="button" id="deCu">업체검색</button></div>' +
-      (de.goneNote ? '<div class="small" style="color:#c62828">' + esc(de.goneNote) + "</div>" : "") + hint + '<div id="deCuBox"></div>' +
-    '<div class="de-sec">배송일</div><div class="row de-day"><button class="btn de-db' + (de.date === td ? "" : " ghost") + '" type="button" data-day="' + td + '">오늘</button><button class="btn de-db' + (de.date === tmr ? "" : " ghost") + '" type="button" data-day="' + tmr + '">내일</button><input class="input de-dt" type="date" id="deDate" value="' + esc(de.date) + '">' + dnote + "</div>" +
+      (de.bal != null ? '<span class="de-bal">미수 <b class="num">' + pMinus(de.bal) + "</b></span>" : "") + '<button class="btn sec2 de-sb" type="button" id="deCu">업체검색</button></div>' +
+      (de.goneNote ? '<div class="small" style="color:#c62828">' + esc(de.goneNote) + "</div>" : "") + (hintBad ? hint : "") + '<div id="deCuBox"></div>' +
+    '<div class="row de-day"><span class="de-dl">배송일</span><button class="btn de-db' + (de.date === td ? "" : " ghost") + '" type="button" data-day="' + td + '">오늘</button><button class="btn de-db' + (de.date === tmr ? "" : " ghost") + '" type="button" data-day="' + tmr + '">내일</button><input class="input de-dt' + (dbad ? " bad" : "") + '" type="date" id="deDate" value="' + esc(de.date) + '"></div><div class="de-dmsg" id="deDMsg">' + dnote + "</div>" +
     (de.items.length ? '<div class="de-sec">품목 (수량 × 단가)</div>' : "") + '<div id="deItems">' + rows + "</div>" +
     //  품목이 있으면 '최근 거래 품목' 이름표 없이 칩 한 줄(옆으로 밀기) — 3~5품목이면 [승인]까지 한 화면에 (시안 v7 은 칩 없이 찾기 칸만)
     (de.items.length ? "" : '<div class="de-sec">' + (hl.length ? "최근 거래 품목" : "품목 찾기") + "</div>") +
-    (hl.length ? '<div class="chips de-chips' + (de.items.length ? " one" : "") + '"' + (de.items.length ? ' aria-label="최근 거래 품목"' : "") + ">" + hl.map(function (h) { return '<button class="chip" type="button" data-hc="' + esc(h.code) + '">' + esc(hlName(h)) + "</button>"; }).join("") + "</div>" : "") +
+    (hl.length ? '<div class="de-cw"><div class="chips de-chips' + (de.items.length ? " one" : "") + '"' + (de.items.length ? ' aria-label="최근 거래 품목"' : "") + ">" + hl.map(function (h) { return '<button class="chip ch2" type="button" data-hc="' + esc(h.code) + '"><b>' + esc(hlName(h)) + "</b><small>" + won(h.price) + "<i>" + Number(h.key.slice(5, 7)) + "/" + Number(h.key.slice(8, 10)) + "</i></small></button>"; }).join("") + '</div><button class="de-more" type="button" id="deMore" aria-label="최근 품목 더 보기"></button></div>' : "") +
     '<input class="input de-q" id="deQ" placeholder="' + (de.items.length ? "품목 더하기 - 이름으로 찾기" : "품목 이름으로 찾기") + '" autocomplete="off"><div id="deHits"></div>' +
     disc +
     //  합계 · [닫기] [승인]은 창 아래에 붙어 있어요(품목이 많아 밀어도 늘 보여요)
@@ -4488,6 +4518,11 @@ function deDraw() {
     '<div class="seg de-go"><button class="btn ghost" type="button" id="deBack">닫기</button><button class="btn ok" type="button" id="deNext">승인</button></div><div class="msg err" id="deMsg"></div></div></div>');
   deLive();
   const root = $("sheetBg");
+  { const bx = root.querySelector(".de-chips.one"), mb = $("deMore");   // (12-23 · 대표님) 옆으로 밀면 더 있다는 표시 — 누르면 한 화면씩 밀려요
+    if (bx && mb) {
+      const f = function () { const R = bx.getBoundingClientRect().right - 34, n = bx.scrollLeft + bx.clientWidth >= bx.scrollWidth - 4 ? 0 : Array.prototype.filter.call(bx.children, function (c) { return c.getBoundingClientRect().right > R + 4; }).length; mb.textContent = n ? "+" + n + "개 ›" : ""; bx.parentNode.classList.toggle("more", n > 0); };
+      f(); bx.addEventListener("scroll", f, { passive: true }); if (window.ResizeObserver) new ResizeObserver(f).observe(bx); mb.addEventListener("click", function () { bx.scrollBy({ left: Math.max(120, bx.clientWidth - 110), behavior: "smooth" }); });
+    } }
 
   { const rw = $("deRaw"); if (rw) { rw.addEventListener("click", function () { rw.classList.toggle("open"); }); deWhoFill(de); } }
   //  (20-01 · 써니 12-18 점검 31번) 단가 칸도 세 자리 쉼표(치면 숫자만 · 쉼표는 저절로) — 소수 단가(드묾)는 그대로 둬요. 읽는 곳은 모두 pNum(쉼표 뺌)
@@ -4899,7 +4934,7 @@ function deConfirm() {
   fqWarm(false);   // (20-02) 확인 창을 보는 동안 연결을 데워 둬요(40초 넘게 쉬었을 때만)   // (20-02) 미리 찾아 두면 [승인] 때 기다리지 않아요
   sheetSet("<h2>이대로 저장할까요?</h2>" +
     '<div class="card">' + (deMulti(de) ? '<div class="small">지점 <b>' + esc(bookName(de.book)) + "</b>" + (de.bookSet || de.po ? "" : ' <span class="tiny muted">(다르면 [돌아가기] → 거래처 [바꾸기])</span>') + "</div>" : "") + "<div><b>" + esc(de.cust) + "</b> · " + esc(de.date.slice(5)) + " 배송</div>" +
-      de.items.map(function (it) { return '<div class="row small" style="margin-top:4px"><span class="grow">' + esc(it.name) + (it.spec ? " " + esc(it.spec) : "") + (it.g ? ' <b style="color:#c62828">(짐작)</b>' : "") + pPriceTag(de, it) + '</span><span class="num">' + esc(String(it.qty)) + " × " + won(it.price) + " = <b>" + won(pRound(pNum(it.qty) * pNum(it.price))) + "</b></span></div>"; }).join("") + "</div>" +
+      de.items.map(function (it) { return '<div class="row small" style="margin-top:4px"><span class="grow">' + esc(it.name) + (it.spec ? " " + esc(it.spec) : "") + (it.g ? ' <b style="color:#c62828">(짐작)</b>' : "") + pPriceTag(de, it) + '</span><span class="num" style="text-align:right">' + pPrevTag(de, it) + esc(String(it.qty)) + " × " + won(it.price) + " = <b>" + won(pRound(pNum(it.qty) * pNum(it.price))) + "</b></span></div>"; }).join("") + "</div>" +
     '<div class="card">' + (deDisc() ? '<div class="row small"><span class="grow">' + esc(deDiscText(deDisc())) + '</span><span class="num">' + deDiscAmt(deDisc()) + "</span></div>" : "") + '<div class="row"><span class="grow">합계</span><b class="num">' + won(total) + "원</b></div>" +
       '<div class="row small"><span class="grow">지금 미수</span><span class="num">' + (de.bal == null ? "—" : pMinus(de.bal) + "원") + "</span></div>" +
       '<div class="row"><span class="grow">저장 뒤 미수</span><b class="num">' + (why ? " - (장부에서 정해요)" : after == null ? "—" : pMinus(after) + "원") + "</b></div>" +
