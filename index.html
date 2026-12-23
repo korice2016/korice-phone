@@ -309,6 +309,24 @@ details.at50 { margin: 2px 2px 6px; }
 details.at50 > summary { color: #c62828; font-size: 13px; font-weight: 700; cursor: pointer; list-style: none; }
 details.at50 > summary::-webkit-details-marker { display: none; }
 details.at50[open] { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; }
+/* (대표님 12-23) 받은 정보함 지점 탭 · 줄의 지점 이름표 · 빨간 [일괄반려] */
+.bkT { display: flex; gap: 3px; margin: 0 0 8px; padding: 4px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; position: relative; }
+.bkT::-webkit-scrollbar { display: none; }
+.bkT button, :root[data-skin] .bkT button { flex: 1 0 auto; min-height: 40px !important; height: 40px; border: 0; border-radius: 9px; background: none; box-shadow: none; color: var(--ink); font: inherit; font-size: 13.5px; font-weight: 700; padding: 0 7px; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 4px; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.bkT button b { font-weight: 800; font-variant-numeric: tabular-nums; }
+.bkT button i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.bkT button[aria-pressed="true"], :root[data-skin] .bkT button[aria-pressed="true"] { background: #1B2F63; color: #fff; }
+.bkT button[aria-pressed="true"] i { outline: 1.5px solid #fff; }
+.bkT button.lift, :root[data-skin] .bkT button.lift { position: relative; z-index: 2; background: var(--pri-bg); color: var(--ink); box-shadow: 0 6px 16px rgba(0,0,0,.35); }
+.ib-bk { display: none; flex: none; font-size: 12px; font-weight: 700; line-height: 1.2; border-radius: 5px; padding: 2px 6px; color: var(--bk); background: var(--bt); white-space: nowrap; }
+.bk-all .ib-bk { display: inline-block; }
+:root[data-tone="dark"] .ib-bk, :root[data-hud] .ib-bk { color: var(--ink); box-shadow: inset 0 0 0 1px var(--bk); }
+.ib-rj, :root[data-skin] .ib-rj { margin-left: auto; flex: none; min-height: 30px !important; height: 30px; border: 1px solid #D9A3A0; border-radius: 8px; background: #fff; color: #B3261E; font: inherit; font-size: 13px; font-weight: 700; padding: 0 9px; white-space: nowrap; position: relative; box-shadow: none; }
+.ib-rj::after { content: ""; position: absolute; inset: -7px -3px; }
+#ibKinds.ib-k50.ib-k50 { flex-wrap: wrap !important; align-items: center; }   /* 좁은 폰에서 넘치면 [일괄반려]만 다음 줄 오른쪽으로 */
+.bkT button[data-b="?"], :root[data-skin] .bkT button[data-b="?"] { position: sticky; right: 0; z-index: 1; background: var(--card); color: #A34A00; box-shadow: -8px 0 8px -6px rgba(0,0,0,.25); }   /* 지점이 많아 옆으로 밀려도 늘 보이게 */
+:root[data-tone="dark"] .bkT button[data-b="?"], :root[data-hud] .bkT button[data-b="?"] { color: #F0B456; }
+.bkT button[data-b="?"][aria-pressed="true"], :root[data-skin] .bkT button[data-b="?"][aria-pressed="true"] { background: #1B2F63; color: #fff; }
 #ibKinds.ib-k50 { flex-wrap: nowrap; gap: 5px; margin: 0 0 8px; }
 #ibKinds.ib-k50 .chip { min-height: 30px !important; height: 30px; padding: 0 11px; font-size: 13px; display: inline-flex; align-items: center; flex: none; }
 /* ④ 영업 단추 — 글자 한 줄 · 낮게(36px) · 가로 4 : 4 : 3 */
@@ -1041,7 +1059,7 @@ try {
 <script>
 "use strict";
 //  (써니 12-12 22:26) 앱 판 번호 · 만든 날 — 업무폰 앱을 올릴 때마다 이 두 값만 고쳐요(로그인 화면 아래 · 제목 밑 두 곳이 같이 바뀌어요)
-const APP_VER = "20-18", APP_DATE = "2026-12-23";   // 안쪽 번호(새 판 알아보기용 — 모양 '20-03' 그대로 둘 것). 화면에는 verLabel = '20-01-D'
+const APP_VER = "20-19", APP_DATE = "2026-12-23";   // 안쪽 번호(새 판 알아보기용 — 모양 '20-03' 그대로 둘 것). 화면에는 verLabel = '20-01-D'
 //  (대표님 12-19 22:10 '뒷자리는 01로') 화면 판 이름 — 20-02 = 20-01-B · 20-03 = 20-01-C (안쪽 번호는 그대로 올라가요 · 장부 kbVerName 과 같은 규칙)
 function verLabel(v) { const m7 = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(v || "")); if (m7) { const rv = +m7[3]; return m7[1] + "-" + String(+m7[2]).padStart(2, "0") + "-" + (rv >= 1 && rv <= 26 ? String.fromCharCode(96 + rv) : rv); }   /* (대표님 12-20 밤) 2027 정식판 = APP_VER "2701-01-01"(숫자 모양 — 이미 나간 폰이 verNum 으로 읽어요) → 화면 "2701-01-a" */ const m = /^(\d{1,3})-(\d{1,3})$/.exec(String(v || "")); const n = m ? +m[1] * 1000 + +m[2] : 0; return n >= 20002 && n <= 20027 ? "20-01-" + String.fromCharCode(n <= 20003 ? 66 : 63 + n - 20000) : String(v || ""); }   // 20-02 · 20-03 = 20-01-B · 20-04 = 20-01-C · 20-05 = 20-01-D (대표님 22:13 한 번에)
 try { document.getElementById("topVer").textContent = verLabel(APP_VER) + " · " + APP_DATE.slice(5); } catch (_e) { /* 글자만 */ }
@@ -1656,7 +1674,7 @@ async function signIn(id, pw) {
   const d = await api("/auth/v1/token?grant_type=password", { method: "POST", noAuth: true, body: { email: srvEmail(id), password: SRV_PW_HEAD + String(pw == null ? "" : pw) } });
   sess = null;
   takeSession(d, true);
-  ibKind = "all";   // (12-07 종류 단추) 다른 사람이 로그인하면 받은 정보함은 [전체]부터
+  ibKind = "all"; ibBook = "all";   // (12-07 종류 단추) 다른 사람이 로그인하면 받은 정보함은 [전체]부터
 }
 //  (Fable 검수) 사람이 누른 로그아웃 — 못 보낸 승인이 있으면 한 번 물어요(이 폰에 남았다가 같은 아이디로 다시 들어오면 그때 보내요)
 function pOutAsk() {
@@ -1814,8 +1832,9 @@ function drawTabs() {
   $("tabs").classList.toggle("hidden", !me);
   hudTitleSet();   // (새 테마 2차) 머리 가운데 화면 이름도 같이
 }
-$("tabs").addEventListener("click", function (e) { const b = e.target.closest("button[data-page]"); if (!b) return; if (b.dataset.page === "inbox") ibKind = "all"; go(b.dataset.page); });   // (12-07 종류 단추) 아래 탭으로 받은 정보함을 열 때마다 [전체] — 저장 · [새로] 뒤에는 고른 종류 그대로
+$("tabs").addEventListener("click", function (e) { const b = e.target.closest("button[data-page]"); if (!b) return; if (b.dataset.page === "inbox") { ibKind = "all"; ibBook = "all"; } go(b.dataset.page); });   // (12-07 종류 단추) 아래 탭으로 받은 정보함을 열 때마다 [전체] — 저장 · [새로] 뒤에는 고른 종류 그대로
 async function go(p) {
+  if (p === "inbox" && page !== "inbox") { ibKind = "all"; ibBook = "all"; if (window.t24Reset) t24Reset(); }   // 다른 화면에서 돌아오면 늘 [전체]부터(주문을 놓치지 않게)
   page = p;
   document.body.classList.remove("sk-login");   // (19-18) 로그인 그림 화면에서 나와요
   skTick();   // 머리띠 날짜 · 날씨 칩
@@ -2150,7 +2169,7 @@ async function afterLogin() {
   fqStart().catch(function () { /* 저장함을 못 열면 예전 길 */ });
   bxStart().catch(function () { bx.loaded = true; });   // (20-12) 보내기 상자 — 못 보낸 완료 · 수금 이어서
   setTimeout(function () { pushSync().catch(function () {}); }, 3000);   // (20-04) 새 주문 알림 — 맡은 지점 새로
-  if (/[?&]go=inbox\b/.test(location.search)) { try { history.replaceState(null, "", location.pathname); } catch (e) {} if (t.some(function (x) { return x[0] === "inbox"; })) go("inbox"); }   // 알림을 눌러 열었으면 받은 정보함   // (20-02) 빠른 승인 저장함 · 연결 데우기 · 못 보낸 것 이어서
+  if (/[?&]go=inbox\b/.test(location.search)) { try { history.replaceState(null, "", location.pathname); } catch (e) {} if (t.some(function (x) { return x[0] === "inbox"; })) { ibKind = "all"; ibBook = "all"; go("inbox"); } }   // 알림을 눌러 열었으면 받은 정보함   // (20-02) 빠른 승인 저장함 · 연결 데우기 · 못 보낸 것 이어서
 }
 async function boot() {
   if (!conn || !conn.url) { drawConnect(); return; }
@@ -3206,6 +3225,8 @@ function aiLine(r) {
   const rd = d.ruleDraft || {}, ri = (rd.items || []).map(function (it) { return it.name + " " + it.qty; }).join(", ");
   return '<div class="tiny muted" style="margin-top:4px">🤖 AI 판' + (a.diff ? ' · <b style="color:#b26a00">규칙과 다름</b> (규칙: ' + esc(ri || "품목 못 읽음") + (rd.date && rd.date !== (d.draft || {}).date ? " · " + esc(String(rd.date).slice(5)) : "") + ")" : "") + "</div>";
 }
+function ibShown(r) { const c = $("main").querySelector('.card[data-row="' + r.id + '"]'); return !c || !c.classList.contains("hidden"); }   // 지금 화면에 보이는 줄만 — 안 보이는 것이 같이 반려되지 않게
+function ibCanClean() { return canAll() && inboxRows.filter(function (r) { return r.src !== "boss" && !(r.data && r.data.approve); }).length >= 3; }
 function ibKindsHtml() {
   const cnt = { all: inboxRows.length };
   inboxRows.forEach(function (r) { const g = ibGroupOf(r); cnt[g] = (cnt[g] || 0) + 1; });
@@ -3214,10 +3235,118 @@ function ibKindsHtml() {
   //  (19-50 · 써니 12-15 ①) 크림 계열: 짧은 이름 · 낮은 단추 · 한 줄(넘치면 옆으로 밀기) — "전체 N · 문자 N · 기타 N · 입금 N"
   if (skOn()) return '<div class="chips ib-k50" id="ibKinds" role="group" aria-label="받은 정보함 종류">' + shown.map(function (g) {
     return '<button class="chip" type="button" data-k="' + g[0] + '" aria-pressed="' + (g[0] === ibKind) + '">' + esc(IB_SHORT[g[0]] || g[1]) + " " + (cnt[g[0]] || 0) + "</button>";
-  }).join("") + "</div>";
+  }).join("") + (ibCanClean() ? '<button type="button" id="ibClean" class="ib-rj" title="여러 건을 골라 한꺼번에 반려해요">일괄반려</button>' : "") + "</div>";
   return '<div class="chips" id="ibKinds" role="group" aria-label="받은 정보함 종류" style="flex-wrap:wrap;margin:0 0 8px">' + shown.map(function (g) {
     return '<button class="chip" type="button" data-k="' + g[0] + '" aria-pressed="' + (g[0] === ibKind) + '">' + esc(g[1]) + " " + (cnt[g[0]] || 0) + "</button>";
   }).join("") + "</div>";
+}
+// ─── (대표님 12-23) 받은 정보함 지점 탭 — 맡은 지점이 둘 이상인 사람만. [전체] [지점 N] … [대표 폰] [지점 모름] ───
+//   · 지점은 pRowBook 과 같은 규칙. 어느 지점인지 못 정한 문자 · 입금(⚠ 지점 확인)은 '지점 모름'으로 따로 · 켤 때 · 아래 탭 · 알림으로 들어오면 늘 [전체]
+//   · 탭을 꾹 누른 채 끌면 순서가 바뀌어요([전체] · [대표 폰] · [지점 모름]은 제자리). 이 폰 · 사람마다(korice-phone.bktabs.v1)
+let ibBook = "all";   // "all" | "b:장부" | "boss" | "?"
+const BK_TAB_KEY = "korice-phone.bktabs.v1", BK_COL = ["#2E5FB4", "#0F6B42", "#7A3E9D", "#A34A00", "#8A2846", "#00687A", "#5C5A1E", "#3F4A5A"];
+function ibBookOf(r) {
+  const d = (r && r.data) || {};
+  if (!r) return "?";
+  if (r.kind === "bank" && r.src === "boss") return "boss";
+  const picked = d.pick && String(d.pick.b) === pRowBook(r);
+  if (!picked && (d.bookErr || d.needBook || (r.kind === "bank" && Array.isArray(d.books) && d.books.length > 1) || (r.kind === "sms" && ((d.numHit && Number(d.numHit.n) > 1) || d.numErr)))) return "?";
+  return "b:" + pRowBook(r);
+}
+function ibBookCodes() { return [""].concat((branches || []).filter(function (x) { return x && x.code; }).map(function (x) { return String(x.code); }).sort()).map(function (c) { return "b:" + c; }); }
+function ibBookCol(k) { const i = ibBookCodes().indexOf(k); return BK_COL[(i < 0 ? 7 : i + 7) % 8]; }   // 색은 지점마다 늘 같게(탭 순서를 바꿔도) — 본점은 회색
+function ibBookName(k) { return k === "all" ? "전체" : k === "boss" ? "대표 폰" : k === "?" ? "지점 모름" : bookName(k.slice(2)); }
+function ibBookSaved() { const a = loadLocal(BK_TAB_KEY, {}), v = a && sess && sess.uid ? a[sess.uid] : null; return Array.isArray(v) ? v.map(String) : []; }
+function ibBookSort(list) {
+  const sv = ibBookSaved(), df = ibBookCodes(), at = function (k) { const i = sv.indexOf(k), j = df.indexOf(k); return i >= 0 ? i : 1000 + (j < 0 ? 999 : j); };
+  return list.slice().sort(function (a, b) { return at(a) - at(b) || (a < b ? -1 : 1); });
+}
+function ibBookTabs() {   // 보일 탭 — 지점이 하나뿐이면 빈 목록(탭 없음)
+  const has = {}; inboxRows.forEach(function (r) { has[ibBookOf(r)] = 1; });
+  const l = (me && me.role === "관리자" ? [] : pPickBooks().map(function (b) { return "b:" + b; }));   // 대표는 지점이 많아 건수가 있는 지점만
+  Object.keys(has).concat(ibBook.slice(0, 2) === "b:" ? [ibBook] : []).forEach(function (k) { if (k.slice(0, 2) === "b:" && l.indexOf(k) === -1) l.push(k); });
+  if (l.length < 2 || (me && me.role !== "관리자" && pPickBooks().length < 2)) return [];   // 다른 지점으로 넘긴 줄 때문에 탭이 생기지는 않게
+  return ["all"].concat(ibBookSort(l), has.boss ? ["boss"] : [], has["?"] ? ["?"] : []);
+}
+function ibBookHtml() {
+  const t = ibBookTabs();
+  if (!t.length || t.indexOf(ibBook) === -1) ibBook = "all";
+  if (!t.length) return "";
+  return '<div class="bkT" id="ibBooks" role="group" aria-label="지점 고르기">' + t.map(function (k) {
+    const mv = k.slice(0, 2) === "b:";
+    return '<button type="button" data-b="' + esc(k) + '"' + (mv ? ' data-mv="1"' : "") + ' aria-pressed="' + (k === ibBook) + '">' + (mv ? '<i style="background:' + ibBookCol(k) + '"></i>' : "") + "<span>" + esc(ibBookName(k)) + "</span><b></b></button>";
+  }).join("") + "</div>";
+}
+function ibBookTag(r) { const k = ibBookOf(r), c = k.slice(0, 2) === "b:" ? ibBookCol(k) : ""; return c ? '<span class="ib-bk" style="--bk:' + c + ";--bt:" + c + '1f">' + esc(ibBookName(k)) + "</span>" : ""; }
+function ibSee(r) { return (ibKind === "all" || ibGroupOf(r) === ibKind) && (ibBook === "all" || ibBookOf(r) === ibBook); }
+function ibBookPaint() {   // 탭 숫자 · 눌린 표시 · 종류 숫자(고른 지점 것만) — 탭 자리는 안 건드려요
+  const main = $("main"), n = { all: inboxRows.length }, c = { all: 0 };
+  inboxRows.forEach(function (r) { const b = ibBookOf(r), g = ibGroupOf(r); n[b] = (n[b] || 0) + 1; if (ibBook === "all" || b === ibBook) { c.all++; c[g] = (c[g] || 0) + 1; } });
+  main.querySelectorAll("#ibBooks button").forEach(function (b) { const k = b.dataset.b; b.setAttribute("aria-pressed", String(k === ibBook)); b.querySelector("b").textContent = n[k] || 0; });
+  main.querySelectorAll("#ibKinds button[data-k]").forEach(function (b) { b.textContent = b.textContent.replace(/\d+$/, String(c[b.dataset.k] || 0)); });
+  main.classList.toggle("bk-all", !!$("ibBooks") && ibBook === "all");
+}
+function ibBookWire() {
+  const box = $("ibBooks"); if (!box) return;
+  let el = null, x0 = 0, y0 = 0, px = 0, grab = 0, t = 0, lift = false, moved = false, eat = false;
+  const keys = function () { return Array.prototype.map.call(box.querySelectorAll("button[data-mv]"), function (b) { return b.dataset.b; }); };
+  const place = function () {   // 끄는 탭은 손가락을 따라가고, 가운데를 넘으면 옆 탭이 비켜요(끄는 탭을 옮기면 손가락을 놓쳐서 옆 탭을 옮겨요)
+    const bx = box.getBoundingClientRect();
+    if (px < bx.left + 28) box.scrollLeft -= 10; else if (px > bx.right - 28) box.scrollLeft += 10;
+    for (let k = 0; k < 20; k++) {
+      const left = px - bx.left + box.scrollLeft - grab, mid = left + el.offsetWidth / 2, p = el.previousElementSibling, q = el.nextElementSibling;
+      if (p && p.dataset.mv && mid < p.offsetLeft + p.offsetWidth / 2) { el.after(p); moved = true; continue; }
+      if (q && q.dataset.mv && mid > q.offsetLeft + q.offsetWidth / 2) { el.before(q); moved = true; continue; }
+      el.style.transform = "translateX(" + Math.round(left - el.offsetLeft) + "px) scale(1.05)";
+      break;
+    }
+  };
+  const back = function () {
+    const at = function (k) { return Array.prototype.find.call(box.children, function (x) { return x.dataset.b === k; }); }, end = Array.prototype.find.call(box.children, function (x) { return !x.dataset.mv && x.dataset.b !== "all"; }) || null;
+    ibBookSort(keys()).forEach(function (k) { box.insertBefore(at(k), end); });
+  };
+  const stop = function (save) {
+    clearTimeout(t); t = 0;
+    if (!el) return;
+    const e = el, was = lift, mv = moved; el = null; lift = false; moved = false;
+    e.classList.remove("lift"); e.style.transform = "";
+    if (mv && !save) back();   // 전화가 오는 등 끊기면 저장된 순서로
+    if (!was) return;
+    if (save && !mv && Math.abs(px - x0) <= 8 && e.isConnected) e.click();   // 오래 눌렀다 그냥 뗀 것은 누른 것으로(길게 누르면 click 을 안 주는 폰이 있어서 여기서)
+    eat = true; setTimeout(function () { eat = false; }, 350);
+    if (!save || !mv || !e.isConnected || !sess || !sess.uid) return;
+    const on = keys(), full = ibBookSort(ibBookCodes().concat(on.filter(function (k) { return ibBookCodes().indexOf(k) === -1; }))), a = loadLocal(BK_TAB_KEY, {}), o = a && typeof a === "object" && !Array.isArray(a) ? a : {};
+    let i = 0; o[sess.uid] = full.map(function (k) { return on.indexOf(k) === -1 ? k : on[i++]; });   // 지금 안 보이는 지점은 제자리에
+    saveLocal(BK_TAB_KEY, o);
+    toast("지점 탭 순서를 바꿨어요");
+  };
+  box.addEventListener("pointerdown", function (e) {
+    if (e.isPrimary === false) return;   // 두 번째 손가락은 안 봐요
+    stop(false); eat = false;
+    const b = e.target.closest("button[data-mv]"); if (!b || (e.pointerType === "mouse" && e.button !== 0) || keys().length < 2) return;
+    el = b; x0 = px = e.clientX; y0 = e.clientY; grab = e.clientX - b.getBoundingClientRect().left;
+    t = setTimeout(function () {
+      if (el !== b || !b.isConnected) return;
+      lift = true; b.classList.add("lift");
+      try { b.setPointerCapture(e.pointerId); } catch (x) { /* 마우스가 떠났으면 그대로 */ }
+      try { if (navigator.vibrate) navigator.vibrate(15); } catch (x) { /* 없는 폰 */ }
+    }, 380);
+  });
+  box.addEventListener("pointermove", function (e) {
+    if (!el || e.isPrimary === false) return;
+    if (!lift) { if (Math.abs(e.clientX - x0) > 8 || Math.abs(e.clientY - y0) > 8) stop(false); return; }   // 누르기 전에 움직이면 = 화면 내리기 · 옆으로 밀기
+    px = e.clientX; place();
+  });
+  box.addEventListener("pointerup", function (e) { if (e.isPrimary !== false) stop(true); });
+  box.addEventListener("pointercancel", function () { stop(false); });
+  box.addEventListener("touchmove", function (e) { if (lift && e.cancelable) e.preventDefault(); }, { passive: false });   // 들고 있는 동안만 화면이 안 밀리게
+  box.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+  box.addEventListener("click", function (e) {
+    if (eat) { eat = false; e.preventDefault(); e.stopPropagation(); return; }   // 끌어 놓은 것은 누른 것으로 안 쳐요
+    const b = e.target.closest("button[data-b]"); if (!b || b.dataset.b === ibBook) return;
+    ibBook = b.dataset.b; ibKind = 'all'; ibApply();   // 지점을 바꾸면 종류는 [전체]부터 — [수금]을 보다 옮겨서 주문을 못 보는 일이 없게
+  });
+  { const on = box.querySelector('[aria-pressed="true"]'); if (on && on.offsetLeft + on.offsetWidth > box.clientWidth) box.scrollLeft = on.offsetLeft - 40; }
 }
 let hhRules = {}, bankNames = {};
 async function bossStoreGet(key) { const r = await api("/rest/v1/boss_store?select=value&key=eq." + encodeURIComponent(key)); return r && r[0] ? r[0].value : null; }
@@ -3508,7 +3637,7 @@ async function smsApprove(r, draft, dateSeen, pick) {   // dateSeen = 배송일�
 }
 //  (교차검증) 머리 글 · 빈 글 — 종류를 바꿀 때는 화면을 다시 그리지 않고(ibApply) 줄만 숨겨요: 시세 · 미수를 또 읽지 않고, 누른 단추에 커서가 남아요
 function ibHeadText() {
-  const vis = inboxRows.filter(function (r) { return ibKind === "all" || ibGroupOf(r) === ibKind; }).length;
+  const vis = inboxRows.filter(ibSee).length;
   const kg = IB_GROUPS.find(function (g) { return g[0] === ibKind; });
   if (skOn()) return { vis: vis, html: "받은 정보함 " + inboxRows.length };   // (19-50 · 써니 12-15 ①) 제목 N = [전체 N] 과 같은 숫자
   return { vis: vis, html: "받은 정보함 " + (ibKind === "all" || !kg ? inboxRows.length + "건" : vis + '건 <span class="small muted">(' + esc(kg[1].replace(/^\S+\s/, "")) + "만 · 전체 " + inboxRows.length + "건)</span>") };
@@ -3516,10 +3645,11 @@ function ibHeadText() {
 function ibApply() {
   const hd = ibHeadText(), main = $("main");
   const h = $("ibHead"); if (h) h.innerHTML = hd.html;
-  main.querySelectorAll(".card[data-g]").forEach(function (c) { c.classList.toggle("hidden", ibKind !== "all" && c.dataset.g !== ibKind); });
+  main.querySelectorAll(".card[data-g]").forEach(function (c) { c.classList.toggle("hidden", (ibKind !== "all" && c.dataset.g !== ibKind) || (ibBook !== "all" && c.dataset.b !== ibBook)); });
   const em = $("ibEmpty");
-  if (em) { em.classList.toggle("hidden", hd.vis > 0); em.textContent = ibKind === "all" || !inboxRows.length ? "기다리는 것이 없어요." : "이 종류는 기다리는 것이 없어요 - 위 [전체] 단추를 눌러 봐요."; }
+  if (em) { em.classList.toggle("hidden", hd.vis > 0); em.textContent = ibBook !== "all" && inboxRows.length ? ibBookName(ibBook) + (ibKind === "all" ? "에는" : "의 " + IB_SHORT[ibKind] + "에는") + " 기다리는 것이 없어요 - 위 [전체]를 눌러 봐요." : ibKind === "all" || !inboxRows.length ? "기다리는 것이 없어요." : "이 종류는 기다리는 것이 없어요 - 위 [전체] 단추를 눌러 봐요."; }
   main.querySelectorAll("#ibKinds button[data-k]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.k === ibKind)); });
+  ibBookPaint();   // (12-23) 지점 탭
 }
 function drawInbox() {
   const h = inboxRows.map(function (r, i) {   // (12-07 종류 단추) 줄은 모두 그리고 고른 종류가 아닌 줄만 숨겨요(ibApply) — 번호(i)가 전체 목록 그대로라 단추 · 미수 칸이 안 어긋나요
@@ -3552,16 +3682,17 @@ function drawInbox() {
     else acts += '<span class="small muted" style="align-self:center">' + (r.kind === "sms" && !d.draft && !d.needBook && !d.bookErr ? "초안을 만드는 중이에요 - [새로]를 눌러 보세요" : "장부 받은 정보함에서 승인") + "</span>";
     const inner = '<div class="row"><span class="pill">' + (r.kind === "bank" && r.src !== "boss" ? "💰 수금 초안" : KIND_TXT[r.kind]) + '</span><span class="grow"></span>' + ibTmHtml(r.at, true) + "</div>" +
       '<div style="margin:8px 0">' + body + '</div><div class="tiny muted">' + ((r.kind === "sms" || (r.kind === "bank" && r.src !== "boss")) && r.data && r.data.phone != null ? esc(inboxWhere(r)) : esc(r.by_name || "") + (r.book ? " · " + esc(bookName(r.book)) : "")) + '</div><div class="seg" style="margin-top:8px">' + acts + "</div>";
-    return skOn() ? ibSkCard(r, i, inner, acts) : '<div class="card" data-row="' + r.id + '" data-g="' + ibGroupOf(r) + '">' + inner + "</div>";   // (19-18) 크림 테마 = 색 띠 줄 + 누르면 펼침
+    return skOn() ? ibSkCard(r, i, inner, acts) : '<div class="card" data-row="' + r.id + '" data-g="' + ibGroupOf(r) + '" data-b="' + esc(ibBookOf(r)) + '">' + inner + "</div>";   // (19-18) 크림 테마 = 색 띠 줄 + 누르면 펼침
   }).join("") + '<div class="empty" id="ibEmpty"></div>';
   //  (19-50 · 써니 12-15 ①) 크림 계열: '받은 정보함 N' | [⏰ 문자 마감시간] | [⟳ 새로고침] 한 줄 (날짜 · 날씨는 머리띠 가운데로)
   $("main").innerHTML = (skOn() ? '<div class="row ib-top"><b class="grow" id="ibHead"></b>' + (canAll() ? '<button class="btn sec2 ib-sb" type="button" id="ibCut">⏰ 주문문자 마감시간</button>' : "") + '<button class="btn sec2 ib-sb" type="button" id="ibReload">⟳ 새로고침</button></div>'
     : '<div class="row" style="margin-bottom:8px"><b class="grow" id="ibHead"></b><span class="sk-chip"></span><button class="btn sec2" type="button" id="ibReload" style="min-height:40px">새로</button></div>') +
     (ibOldOrd.length ? '<button type="button" id="ibOldOrd" class="ib-old-ord">' + (ibShowOld ? "▾ 하루 넘은 주문 " + ibOldOrd.length + "건 - 아래에 펼쳤어요 (누르면 접기)" : "⚠ 아직 처리 안 한 주문 " + ibOldOrd.length + "건 (하루 넘음) - 눌러서 보기") + "</button>" : "") +
-    (inboxOld !== 0 && !skOn() ? '<div class="tiny muted" style="margin:-4px 0 8px">' + (inboxOld < 0 ? "지난 것은" : "지난 것 " + inboxOld + (inboxOld >= 1000 ? "건 넘게" : "건") + " —") + " PC에서 볼 수 있어요</div>" : "") + pAutoTodayHtml() + ibKindsHtml() +
-    (canAll() && inboxRows.filter(function (r) { return r.src !== "boss" && !(r.data && r.data.approve); }).length >= 3 ? '<button type="button" id="ibClean" class="ib-clean">🧹 여러 건 한꺼번에 반려</button>' : "") + h;
+    (inboxOld !== 0 && !skOn() ? '<div class="tiny muted" style="margin:-4px 0 8px">' + (inboxOld < 0 ? "지난 것은" : "지난 것 " + inboxOld + (inboxOld >= 1000 ? "건 넘게" : "건") + " —") + " PC에서 볼 수 있어요</div>" : "") + pAutoTodayHtml() + ibBookHtml() + ibKindsHtml() +
+    (!skOn() && ibCanClean() ? '<button type="button" id="ibClean" class="ib-clean">🧹 여러 건 한꺼번에 반려</button>' : "") + h;
   if ($("ibClean")) $("ibClean").addEventListener("click", openClean);
-  { const ob = $("ibOldOrd"); if (ob) ob.addEventListener("click", function () { if (ob.disabled) return; ob.disabled = true; ibShowOld = !ibShowOld; if (ibShowOld) ibKind = "all"; PAGES.inbox(); }); }   // (장부 19-48) · (코덱스) 두 번 눌러 겹치지 않게
+  ibBookWire();
+  { const ob = $("ibOldOrd"); if (ob) ob.addEventListener("click", function () { if (ob.disabled) return; ob.disabled = true; ibShowOld = !ibShowOld; if (ibShowOld) { ibKind = "all"; ibBook = "all"; } PAGES.inbox(); }); }   // (장부 19-48) · (코덱스) 두 번 눌러 겹치지 않게
   { const kb = $("ibKinds"); if (kb) kb.addEventListener("click", function (e) { const b = e.target.closest("button[data-k]"); if (!b || b.dataset.k === ibKind) return; ibKind = b.dataset.k; ibApply(); }); }
   ibApply();
   pAutoTodayWire();   // (장부 19-21) 오늘 자동 묶음의 줄 누르기
@@ -3714,9 +3845,9 @@ function ibTmHtml(at, full) { const s = mdhm(at || ""), t = full ? s : ibWhen(at
 function ibSkCard(r, i, inner, acts) {
   //  (두 직원 검토) 펼친 카드의 그 단추가 눌리는 상태일 때만 줄 끝에도 — 막힌 단추(disabled)면 안 둬요
   const s = ibSum(r), m = /<button\b[^>]*\bdata-act="(ordok|smsok|bankok)"[^>]*>/.exec(acts), q = m && !/\bdisabled\b/.test(m[0]) ? m : null;
-  return '<div class="card ibc" data-row="' + r.id + '" data-g="' + ibGroupOf(r) + '"><div class="ib-line" role="button" tabindex="0" aria-expanded="false">' +
+  return '<div class="card ibc" data-row="' + r.id + '" data-g="' + ibGroupOf(r) + '" data-b="' + esc(ibBookOf(r)) + '"><div class="ib-line" role="button" tabindex="0" aria-expanded="false">' +
     '<span class="ib-band ib-k-' + ibGroupOf(r) + '">' + esc(IB_SHORT[ibGroupOf(r)] || "") + "</span>" +   // (대표님 12-21 밤) 품목 색 대신 종류 글자 띠(주문 파랑 · 수금 빨강 · 확인 주황)
-    '<div class="ib-who"><div class="ib-nl"><div class="ib-nm">' + esc(s.nm) + '</div></div><div class="ib-it">' + ibTmHtml(r.at) + esc(s.it ? " · " + s.it : "") + "</div>" +
+    '<div class="ib-who"><div class="ib-nl"><div class="ib-nm">' + esc(s.nm) + "</div>" + ibBookTag(r) + '</div><div class="ib-it">' + ibTmHtml(r.at) + esc(s.it ? " · " + s.it : "") + "</div>" +
       (s.flags.length ? '<div class="ib-flag' + (s.ai ? " ai" : "") + '">' + esc(s.flags.join(" · ")) + "</div>" : "") + "</div>" +
     (s.amt ? '<div class="ib-amt">' + won(s.amt) + "</div>" : "") +
     (q ? '<button class="btn ok ib-ok" type="button" data-act="ibopen" data-i="' + i + '" title="펼쳐서 문자 · 읽은 결과를 보고 승인해요">확인</button>' : "") +   // (19-47 · 대표님 12-14) 목록의 파란 단추 = 펼쳐 보기(진짜 승인은 확인 창에서)
@@ -3741,15 +3872,17 @@ function ibSkWire() {
 //  (20-13 · 코4 팀장 · 대표님 '한꺼번에 반려') 필요 없는 문자 여러 건 골라 한 번에 반려 — 지우는 게 아니라 '반려'(장부 문자 · 전표 검토에서 다시 볼 수 있어요). 아직 기다리는 줄만 바뀌어요
 function openClean() {
   const busy = {}; fqMine().forEach(function (o) { busy[String(o.row)] = 1; });
-  const list = inboxRows.filter(function (r) { const d = r.data || {}; return r && r.src !== "boss" && !d.approve && !busy[String(r.id)] && (r.kind === "sms" || r.kind === "memo" || r.kind === "bank") && (ibKind === "all" || ibGroupOf(r) === ibKind); });   // 지금 보고 있는 탭 것만
+  const list = inboxRows.filter(function (r) { const d = r.data || {}; return r && r.src !== "boss" && !d.approve && !busy[String(r.id)] && (r.kind === "sms" || r.kind === "memo" || r.kind === "bank") && ibSee(r) && ibShown(r); });   // 지금 보고 있는 탭 것만
   if (!list.length) { toast("정리할 것이 없어요"); return; }
+  const tabs = ibBook === "all" ? ibBookTabs() : [];
   //  주문일 수 있는 문자 = 품목을 읽었거나 · 품목 같은 말이 있었거나(못 읽음 포함) · 초안이 아직 없는 것 — '주문 아닌 것만'에 안 들어가게 (안티그래비티 검토)
   const isOrd = function (r) { const dr = r.data && r.data.draft; return r.kind === "sms" && !(dr && dr.aiEtc) && (!dr || (Array.isArray(dr.items) && dr.items.length > 0) || Number(dr.seen) > 0 || Number(dr.miss) > 0 || Number(dr.skipped) > 0); };
   const row = function (r, i) {
     const d = r.data || {}, dr = d.draft || {}, p = d.parsed || {}, name = dr.cust || (d.bdraft && d.bdraft.cust) || d.cust || p.who || d.sender || r.by_name || "";
-    return '<label class="list-row" style="display:flex;gap:10px;align-items:flex-start;min-height:48px"><input type="checkbox" data-cl="' + i + '" style="width:24px;height:24px;flex:none;margin-top:4px"><span class="grow" style="min-width:0"><b>' + esc(name) + '</b> <span class="tiny muted">' + esc(mdhm(r.at)) + (isOrd(r) ? ' · <b style="color:#2E5FB4">주문 초안</b>' : r.kind === "bank" ? ' · <b style="color:#C62828">수금</b>' : "") + '</span><span class="small" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(String(r.raw || d.text || "").replace(/\s+/g, " ").slice(0, 80)) + "</span></span></label>";
+    const bk = tabs.length ? ' <span class="tiny" style="font-weight:700;color:' + (ibBookOf(r).slice(0, 2) === "b:" ? ibBookCol(ibBookOf(r)) : "#B26A00") + '">' + esc(ibBookName(ibBookOf(r))) + "</span>" : "";   // 지점이 섞여 있을 때 줄마다 지점
+    return '<label class="list-row" style="display:flex;gap:10px;align-items:flex-start;min-height:48px"><input type="checkbox" data-cl="' + i + '" style="width:24px;height:24px;flex:none;margin-top:4px"><span class="grow" style="min-width:0"><b>' + esc(name) + "</b>" + bk + ' <span class="tiny muted">' + esc(mdhm(r.at)) + (isOrd(r) ? ' · <b style="color:#2E5FB4">주문 초안</b>' : r.kind === "bank" ? ' · <b style="color:#C62828">수금</b>' : "") + '</span><span class="small" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(String(r.raw || d.text || "").replace(/\s+/g, " ").slice(0, 80)) + "</span></span></label>";
   };
-  openSheet("<h2>한꺼번에 반려</h2>" + '<div class="seg"><button class="btn sec2" type="button" id="clEtc">주문 · 수금 아닌 것만</button><button class="btn sec2" type="button" id="clAll">모두 고르기</button></div><div id="clList" style="margin-top:8px">' + list.map(row).join("") + '</div><div class="msg err" id="clMsg"></div><div class="de-foot"><button class="btn bad wide" type="button" id="clGo" disabled>고른 것이 없어요</button></div>');
+  openSheet("<h2>한꺼번에 반려" + (ibBook === "all" ? "" : " - " + esc(ibBookName(ibBook))) + "</h2>" + '<div class="seg"><button class="btn sec2" type="button" id="clEtc">주문 · 수금 아닌 것만</button><button class="btn sec2" type="button" id="clAll">모두 고르기</button></div><div id="clList" style="margin-top:8px">' + list.map(row).join("") + '</div><div class="msg err" id="clMsg"></div><div class="de-foot"><button class="btn bad wide" type="button" id="clGo" disabled>고른 것이 없어요</button></div>');
   const box = $("clList"), on = function () { return Array.prototype.filter.call(box.querySelectorAll("[data-cl]"), function (x) { return x.checked; }).map(function (x) { return list[Number(x.dataset.cl)]; }); };
   let sure = 0;
   const paint = function () { const l = on(), o = l.filter(function (r) { return isOrd(r) || r.kind === "bank"; }).length; sure = 0; $("clGo").disabled = !l.length; $("clGo").textContent = l.length ? l.length + "건 반려" : "고른 것이 없어요"; $("clMsg").textContent = o ? "⚠ 주문 초안 · 수금 " + o + "건도 골라져 있어요" : ""; };
@@ -9702,7 +9835,7 @@ if (PCW) {
 if ("serviceWorker" in navigator && location.protocol === "https:") {
   navigator.serviceWorker.register("sw.js").catch(function () {});
   //  (20-04) 알림을 눌렀을 때 앱이 이미 열려 있으면 — 받은 정보함으로
-  try { navigator.serviceWorker.addEventListener("message", function (ev) { if (ev.data && ev.data.go === "inbox" && me && tabsFor().some(function (x) { return x[0] === "inbox"; })) { try { closeSheet(); } catch (e) {} go("inbox"); } }); } catch (e) { /* 그대로 */ }
+  try { navigator.serviceWorker.addEventListener("message", function (ev) { if (ev.data && ev.data.go === "inbox" && me && tabsFor().some(function (x) { return x[0] === "inbox"; })) { try { closeSheet(); } catch (e) {} ibKind = "all"; ibBook = "all"; go("inbox"); } }); } catch (e) { /* 그대로 */ }
 }
 
 // DH-START
