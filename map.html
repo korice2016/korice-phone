@@ -12,10 +12,9 @@
   var up = window.parent, map = null, box = document.getElementById("m"), st = "", want = null, at = null, tid = 0, fin = 0;
   function say(x, w) { if (st === "fail") return; st = x; try { up.postMessage({ koriceMap: x, why: w || "" }, "*"); } catch (e) { /* 그대로 */ } }
   function n(v, a, b) { v = Number(v); return isFinite(v) && v >= a && v <= b ? v : null; }
-  function pxLat(level) { return at && at.level === level ? at.px : 0; }
   function measure() {   // 지금 단계에서 위도 1도가 몇 px 인지 — 지도에 물어봐요(단계가 하나 오르면 절반)
-    var p = map.getProjection(), c = map.getCenter(), a = p.containerPointFromCoords(c), b = p.containerPointFromCoords(new kakao.maps.LatLng(c.getLat() + .01, c.getLng()));
-    var px = Math.hypot(a.x - b.x, a.y - b.y) / .01; return px > 0 && isFinite(px) ? px : 0;
+    var d = at && at.px ? Math.min(1, 400 / at.px) : .02, p = map.getProjection(), c = map.getCenter(), a = p.containerPointFromCoords(c), b = p.containerPointFromCoords(new kakao.maps.LatLng(c.getLat() + d, c.getLng()));
+    var px = Math.hypot(a.x - b.x, a.y - b.y) / d; return px > 0 && isFinite(px) ? px : 0;
   }
   function show() {   // 움직이는 동안: 지도 가운데만 옮기고 크기는 늘이기만
     if (!map || !want || !at) return;
@@ -29,22 +28,26 @@
     var s = want.ky / at.px;
     box.style.width = Math.ceil(want.w / s) + "px"; box.style.height = Math.ceil(want.h / s) + "px";
     map.relayout(); show();
-    var px = measure(); if (px) { at.px = px; show(); }
+    var px = measure(); if (!px) return;
+    if (Math.abs(px / at.px - 1) > .002) { at.px = px; s = want.ky / px; box.style.width = Math.ceil(want.w / s) + "px"; box.style.height = Math.ceil(want.h / s) + "px"; map.relayout(); } else at.px = px;
+    show();
   }
   function start(key) {
     if (st !== "ready") return; st = "load";
-    fin = setTimeout(function () { if (!map) say("fail", "시간"); }, 9000);
+    fin = setTimeout(function () { say("fail", "시간"); }, 9000);   // 그림이 실제로 나와야 ok
     var s = document.createElement("script"); s.src = "https://dapi.kakao.com/v2/maps/sdk.js?autoload=false&appkey=" + encodeURIComponent(key);
     s.onerror = function () { say("fail", "열쇠나 주소 등록"); };
     s.onload = function () {
       if (!window.kakao || !kakao.maps || !kakao.maps.load) { say("fail", "열쇠나 주소 등록"); return; }
       kakao.maps.load(function () {
+        if (st === "fail") return;
         try {
           map = new kakao.maps.Map(box, { center: new kakao.maps.LatLng(want.lat, want.lng), level: 6, draggable: false, scrollwheel: false, disableDoubleClick: true, disableDoubleClickZoom: true, keyboardShortcuts: false });
           at = { level: 6, px: measure() }; if (!at.px) throw 1;
           settle();
           var told = false, ok = function () { if (!told) { told = true; clearTimeout(fin); say("ok"); } };
-          kakao.maps.event.addListener(map, "tilesloaded", ok); setTimeout(function () { if (!told && box.querySelector("img")) ok(); }, 2500);
+          kakao.maps.event.addListener(map, "tilesloaded", ok);
+          setTimeout(function () { if (!told && [].some.call(box.querySelectorAll("img"), function (i) { return i.complete && i.naturalWidth > 40; })) ok(); }, 3000);
         } catch (e) { say("fail", "그리기"); }
       });
     };
