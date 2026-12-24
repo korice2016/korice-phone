@@ -43,7 +43,37 @@ self.addEventListener("fetch", function (e) {
 // (20-04) 새 주문 알림 — 같은 알림은 하나로 묶어요(tag)
 // (20-05 · 대표님 12-20) 서버가 거래처 이름만 잠가 보내요({ title: "○○식당 새 주문", body }) — 품목 · 수량 · 금액은 안 와요.
 //   이 폰만 풀 수 있게 잠겨 와서(브라우저가 풀어 줘요) 알림 회사도 못 읽어요. 내용이 없거나(예전 서버 · 열쇠 없는 줄) 못 읽으면 예전 글 그대로.
+//  (20-22 · 써니 12-24 '현장알림') 배송 완료 · 사진 · 현장 수금 · 답장 — 서버 field-push 가 { k, title, body, s, q, slip, row } 로 보내요. 새 주문 알림(아래 예전 길)과 묶음이 따로예요.
+//   묶음 셋: korice-ship(완료 · 사진) · korice-cash(수금) · korice-ans(답장). 같은 배송지(s)는 뒤엣것이 앞 글을 바꿔요.
+//   q = 1 이면 소리 없이. 앱을 보고 있으면 앱이 종류마다 다른 짧은 소리를 내고(냈다고 답하면) 배너는 조용히 — 앱이 못 내면 폰 알림 소리로.
+const FIELD_TAG = { done: "korice-ship", late: "korice-ship", photo: "korice-ship", cash: "korice-cash", ans: "korice-ans", test: "korice-test" }, FIELD_NAME = { "korice-ship": "배송 알림", "korice-cash": "현장 수금", "korice-ans": "답장" };
+//  업무폰 앱 창만 — 같은 주소 아래의 다른 화면(지도 · 식당 앱)을 열어 둔 채 알림을 눌러도 엉뚱한 창으로 안 가게
+function fieldWin(l) { const root = new URL("./", self.location.href).pathname; return l.filter(function (c) { try { const p = new URL(c.url).pathname; return p === root || p === root + "index.html"; } catch (e) { return false; } }); }
+function fieldPlay(k) {
+  return self.clients.matchAll({ type: "window" }).then(function (l) {
+    const c = fieldWin(l).filter(function (x) { return x.visibilityState === "visible"; })[0];
+    if (!c) return false;
+    return new Promise(function (ok) { const ch = new MessageChannel(), t = setTimeout(function () { ok(false); }, 500); ch.port1.onmessage = function (m) { clearTimeout(t); ok(!!(m.data && m.data.ok)); }; c.postMessage({ field: 1, play: k }, [ch.port2]); });
+  }).catch(function () { return false; });
+}
+let fieldLine = Promise.resolve();   // 두 알림이 한꺼번에 와도 차례로(서로 지우지 않게)
+function fieldShow(j) {
+  const tag = FIELD_TAG[j.k], cut = function (v, n) { return typeof v === "string" ? v.trim().slice(0, n) : ""; }, num = function (v) { return /^[0-9]{1,18}$/.test(String(v || "")) ? String(v) : ""; };
+  const it = { s: cut(j.s, 60) || String(Date.now()), t: cut(j.title, 80), b: cut(j.body, 160), go: tag === "korice-cash" ? "inbox" : j.k === "photo" ? "photo" : j.k === "ans" ? "req" : tag === "korice-ship" ? "ship" : "", slip: num(j.slip), row: num(j.row) };
+  return self.registration.getNotifications({ tag: tag }).catch(function () { return []; }).then(async function (old) {
+    let list = []; old.forEach(function (n) { const x = n.data && n.data.items; if (Array.isArray(x)) list = list.concat(x); });
+    list = list.filter(function (x) { return x && x.s !== it.s; }).concat([it]).slice(-20);
+    const many = list.length > 1, played = !j.q && await fieldPlay(j.k), quiet = !!j.q || played;
+    return self.registration.showNotification(many ? FIELD_NAME[tag] + " " + list.length + "건" : it.t, {
+      body: many ? list.slice().reverse().map(function (x) { return x.t; }).join("\n").slice(0, 300) : it.b,
+      tag: tag, renotify: !quiet, silent: quiet, data: { items: list, field: 1, go: many && it.go === "photo" ? "ship" : it.go, slip: many ? "" : it.slip, row: many ? "" : it.row },
+      icon: "icon-192-mask-n1.png", badge: "icon-192-mask-n1.png"
+    });
+  });
+}
 self.addEventListener("push", function (e) {
+  { let j = null; try { j = e.data ? e.data.json() : null; } catch (x) { j = null; }
+    if (j && Object.prototype.hasOwnProperty.call(FIELD_TAG, j.k) && typeof j.title === "string" && j.title.trim()) { const p = fieldLine.then(function () { return fieldShow(j); }); fieldLine = p.catch(function () { /* 다음 것은 그대로 */ }); e.waitUntil(p); return; } }
   let title = "코라이스 업무폰", body = "받은 정보함에 새 주문이 있어요";
   try {
     const j = e.data ? e.data.json() : null;
@@ -70,6 +100,16 @@ self.addEventListener("push", function (e) {
 // 알림을 누르면 — 열린 앱이 있으면 그 창으로, 없으면 새로 열어 받은 정보함으로
 self.addEventListener("notificationclick", function (e) {
   e.notification.close();
+  { const d = e.notification.data || {};
+    if (d.field) {   // (20-22) 현장 알림 — 그 집 · 그 사진 · 그 줄로
+      const m = { field: 1, go: d.go || "", slip: d.slip || "", row: d.row || "" };
+      e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (l) {
+        l = fieldWin(l);
+        for (let i = 0; i < l.length; i++) if ("focus" in l[i]) { if (m.go) l[i].postMessage(m); return l[i].focus(); }
+        return self.clients.openWindow("./" + (m.go ? "?go=" + m.go + (m.slip ? "&slip=" + m.slip : "") + (m.row ? "&row=" + m.row : "") : ""));
+      }));
+      return;
+    } }
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (list) {
     for (let i = 0; i < list.length; i++) { const c = list[i]; if ("focus" in c) { c.postMessage({ go: "inbox" }); return c.focus(); } }
     return self.clients.openWindow("./?go=inbox");
