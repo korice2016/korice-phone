@@ -59,7 +59,7 @@ function conLoad() {
   const h = new URLSearchParams(location.hash.slice(1)), s = h.get("s"), p = h.get("p"); if (s && p && /^[a-z0-9]{15,30}$/.test(s) && /^sb_publishable_[\w-]+$/.test(p)) { con = { url: "https://" + s + ".supabase.co", key: p }; try { localStorage.setItem(BOX, JSON.stringify(con)); } catch (e) { /* 이번만 */ } history.replaceState(null, "", location.pathname); return; }
   for (const k of [BOX, "korice-phone.conn.v1"]) { try { const o = JSON.parse(localStorage.getItem(k) || "null"); if (o && (/^https:\/\/[a-z0-9]{15,30}\.supabase\.co$/.test(String(o.url).replace(/\/$/, "")) || (local && o.url)) && o.key && !/secret|service/i.test(o.key)) { con = { url: String(o.url).replace(/\/$/, ""), key: o.key }; return; } } catch (e) { /* 다음 */ } }
 }
-async function http(path, body, tk) { let r; try { r = await fetch(con.url + path, { method: "POST", referrerPolicy: "no-referrer", headers: { apikey: con.key, Authorization: "Bearer " + (tk || con.key), "Content-Type": "application/json" }, body: JSON.stringify(body) }); } catch (e) { return { st: 0, j: null }; } let j = null; try { j = await r.json(); } catch (e) { /* 빈 답 */ } return { st: r.status, j: j }; }
+async function http(path, body, tk, way) { let r; try { r = await fetch(con.url + path, { method: way || "POST", referrerPolicy: "no-referrer", headers: { apikey: con.key, Authorization: "Bearer " + (tk || con.key), "Content-Type": "application/json" }, body: JSON.stringify(body) }); } catch (e) { return { st: 0, j: null }; } let j = null; try { j = await r.json(); } catch (e) { /* 빈 답 */ } return { st: r.status, j: j }; }
 function setSes(j) { ses = { a: j.access_token, r: j.refresh_token, t: Date.now() + (j.expires_in || 3600) * 1000 }; try { sessionStorage.setItem(SES, JSON.stringify(ses)); } catch (e) { /* 이번만 */ } }
 async function rpc(p, again) {
   if (!ses) return { ok: false, why: "다시 로그인해 주세요." };
@@ -69,7 +69,17 @@ async function rpc(p, again) {
   return { ok: false, why: r.st === 0 ? "신호가 약해요. 다시 눌러 주세요." : r.st === 404 ? "서버에 식당앱이 아직 없어요." : r.st === 403 || (r.j && r.j.code === "42501") ? (/[가-힣]/.test(r.j && r.j.message || "") ? r.j.message + "." : "맡으신 지점이 아니에요.") : "서버가 답하지 못했어요. 잠시 뒤 다시 해 주세요." };
 }
 function logout() { ses = null; me = null; D = {}; find = ""; clearTimeout(timer); try { sessionStorage.removeItem(SES); sessionStorage.removeItem("korice-shopboss.book"); } catch (e) { /* */ } draw(); }
-async function login() { const id = $("id").value.trim(), pw = $("pw").value; if (busy) return; if (!id || !pw) { say(id ? "비밀번호를 적어 주세요." : "아이디를 적어 주세요.", 1); $(id ? "pw" : "id").focus(); return; } busy = true; const r = await http("/auth/v1/token?grant_type=password", { email: id + "@korice.invalid", password: "korice-pw:" + pw }); busy = false; if (r.st !== 200) { say(r.st === 0 ? "신호가 약해요. 다시 눌러 주세요." : "아이디나 비밀번호가 맞지 않아요.", 1); return; } setSes(r.j); await enter(); }
+//  아이디 → 서버 계정 (장부 · 업무폰의 srvEmail 과 글자까지 같은 규칙 — 바꾸면 셋 다): 영어는 소문자로, 한글이 섞이면 글자 번호로
+function srvEmail(id) { const s = String(id).trim().toLowerCase(); if (/^[a-z0-9._-]+$/.test(s)) return s + "@korice.invalid"; return "u" + Array.prototype.map.call(unescape(encodeURIComponent(s)), function (c) { return ("0" + c.charCodeAt(0).toString(16)).slice(-2); }).join("") + "@korice.invalid"; }
+//  비밀번호가 비어 있어도 물어봐요(장부 · 업무폰과 같게) · 예전 방식으로 만든 비밀번호는 한 번 더 물어보고 새 방식으로 바꿔 둬요(장부 srvPwToken · srvSignIn 과 같게)
+async function login() {
+  const id = $("id").value.trim(), pw = $("pw").value; if (busy) return; if (!id) { say("아이디를 적어 주세요.", 1); $("id").focus(); return; }
+  if (!pw && document.activeElement === $("id")) { $("pw").focus(); return; }   // 아이디 칸에서 Enter = 비밀번호 칸으로
+  busy = true; const ask = function (p) { return http("/auth/v1/token?grant_type=password", { email: srvEmail(id), password: p }); };
+  let r = await ask("korice-pw:" + pw), old = false; if (r.st === 400 && pw.length >= 6) { const o = await ask(pw); if (o.st === 200) { r = o; old = true; } else if (o.st !== 400) r = o; }
+  busy = false; if (r.st !== 200) { say(r.st === 0 ? "신호가 약해요. 다시 눌러 주세요." : r.st === 429 ? "여러 번 눌러서 서버가 잠깐 쉬고 있어요. 1분 뒤 다시 해 주세요." : "아이디나 비밀번호가 맞지 않아요.", 1); return; }
+  setSes(r.j); if (old) await http("/auth/v1/user", { password: "korice-pw:" + pw }, ses.a, "PUT"); await enter();
+}
 async function enter() { const r = await rpc({ act: "me" }); if (!r.ok) { say(r.why, 1); logout(); return; } me = r; const last = (function () { try { return sessionStorage.getItem("korice-shopboss.book"); } catch (e) { return null; } })(); book = me.books.some(function (b) { return b.book === last; }) ? last : (me.books.find(function (b) { return b.wait > 0; }) || me.books[0] || { book: "" }).book; await go("list"); }
 async function go(t) { tab = t; sel = 0; await reload(); }
 async function reload(quiet) {
