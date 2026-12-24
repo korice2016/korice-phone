@@ -67,7 +67,7 @@ function fieldShow(j) {
     return self.registration.showNotification(many ? FIELD_NAME[tag] + " " + list.length + "건" : it.t, {
       body: many ? list.slice().reverse().map(function (x) { return x.t; }).join("\n").slice(0, 300) : it.b,
       tag: tag, renotify: !quiet, silent: quiet, data: { items: list, field: 1, go: many && it.go === "photo" ? "ship" : it.go, slip: many ? "" : it.slip, row: many ? "" : it.row },
-      icon: "icon-192-mask-n1.png", badge: "icon-192-mask-n1.png"
+      icon: "icon-192-mask-n1.png", badge: "badge-96-n1.png"
     });
   });
 }
@@ -93,7 +93,7 @@ self.addEventListener("push", function (e) {
     return self.registration.showNotification(many ? "새 알림 " + list.length + "건" : title, {
       body: many ? list.slice().reverse().join(" · ").slice(0, 160) : body,
       tag: "korice-new", renotify: true, data: { titles: list },
-      icon: "icon-192-mask-n1.png", badge: "icon-192-mask-n1.png"
+      icon: "icon-192-mask-n1.png", badge: "badge-96-n1.png"
     });
   }));
 });
