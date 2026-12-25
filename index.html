@@ -75,6 +75,7 @@ textarea.input { padding: 10px 12px; min-height: 110px; resize: vertical; }
 .pill.ok { background: var(--ok-bg); color: var(--ok); } .pill.bad { background: var(--bad-bg); color: var(--bad); } .pill.warn { background: var(--warn-bg); color: var(--warn); }
 .empty { text-align: center; color: var(--muted); padding: 30px 10px; }
 .msg { min-height: 22px; font-size: 15px; margin: 6px 2px; } .msg.err { color: var(--bad); }
+.al-fail { margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: var(--bad-bg); color: var(--ink); font-size: 16px; line-height: 1.45; word-break: keep-all; overflow-wrap: anywhere; } .al-fail > b { color: var(--bad); } .al-fail ol { margin: 8px 0 0; padding-left: 22px; } .al-fail li + li { margin-top: 6px; } .al-raw { margin-top: 8px; font-size: 11px; line-height: 1.35; color: var(--muted); word-break: break-word; }
 nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: var(--card); border-top: 1px solid var(--line); display: flex; padding-bottom: env(safe-area-inset-bottom); }
 nav.tabs button { flex: 1; border: 0; background: none; min-height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 13px; color: var(--muted); font-weight: 600; position: relative; }
 nav.tabs button .ti { font-size: 22px; line-height: 1.1; }
@@ -1060,7 +1061,7 @@ try {
 <script>
 "use strict";
 //  (써니 12-12 22:26) 앱 판 번호 · 만든 날 — 업무폰 앱을 올릴 때마다 이 두 값만 고쳐요(로그인 화면 아래 · 제목 밑 두 곳이 같이 바뀌어요)
-const APP_VER = "20-25", APP_DATE = "2026-12-25";   // 안쪽 번호(새 판 알아보기용 — 모양 '20-03' 그대로 둘 것). 화면에는 verLabel = '20-01-D'
+const APP_VER = "20-26", APP_DATE = "2026-12-25";   // 안쪽 번호(새 판 알아보기용 — 모양 '20-03' 그대로 둘 것). 화면에는 verLabel = '20-01-D'
 //  (대표님 12-19 22:10 '뒷자리는 01로') 화면 판 이름 — 20-02 = 20-01-B · 20-03 = 20-01-C (안쪽 번호는 그대로 올라가요 · 장부 kbVerName 과 같은 규칙)
 function verLabel(v) { const m7 = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(v || "")); if (m7) { const rv = +m7[3]; return m7[1] + "-" + String(+m7[2]).padStart(2, "0") + "-" + (rv >= 1 && rv <= 26 ? String.fromCharCode(96 + rv) : rv); }   /* (대표님 12-20 밤) 2027 정식판 = APP_VER "2701-01-01"(숫자 모양 — 이미 나간 폰이 verNum 으로 읽어요) → 화면 "2701-01-a" */ const m = /^(\d{1,3})-(\d{1,3})$/.exec(String(v || "")); const n = m ? +m[1] * 1000 + +m[2] : 0; return n >= 20002 && n <= 20027 ? "20-01-" + String.fromCharCode(n <= 20003 ? 66 : 63 + n - 20000) : String(v || ""); }   // 20-02 · 20-03 = 20-01-B · 20-04 = 20-01-C · 20-05 = 20-01-D (대표님 22:13 한 번에)
 try { document.getElementById("topVer").textContent = verLabel(APP_VER) + " · " + APP_DATE.slice(5); } catch (_e) { /* 글자만 */ }
@@ -1966,7 +1967,7 @@ function openMe() {
   //  (20-04) 새 주문 알림 켜기 · 끄기 — 팀장 · 대표만
   if (pushCan()) { const seg0 = $("meOut").closest(".seg");
     if (seg0) { seg0.insertAdjacentHTML("beforebegin", '<button class="btn sec2 wide" type="button" id="mePush" style="margin-top:8px">🔔 알림</button>');
-      pushSubNow().then(function (sub) { const b = $("mePush"); if (!b) return; const on = !!sub && Notification.permission === "granted"; b.dataset.on = on ? "1" : ""; b.textContent = on ? "🔔 알림 (켜져 있어요)" : "🔔 알림 켜기"; });
+      pushSubNow().then(function (sub) { const b = $("mePush"); if (!b) return; const on = pushIsOn(sub); b.dataset.on = on ? "1" : ""; b.textContent = on ? "🔔 알림 (켜져 있어요)" : "🔔 알림 켜기"; });
       $("mePush").addEventListener("click", openAlarm);   // (20-22) 켜고 끄기 + 종류마다 소리 · 조용히 · 끔
     } }
   //  (장부 19-49 · 5번) 맨 아래에 내 앱 판 번호 — '몇 번 판이에요?'에 바로 답할 수 있게 + [새 판 확인]
@@ -1989,19 +1990,37 @@ async function alPut0(sub, o) {   // 서버의 이 폰 줄에 — 바뀐 줄이 
   if (!(Array.isArray(r) && r.length)) throw new Error("이 폰의 알림이 꺼져 있어요");
 }
 let alSeq = 0;
+//  (20-26 · 코2 팀장 피드백) 알림을 못 켠 까닭 — 창 안에 남겨요(다시 눌러 켜지거나 스스로 끄면 지움). 앱을 닫고 다시 열어도 보이게 이 폰에만 적어 둬요. 진짜 오류 글은 주소 · 열쇠를 빼고 짧게
+const AL_FAIL = "korice-phone.alarmfail.v1", AL_WAIT = 8000, AL_BOTH = "폰 설정 > 애플리케이션 > 코라이스 업무폰과 Chrome, 둘 다 > 알림";
+function alRaw(step, e) {
+  const t = String(e && (e.name || e.message) ? (e.name && e.name !== "Error" ? e.name + ": " : "") + (e.message || "") : e || "").replace(/[a-z]+:\/\/\S+/gi, "(주소)").replace(/[A-Za-z0-9_\-+\/=.]{24,}/g, "(긴 글)").replace(/\s+/g, " ").trim().slice(0, 140);
+  return step + (t ? " · " + t : "") + " · 허락 " + Notification.permission + " · 앱 " + verLabel(APP_VER) + " · " + hm(new Date());
+}
+function alFailSet(why, raw, noStep) { saveLocal(AL_FAIL, { why: why, raw: raw, no: noStep ? 1 : 0 }); }
+function alFailClear() { try { localStorage.removeItem(AL_FAIL); } catch (e) { /* 저장을 막은 폰 */ } }
+function alFailHtml(deny) {
+  const f = loadLocal(AL_FAIL, null) || {}; if (!f.why && !deny) return "";
+  return '<div class="al-fail" id="alFail" role="alert"><b>알림을 켜지 못했어요.</b><div>' + esc(deny ? "폰에서 알림이 막혀 있어요." : f.why) + "</div>" +
+    (f.no && !deny ? "" : "<ol><li>폰 설정 → 애플리케이션 → <b>Chrome → 알림 켜기</b><div class=\"small\">그 옆의 코라이스 업무폰도 같이, 둘 다 켜요</div></li><li>이 앱을 완전히 닫고 다시 열기</li><li>여기서 [알림 켜기] 다시 누르기</li></ol>") +
+    '<div class="al-raw">' + esc(f.raw || alRaw("막혀 있음")) + "</div></div>";
+}
+function alWait(p, ms) { return Promise.race([p, new Promise(function (r) { setTimeout(function () { r(undefined); }, ms); })]); }   // 폰이 아예 답을 안 하는 때가 있어요
+let alNth = 0;   // 창 여는 차례 — 마지막에 부른 것만 그려요
 async function openAlarm() {
   if (!me || !sess || !pushCan()) return;
-  const deny = Notification.permission === "denied", sub = await pushSubNow(), on = !!sub && Notification.permission === "granted", cur = alMine();
-  openSheet('<h2>알림</h2><div class="card"><div class="row"><b class="grow">새 주문 · 입금 문자</b><span class="small" id="alSt">' + (on ? "켜져 있어요" : "꺼져 있어요") + '</span></div>' +
+  const my = ++alNth, v0 = sheetVer, had = !!$("sheetBg");
+  const deny = Notification.permission === "denied", sub = await alWait(pushSubNow(), 4000), on = pushIsOn(sub), cur = alMine();
+  if (!me || !sess || my !== alNth || v0 !== sheetVer || (had && !$("sheetBg"))) return;   // 기다리는 사이 창을 닫았거나 다른 창이 떴으면 덮지 않아요
+  openSheet('<h2>알림</h2><div class="card"><div class="row"><b class="grow">새 주문 · 입금 문자</b><span class="small" id="alSt">' + (on ? "켜져 있어요" : sub === undefined && Notification.permission === "granted" ? "확인하지 못했어요" : "꺼져 있어요") + '</span></div>' +
     '<button class="btn ' + (on ? "ghost" : "ok") + ' wide" type="button" id="alMain" style="margin-top:8px">' + (on ? "알림 모두 끄기" : "알림 켜기") + "</button>" +
-    (deny ? '<div class="small" style="color:var(--bad);margin-top:6px">폰에서 알림이 막혀 있어요. 폰 설정 > 애플리케이션 > 코라이스 업무폰(없으면 크롬) > 알림을 켜고 다시 와 주세요.</div>' : "") + "</div>" +
+    (on ? "" : alFailHtml(deny)) + "</div>" +
     '<div class="card" id="alKinds"' + (on ? "" : ' style="opacity:.5"') + '><div class="small muted">배송 기사님이 누르면 울려요. 내가 직접 한 일은 안 울려요.</div>' + AL_ROWS.map(function (r) {
       return '<div style="margin-top:10px"><b>' + r[1] + '</b><div class="seg al-seg" role="group" aria-label="' + r[1] + ' 알림" style="margin-top:4px">' + AL_OPT.map(function (o) { return '<button class="chip" type="button" style="flex:1" data-alk="' + r[0] + '" data-alv="' + o[0] + '" aria-pressed="' + (cur[r[0]] === o[0]) + '"' + (on ? "" : " disabled") + ">" + o[1] + "</button>"; }).join("") + "</div></div>";
     }).join("") + '<div class="tiny muted" style="margin-top:8px">조용히 = 알림 줄만 남고 안 울려요 · 이 폰에만 적용돼요</div></div>' +
-    '<button class="btn sec2 wide" type="button" id="alTest"' + (on ? "" : " disabled") + '>시험으로 울려 보기</button><div class="small muted" id="alMsg" style="margin-top:6px">안 울리면 - 폰 옆 단추로 소리를 올리고(무음 · 방해 금지 풀기), 폰 설정 > 애플리케이션 > 코라이스 업무폰(없으면 크롬) > 알림이 켜져 있는지 봐 주세요.</div>' + sheetFoot("alX"));
+    '<button class="btn sec2 wide" type="button" id="alTest"' + (on ? "" : " disabled") + '>시험으로 울려 보기</button><div class="small muted" id="alMsg" style="margin-top:6px">안 울리면 - 폰 옆 단추로 소리를 올리고(무음 · 방해 금지 풀기), ' + AL_BOTH + '이 켜져 있는지 봐 주세요.</div>' + sheetFoot("alX"));
   if (on) alPut(sub, cur).catch(function () {});   // 화면에 보이는 값 = 서버 값(앱을 켤 때 못 올린 것이 있으면 지금)
   $("alX").addEventListener("click", closeSheet);
-  $("alMain").addEventListener("click", async function () { const b = this; b.disabled = true; const v = sheetVer; if (on) await pushOff(); else await pushOn(); if (v === sheetVer && b.isConnected) openAlarm2(); });
+  $("alMain").addEventListener("click", async function () { const b = this; b.disabled = true; const v = sheetVer; if (!on) { b.textContent = "켜는 중…"; pushOn(); return; } await alWait(pushOff(), AL_WAIT); if (v === sheetVer && b.isConnected) openAlarm2(); });
   $("alKinds").querySelectorAll("[data-alk]").forEach(function (b) { b.addEventListener("click", async function () {
     const k = b.dataset.alk, old = alMine(), want = Object.assign({}, old, {}); want[k] = b.dataset.alv; if (old[k] === want[k]) return;
     const paint = function (o) { $("alKinds") && $("alKinds").querySelectorAll("[data-alk]").forEach(function (x) { x.setAttribute("aria-pressed", String(o[x.dataset.alk] === x.dataset.alv)); }); };
@@ -2015,7 +2034,7 @@ async function openAlarm() {
     try {
       const s = await pushSubNow(); if (!s) throw new Error("이 폰의 알림이 꺼져 있어요");
       const r = await fetch(conn.url.replace(/\/+$/, "") + "/functions/v1/field-push", { method: "POST", headers: { apikey: conn.key, Authorization: "Bearer " + sess.access, "Content-Type": "application/json" }, body: JSON.stringify({ test: s.endpoint }) }), j = await r.json().catch(function () { return {}; });
-      if (m.isConnected) m.textContent = r.ok && j.n > 0 ? "보냈어요 - 5초 안에 울려야 해요. 배너는 떴는데 소리가 없으면 폰이 무음이에요. 배너도 없으면 폰 설정 > 애플리케이션 > 코라이스 업무폰(없으면 크롬) > 알림을 켜 주세요." : r.ok && j.of === 0 ? "조금 뒤 다시 눌러 주세요(5초에 한 번). 계속 안 되면 알림을 껐다가 다시 켜 주세요." : "보내지 못했어요 - 잠깐 뒤 다시 눌러 주세요.";
+      if (m.isConnected) m.textContent = r.ok && j.n > 0 ? "보냈어요 - 5초 안에 울려야 해요. 배너는 떴는데 소리가 없으면 폰이 무음이에요. 배너도 없으면 " + AL_BOTH + "을 켜 주세요." : r.ok && j.of === 0 ? "조금 뒤 다시 눌러 주세요(5초에 한 번). 계속 안 되면 알림을 껐다가 다시 켜 주세요." : "보내지 못했어요 - 잠깐 뒤 다시 눌러 주세요.";
     } catch (e) { if (m.isConnected) m.textContent = "보내지 못했어요 - 신호를 확인해 주세요."; }
     setTimeout(function () { if (b.isConnected) b.disabled = false; }, 5200);
   });
@@ -2481,7 +2500,8 @@ function stopItems(st) {
   st.slips.forEach(function (s) { (s.items || []).forEach(function (it) { if (!it || !String(it.name || "").trim()) return; const k = it.name + "|" + (it.spec || ""); m[k] = m[k] || { name: it.name, spec: it.spec, unit: it.unit, qty: 0 }; m[k].qty += num(it.qty); }); });
   return Object.keys(m).map(function (k) { return m[k]; }).filter(function (x) { return x.qty; });
 }
-const MEMO_KEYS = [["shipGate", "출입"], ["shipPlace", "놓는 곳"], ["shipRecv", "받는 분"], ["shipEtc", "특이"]];
+//  (20-26 · 코4 팀장 피드백) shipRecv = 결제방식(예전 이름 '받는 분') — 저장 자리는 그대로, 장부 SHIP_MEMO_KEYS 와 같이
+const MEMO_KEYS = [["shipGate", "출입"], ["shipPlace", "놓는 곳"], ["shipRecv", "결제방식"], ["shipEtc", "특이"]];
 // (18-089) "12-04(목)" — 날짜별 머리줄
 function dayLabel(d) { const m = String(d || "").match(/^(\d{4})-(\d{2})-(\d{2})$/); if (!m) return String(d || ""); return m[2] + "-" + m[3] + "(" + "일월화수목금토".charAt(new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getDay()) + ")"; }
 PAGES.ship = async function () {
@@ -4461,31 +4481,50 @@ const PUSH_PUB = "BO2TAYd4xig7LThIr92TmdWyc-gy29w_ObUlwPYXHyfZ2FnBzpjRZ02WowfsYp
 function pushCan() { return !!(canAll() && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window); }
 function pushKeyBytes() { const s = PUSH_PUB.replace(/-/g, "+").replace(/_/g, "/"), b = atob(s + "===".slice((s.length + 3) % 4)), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
 async function pushSubNow() { try { const reg = await navigator.serviceWorker.ready; return await reg.pushManager.getSubscription(); } catch (e) { return null; } }
+//  (20-26) 켜져 있나 = 폰이 허락 + 이 폰 알림 주소 있음 + 못 켠 까닭이 안 남아 있음(폰에는 주소가 생겼는데 서버에 못 적은 때를 "켜져 있어요"로 보이지 않게)
+function pushIsOn(sub) { return !!sub && Notification.permission === "granted" && !loadLocal(AL_FAIL, null); }
 async function pushSave(sub) {   // 이 폰 줄을 서버에 — 같은 주소가 이미 있으면 내 것으로 고쳐요(맡은 지점이 바뀌었을 때)
   const j = sub.toJSON(), row = { endpoint: j.endpoint, p256dh: j.keys && j.keys.p256dh, auth: j.keys && j.keys.auth, books: pPickBooks(), name: me.name, at: new Date().toISOString() };
   await api("/rest/v1/push_subs?on_conflict=endpoint", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: row });
 }
+//  (20-26) 켜기 — 안 되면 까닭이 알림 창에 남아요. 폰이 8초 동안 답이 없어도 안내를 띄우고 단추를 풀어 주되, 하던 일은 계속해서 늦게라도 켜지면 안내가 사라져요
+let pushTry = 0;
+function pushPaint(on) {   // 알림 창이 아직 떠 있으면 그 창을 다시 그리고, 닫았으면 아래 글로만
+  if ($("alMain")) openAlarm2(); else if (!on) toast("알림을 켜지 못했어요 - 내 이름 > 알림에서 까닭을 볼 수 있어요.");
+}
 async function pushOn() {
-  if (!pushCan()) { toast("이 폰 브라우저는 알림을 못 받아요(크롬으로 설치한 앱에서 켜 주세요)."); return false; }
-  const p = await Notification.requestPermission();
-  if (p !== "granted") { toast("알림을 허락하지 않았어요 - 폰 설정 > 앱 > 크롬 > 알림에서 켤 수 있어요."); return false; }
+  const my = ++pushTry, uid = sess && sess.uid; let step = "허락 묻기", over = false;
+  const same = function () { return my === pushTry && !!me && !!sess && sess.uid === uid; };   // 다시 눌렀거나 사람이 바뀌었으면 늦은 답은 버려요
+  const fail = function (why, e, noStep) { over = true; if (!same()) return false; alFailSet(why, alRaw(step, e), noStep); pushPaint(false); return false; };
+  const late = setTimeout(function () { if (!over && same()) { alFailSet("폰에서 답이 없어요.", alRaw(step, "8초 동안 답 없음")); pushPaint(false); } }, AL_WAIT);
   try {
-    const reg = await navigator.serviceWorker.ready;
-    let sub = await reg.pushManager.getSubscription();
+    if (!pushCan()) return fail("이 폰 브라우저는 알림을 못 받아요. 크롬으로 설치한 앱에서 켜 주세요.", "", true);
+    const p = await Notification.requestPermission();
+    if (p !== "granted") return fail(p === "denied" ? "폰에서 알림이 막혀 있어요." : "알림을 허락할지 묻는 창에서 [허용]을 누르지 않았어요.", "");
+    step = "앱 준비"; const reg = await navigator.serviceWorker.ready;
+    step = "알림 등록"; let sub = await reg.pushManager.getSubscription();
     if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pushKeyBytes() });
+    if (!same()) return false;
+    step = "서버 저장";
     try { await pushSave(sub); }
     catch (e) {   // 다른 아이디가 이 폰에서 켰던 주소 — 새 주소로 다시
-      if (e.status === 404 || e.code === "PGRST205" || e.code === "42P01") { toast("지금은 이 기능을 못 열어요. 대표님께 말씀해 주세요."); return false; }   /* (20-12 검수 마-3) 개발 말 → 직원용 막힘 글 */
+      if (e.status === 404 || e.code === "PGRST205" || e.code === "42P01") return fail("지금은 이 기능을 못 열어요. 대표님께 말씀해 주세요.", e, true);   /* (20-12 검수 마-3) 개발 말 → 직원용 막힘 글 */
+      if (!same()) return false;
+      if (e.offline) throw e;   // 신호가 없는 것 — 폰의 알림 주소는 그대로 두고 다시 누르게
       try { await sub.unsubscribe(); } catch (x) { /* 그대로 */ }
       sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pushKeyBytes() });
       await pushSave(sub);
     }
+    over = true; if (!same()) return false;
+    alFailClear(); pushPaint(true);
     try { await alPut(sub, alMine()); } catch (e) { /* 다음 로그인 때 */ }   // (20-22) 이 폰에서 골랐던 소리 · 조용히 · 끔
     toast("✓ 알림을 켰어요"); setTimeout(pushDot, 200);
     return true;
-  } catch (e) { toast("알림을 켜지 못했어요 - " + e.message); return false; }
+  } catch (e) { return fail(e && e.offline ? "서버에 연결하지 못했어요. 신호를 확인해 주세요." : step === "알림 등록" ? "Chrome이 알림을 켜 주지 않았어요." : "켜는 도중에 멈췄어요.", e); }
+  finally { over = true; clearTimeout(late); }
 }
 async function pushOff() {
+  pushTry++; alFailClear();   // 스스로 끈 것 — 안내 없음
   const sub = await pushSubNow();
   if (sub) {
     try { await api("/rest/v1/push_subs?endpoint=eq." + encodeURIComponent(sub.endpoint), { method: "DELETE", headers: { Prefer: "return=minimal" } }); } catch (e) { /* 서버가 다음에 끊긴 주소로 지워요 */ }
@@ -4496,12 +4535,12 @@ async function pushOff() {
 async function pushSync() {   // 로그인할 때 — 이미 켠 폰이면 맡은 지점 · 이름을 새로(조용히)
   if (!pushCan() || Notification.permission !== "granted") return;
   const sub = await pushSubNow();
-  if (sub) { try { await pushSave(sub); await alPut(sub, alMine()); } catch (e) { /* 다음 로그인 때(서버 55번 전이면 고른 값만 안 올라가요) */ } }
+  if (sub) { try { await pushSave(sub); alFailClear(); await alPut(sub, alMine()); } catch (e) { /* 다음 로그인 때(서버 55번 전이면 고른 값만 안 올라가요) */ } }
 }
 //  (12-23 대표님 결정 24) 새 주문 알림을 아직 안 켠 팀장 · 대표 폰에는 이름 ▾ 옆에 작은 점 — 켜면 없어져요. 알림을 못 받는 브라우저 · 배송 직원은 안 보임
 async function pushDot() {
   const el = $("topWho"); if (!el || !me) return;
-  let off = false; try { off = pushCan() && !PCW && !(Notification.permission === "granted" && await pushSubNow()); } catch (e) { off = false; }
+  let off = false; try { off = pushCan() && !PCW && !pushIsOn(await pushSubNow()); } catch (e) { off = false; }
   const d = el.querySelector(".pushdot"); if (off && !d && me) el.insertAdjacentHTML("beforeend", '<i class="pushdot" title="새 주문 알림이 꺼져 있어요" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#E67E22;margin-left:4px;vertical-align:middle"></i>'); else if (!off && d) d.remove();
 }
 function pushDropOnOut() {   // 로그아웃 — 서버 줄만 지워요(폰의 허락은 그대로 — 다음 사람이 켜면 그 사람 것으로)
