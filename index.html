@@ -1073,13 +1073,14 @@ html.yeon-pre { overflow: hidden; } html.yeon-pre body, html.yeon-up body { posi
 .lgw.yeon-l > .y-u.y-u { position: absolute; z-index: 0; margin: 0; pointer-events: none; }
 </style>
 <script id="yeonJs">
-//  이 폰에만 기억: korice-phone.yeon.v1 { on 보기, ev 1 = 켤 때마다(처음 값) · 0 = 하루 한 번, snd 소리(heavy · robot · movie · ""), vol 0 ~ 100, day 마지막으로 본(또는 첫 번을 지난) 날, seen, miss 끝까지 못 간 횟수, off 장부에서 모두 끔, now [지금 보기]로 다시 열림, ask [보기]를 눌러 둠(다음에 열거나 돌아올 때 꼭 한 번), hid 마지막으로 앱을 내린 때, last · lastAt 마지막에 어떻게 됐는지(설정 창에 보여 줘요) }
+//  이 폰에만 기억: korice-phone.yeon.v1 { on 보기, ev 1 = 켤 때마다(처음 값) · 0 = 하루 한 번, snd 소리(heavy · robot · movie · ""), vol 낮 크기 0 ~ 100(처음 값 20), vn 밤 크기(밤 10시 ~ 아침 7시, 처음 값 10), day 마지막으로 본(또는 첫 번을 지난) 날, seen, miss 끝까지 못 간 횟수, off 장부에서 모두 끔, now [지금 보기]로 다시 열림, ask [보기]를 눌러 둠(다음에 열거나 돌아올 때 꼭 한 번), hid 마지막으로 앱을 내린 때, last · lastAt 마지막에 어떻게 됐는지(설정 창에 보여 줘요) }
 //  test 칸은 시험장(138)만 써요: 1 느려도 끝까지 · 2 시각을 손으로(yeon.clock) · 3 재료 없음 · 4 재료 느림. skew = 시각을 그만큼 밀기(ms)
 //  움직임 · 시간 · 소리 크기 셈은 대표님이 고르신 시안(1225-앱여는화면-2안, 5초) 그대로예요. 여기 오류가 나도 앱은 그대로 켜져요.
 (function () {
   "use strict";
   const KEY = "korice-phone.yeon.v1", BOX = "korice-yeon-1", root = document.documentElement;
-  const rd = function () { let o = null; try { o = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { o = null; } o = o && typeof o === "object" ? o : {}; return Object.assign(o, { on: o.on === 0 ? 0 : 1, ev: o.ev === 0 ? 0 : 1, snd: /^(heavy|robot|movie|)$/.test(o.snd) && typeof o.snd === "string" ? o.snd : "heavy", vol: o.vol >= 0 && o.vol <= 100 && o.vol !== null && o.vol !== "" && isFinite(o.vol) ? Math.round(+o.vol) : 20 }); };
+  const pct = function (v, d) { return v >= 0 && v <= 100 && v !== null && v !== "" && isFinite(v) ? Math.round(+v) : d; };
+  const rd = function () { let o = null; try { o = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { o = null; } o = o && typeof o === "object" ? o : {}; return Object.assign(o, { on: o.on === 0 ? 0 : 1, ev: o.ev === 0 ? 0 : 1, snd: /^(heavy|robot|movie|)$/.test(o.snd) && typeof o.snd === "string" ? o.snd : "heavy", vol: pct(o.vol, 20), vn: pct(o.vn, 10) }); };
   const wr = function (p) { try { localStorage.setItem(KEY, JSON.stringify(Object.assign(rd(), p))); return true; } catch (e) { return false; } };
   //  (20-30 · 대표님 12-25 "안되네요") 앞 판은 폰이 켜지며 1초만 멈칫해도 그만두고 본 것으로 적었어요 — 그렇게 적힌 날은 한 번만 지워 줘요
   { const o = rd(); if (o.fix !== 30 && !o.test) wr(Object.assign({ fix: 30, miss: 0 }, /^끝까지|누름$/.test(o.last || "") ? {} : { day: "" })); }
@@ -1343,7 +1344,7 @@ function shake(t){let x=0,y=0;for(const p of PARTS){const d=t-T[p.n][0];if(d>0&&
   const begin = function () {   // 로고가 다 맞춰진 순간 한 번
     settle(); const now = document.querySelector("#main > .lgw .lg-box");
     if (mode === "login" ? now !== E1.box : !!now) { calm(); root.classList.remove("yeon-pre"); aim(); if (mode === "login") E1.lw = wet(); else root.classList.add("yeon-pre"); }   // 그 사이 화면이 바뀌었으면 다시
-    try { if (AC && AC.state === "running" && bufB && bufA && !night()) ring(bufB, AC.currentTime + .03); } catch (e) { /* 물소리 없이 */ }   // 물소리는 물이 차오를 때
+    try { if (AC && AC.state === "running" && bufB && bufA) ring(bufB, AC.currentTime + .03); } catch (e) { /* 물소리 없이 */ }   // 물소리는 물이 차오를 때
     if (mode === "login") { root.classList.add("yeon-lg"); E1.wh = white; E1.lgw.insertBefore(white, E1.bg.nextSibling); E1.box.style.transform = E1.lw.style.transform = "translateY(" + H + "px)"; if (E1.ck) E1.ck.style.opacity = 0; if (E1.ch) E1.ch.style.opacity = 0; SX = 16; }
     else { SX = 0; window.scrollTo(0, 0); document.body.style.transform = "translateY(" + (H + 20) + "px)"; root.classList.add("yeon-up"); }
   };
@@ -1400,8 +1401,9 @@ function shake(t){let x=0,y=0;for(const p of PARTS){const d=t-T[p.n][0];if(d>0&&
       const c = document.createElement("canvas"); c.width = 280; c.height = 158; const x = c.getContext("2d"); x.filter = "blur(1px)"; x.drawImage(i, 0, 0, 280, 158); const f = document.createElement("div"); f.style.cssText = "position:absolute;inset:0;will-change:opacity"; f.style.background = st(c.toDataURL("image/jpeg", .85)); fog = f; if (E1) { E1.bg.style.background = st(picUrl) + ", var(--bg)"; E1.bg.appendChild(f); } else bg.appendChild(f);
     }).catch(function () { picUrl = ""; });
     let snd = Promise.resolve();
-    if (S.snd && S.vol > 0 && !night()) {
-      VOL = Math.pow(S.vol / 100, 2); const C = window.AudioContext || window.webkitAudioContext;
+    const lv = night() ? S.vn : S.vol;   // (20-33 · 대표님 12-25) 밤에도 소리 — 밤 크기는 따로
+    if (S.snd && lv > 0) {
+      VOL = Math.pow(lv / 100, 2); const C = window.AudioContext || window.webkitAudioContext;
       try { if (C) { AC = new C(); AC.resume().catch(function () { /* 막힘 */ }); const ac = AC, get = function (n) { return pull(n + ".mp3", "arrayBuffer").then(function (b) { return ac.decodeAudioData(b); }); }; snd = Promise.all([get(S.snd), get("water")]).then(function (l) { bufA = l[0]; bufB = l[1]; }).catch(function () { bufA = bufB = null; }); } } catch (e) { AC = null; }
     }
     const nap = function (ms) { return new Promise(function (r) { setTimeout(r, Math.max(0, ms)); }); };
@@ -1421,7 +1423,7 @@ function shake(t){let x=0,y=0;for(const p of PARTS){const d=t-T[p.n][0];if(d>0&&
         await Promise.race([snd, nap(Math.max(120, 1000 - (performance.now() - born)))]); if (ended) return;
         gl = cv.getContext("webgl2", { antialias: true, alpha: true, premultipliedAlpha: true, powerPreference: "high-performance" }); if (!gl) { end("skip", "입체 그림을 못 그림"); return; } cv.addEventListener("webglcontextlost", function () { if (Y.on && !ph2) end("skip", "입체 그림이 끊김"); });
         size(); build(); pre(); draw(0); await calmed(); if (ended) return;
-        let lag = 0; if (AC && AC.state === "running" && bufA && !night()) { const at = AC.currentTime + .06; ring(bufA, at); lag = 60 + 1000 * Math.min(AC.outputLatency || 0, .25); Y.sound = VOL; } else if (AC) hush();
+        let lag = 0; if (AC && AC.state === "running" && bufA) { const at = AC.currentTime + .06; ring(bufA, at); lag = 60 + 1000 * Math.min(AC.outputLatency || 0, .25); Y.sound = VOL; } else if (AC) hush();
         t0 = performance.now() + lag; last = 0; vt = -lag / 1000; lag0 = vt; run = true; if (S.test === 2) wr({ day: TD, seen: 1 }); raf = requestAnimationFrame(tick); setTimeout(function () { setTimeout(function () { if (run && !last && S.test !== 2) end("skip", "화면이 안 그려짐"); }, 700); }, 2500);   // 하얀 채로 멈춰 있지 않게
       } catch (e) { Y.err = String(e && e.message || e); end("skip"); }
     };
@@ -1438,7 +1440,7 @@ function shake(t){let x=0,y=0;for(const p of PARTS){const d=t-T[p.n][0];if(d>0&&
 <script>
 "use strict";
 //  (써니 12-12 22:26) 앱 판 번호 · 만든 날 — 업무폰 앱을 올릴 때마다 이 두 값만 고쳐요(로그인 화면 아래 · 제목 밑 두 곳이 같이 바뀌어요)
-const APP_VER = "20-32", APP_DATE = "2026-12-25";   // 안쪽 번호(새 판 알아보기용 — 모양 '20-03' 그대로 둘 것). 화면에는 verLabel = '20-01-D'
+const APP_VER = "20-33", APP_DATE = "2026-12-25";   // 안쪽 번호(새 판 알아보기용 — 모양 '20-03' 그대로 둘 것). 화면에는 verLabel = '20-01-D'
 //  (대표님 12-19 22:10 '뒷자리는 01로') 화면 판 이름 — 20-02 = 20-01-B · 20-03 = 20-01-C (안쪽 번호는 그대로 올라가요 · 장부 kbVerName 과 같은 규칙)
 function verLabel(v) { const m7 = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(v || "")); if (m7) { const rv = +m7[3]; return m7[1] + "-" + String(+m7[2]).padStart(2, "0") + "-" + (rv >= 1 && rv <= 26 ? String.fromCharCode(96 + rv) : rv); }   /* (대표님 12-20 밤) 2027 정식판 = APP_VER "2701-01-01"(숫자 모양 — 이미 나간 폰이 verNum 으로 읽어요) → 화면 "2701-01-a" */ const m = /^(\d{1,3})-(\d{1,3})$/.exec(String(v || "")); const n = m ? +m[1] * 1000 + +m[2] : 0; return n >= 20002 && n <= 20039 ? "20-01-" + (n > 20027 ? "Z" + (n - 20026) : String.fromCharCode(n <= 20003 ? 66 : 63 + n - 20000)) : String(v || ""); }   // 20-02 · 20-03 = 20-01-B · 20-04 = 20-01-C · 20-05 = 20-01-D (대표님 22:13 한 번에) · 글자가 Z 에서 끝나서 20-28 = 20-01-Z2 · 20-29 = Z3
 try { document.getElementById("topVer").textContent = verLabel(APP_VER) + " · " + APP_DATE.slice(5); } catch (_e) { /* 글자만 */ }
@@ -2421,18 +2423,18 @@ async function openAlarm() {
 //  ─── (20-27 · 대표님 12-25) [여는 화면] 창 — 보기 · 소리 · 크기. 이 폰에만 기억해요 ───
 const YE_ON = [["2", "켤 때마다"], ["1", "하루 한 번"], ["0", "안 보기"]], YE_TOP = ["지금은 안 나와요.", "하루 첫 번 열 때만 나와요(하루는 새벽 1시에 바뀌어요). 아무 데나 누르면 바로 넘어가요.", "앱을 껐다 켤 때마다 나와요. 다른 앱을 잠깐 보고 돌아올 때는 안 나와요. 보기 싫으면 아무 데나 누르세요 - 바로 넘어가요."], YE_SND = [["heavy", "쇠"], ["robot", "로봇"], ["movie", "영화"], ["", "끄기"]];
 let yeAc = null, yeSrc = null, yeNth = 0;
-async function yeHear() {   // '쾅 - 징'만 2.6초 들려줘요
-  const o = yeon.get(), my = ++yeNth; if (yeSrc) { try { yeSrc.stop(); } catch (e) { /* 이미 끝남 */ } yeSrc = null; } if (!o.snd || !(o.vol > 0)) return;
+async function yeHear(lv) {   // '쾅 - 징'만 2.6초 들려줘요
+  const o = yeon.get(), my = ++yeNth; if (lv === undefined) lv = yeon.night() ? o.vn : o.vol; if (yeSrc) { try { yeSrc.stop(); } catch (e) { /* 이미 끝남 */ } yeSrc = null; } if (!o.snd || !(lv > 0)) return;
   const C = window.AudioContext || window.webkitAudioContext; if (!C) return; if (!yeAc) yeAc = new C(); yeAc.resume().catch(function () {});
   const b = await yeAc.decodeAudioData(await yeon.pull(o.snd + ".mp3", "arrayBuffer")); if (my !== yeNth || !$("yeVol") || yeAc.state !== "running") return;   // 막혀 있으면 안 냄(나중에 뒤늦게 나오지 않게)
-  const s = yeAc.createBufferSource(), g = yeAc.createGain(); s.buffer = b; g.gain.value = Math.pow(o.vol / 100, 2); s.connect(g).connect(yeAc.destination); s.start(yeAc.currentTime + .04, 4.33, 2.6); yeSrc = s;
+  const s = yeAc.createBufferSource(), g = yeAc.createGain(); s.buffer = b; g.gain.value = Math.pow(lv / 100, 2); s.connect(g).connect(yeAc.destination); s.start(yeAc.currentTime + .04, 4.33, 2.6); yeSrc = s;
 }
 function openYeon() {
   const o = yeon.get(), ov = o.on ? (o.ev ? 2 : 1) : 0, row = function (k, nm, l, v) { return '<div style="margin-top:12px"><b>' + nm + '</b><div class="seg" role="group" aria-label="' + nm + '" style="margin-top:4px">' + l.map(function (x) { return '<button class="chip" type="button" style="flex:1;min-height:48px" data-ye="' + k + '" data-v="' + x[0] + '" aria-pressed="' + (String(v) === x[0]) + '">' + x[1] + "</button>"; }).join("") + "</div></div>"; };
   openSheet('<h2>여는 화면</h2><div class="card">' + (o.off ? '<div class="small" style="margin-bottom:4px">지금은 회사 설정에서 모두 꺼 두었어요.</div>' : "") + '<div class="small muted" id="yeTop">' + YE_TOP[ov] + "</div>" + (o.off ? "" : '<button class="btn wide" type="button" id="yeGo" style="margin-top:10px">▶ 지금 보기</button>') + (o.last ? '<div class="small" id="yeLast" style="margin-top:8px">마지막: ' + esc(o.last) + " · " + esc(o.lastAt || "") + "</div>" : "") + row("on", "여는 화면", YE_ON, ov) + row("snd", "소리", YE_SND, o.snd) +
-    '<div style="margin-top:12px"><b>크기</b><div style="display:flex;align-items:center;gap:10px"><input id="yeVol" type="range" min="0" max="100" step="1" value="' + o.vol + '" aria-label="소리 크기" style="flex:1;min-width:0;height:48px;accent-color:var(--pri);touch-action:pan-y"><output id="yeNum" for="yeVol" style="width:44px;text-align:right;font-weight:800;font-variant-numeric:tabular-nums">' + o.vol + '</output></div></div>' +
-    '<div class="tiny muted" style="margin-top:6px">밤 10시부터 아침 7시까지는 소리 없이 나와요. 소리는 폰의 미디어 음량을 따라가요.</div><div class="small" id="yeMsg" role="status" style="min-height:1.5em;margin-top:6px"></div></div><button class="btn ghost wide" type="button" id="yeX" style="margin-top:8px">닫기</button>');
-  const say = function (t) { if ($("yeMsg")) $("yeMsg").textContent = t; }, keep = function (p, t) { say(yeon.set(p) ? t : "폰 저장 공간이 부족해서 기억하지 못했어요."); }, hear = function () { yeHear().catch(function () { say("소리를 받지 못했어요 - 신호를 확인해 주세요."); }); };
+    '<div style="margin-top:12px"><b>크기</b>' + [["yeVol", "yeNum", "낮", o.vol], ["yeVn", "yeNn", "밤", o.vn]].map(function (x) { return '<div style="display:flex;align-items:center;gap:10px"><span style="flex:none">' + x[2] + '</span><input id="' + x[0] + '" type="range" min="0" max="100" step="1" value="' + x[3] + '" aria-label="' + x[2] + ' 소리 크기" style="flex:1;min-width:0;height:48px;accent-color:var(--pri);touch-action:pan-y"><output id="' + x[1] + '" for="' + x[0] + '" style="width:44px;text-align:right;font-weight:800;font-variant-numeric:tabular-nums">' + x[3] + "</output></div>"; }).join("") + "</div>" +
+    '<div class="tiny muted" style="margin-top:6px">밤은 밤 10시부터 아침 7시까지예요. 소리는 폰의 미디어 음량을 따라가요.</div><div class="small" id="yeMsg" role="status" style="min-height:1.5em;margin-top:6px"></div></div><button class="btn ghost wide" type="button" id="yeX" style="margin-top:8px">닫기</button>');
+  const say = function (t) { if ($("yeMsg")) $("yeMsg").textContent = t; }, keep = function (p, t) { say(yeon.set(p) ? t : "폰 저장 공간이 부족해서 기억하지 못했어요."); }, hear = function (lv) { yeHear(lv).catch(function () { say("소리를 받지 못했어요 - 신호를 확인해 주세요."); }); };
   $("yeX").addEventListener("click", closeSheet);
   if ($("yeGo")) $("yeGo").addEventListener("click", async function () {   // (20-28) 재료부터 다 받아 두고 앱을 다시 열어요 — 하루 한 번을 안 따져요
     const b = $("yeGo"); b.disabled = true; say("그림과 소리를 받는 중이에요…");
@@ -2444,7 +2446,7 @@ function openYeon() {
     if (k === "on") { $("yeTop").textContent = YE_TOP[+v]; keep(v === "0" ? { on: 0, ask: 0 } : { on: 1, ev: v === "2" ? 1 : 0, day: "", miss: 0, ask: 1, askN: 0 }, v === "0" ? "이제 안 나와요." : "앱을 나갔다가 다시 열면 바로 한 번 나와요."); } else { keep({ snd: v }, v ? "" : "소리 없이 나와요."); hear(); }
     yeon.later(500);
   }); });
-  const vol = $("yeVol"); vol.addEventListener("input", function () { $("yeNum").textContent = vol.value; }); vol.addEventListener("change", function () { $("yeNum").textContent = vol.value; keep({ vol: +vol.value }, +vol.value ? "" : "소리 없이 나와요."); hear(); });
+  [["yeVol", "yeNum", "vol", "낮"], ["yeVn", "yeNn", "vn", "밤"]].forEach(function (x) { const r = $(x[0]); r.addEventListener("input", function () { $(x[1]).textContent = r.value; }); r.addEventListener("change", function () { const p = {}; p[x[2]] = +r.value; $(x[1]).textContent = r.value; keep(p, +r.value ? "" : x[3] + "에는 소리 없이 나와요."); hear(+r.value); }); });
 }
 function openAlarm2() { openAlarm().catch(function () { closeSheet(); }); }   // 켜고 끈 뒤 같은 창을 다시
 //  앱을 열어 둔 동안은 종류마다 다른 짧은 소리 — 앱이 닫혀 있을 때는 폰에 정해진 알림 소리 하나(웹 앱은 종류마다 소리를 못 골라요)
