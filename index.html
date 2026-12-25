@@ -1073,16 +1073,16 @@ html.yeon-pre { overflow: hidden; } html.yeon-pre body, html.yeon-up body { posi
 .lgw.yeon-l > .y-u.y-u { position: absolute; z-index: 0; margin: 0; pointer-events: none; }
 </style>
 <script id="yeonJs">
-//  이 폰에만 기억: korice-phone.yeon.v1 { on 보기, snd 소리(heavy · robot · movie · ""), vol 0 ~ 100, day 마지막으로 본(또는 첫 번을 지난) 날, seen, miss 끝까지 못 간 횟수, off 장부에서 모두 끔, now [지금 보기]로 다시 열림, last · lastAt 마지막에 어떻게 됐는지(설정 창에 보여 줘요) }
-//  test 칸은 시험장(138)만 써요: 1 느려도 끝까지 · 2 시각을 손으로(yeon.clock) · 3 재료 없음 · 4 재료 느림
+//  이 폰에만 기억: korice-phone.yeon.v1 { on 보기, snd 소리(heavy · robot · movie · ""), vol 0 ~ 100, day 마지막으로 본(또는 첫 번을 지난) 날, seen, miss 끝까지 못 간 횟수, off 장부에서 모두 끔, now [지금 보기]로 다시 열림, hid 마지막으로 앱을 내린 때, last · lastAt 마지막에 어떻게 됐는지(설정 창에 보여 줘요) }
+//  test 칸은 시험장(138)만 써요: 1 느려도 끝까지 · 2 시각을 손으로(yeon.clock) · 3 재료 없음 · 4 재료 느림. skew = 시각을 그만큼 밀기(ms)
 //  움직임 · 시간 · 소리 크기 셈은 대표님이 고르신 시안(1225-앱여는화면-2안, 5초) 그대로예요. 여기 오류가 나도 앱은 그대로 켜져요.
 (function () {
   "use strict";
   const KEY = "korice-phone.yeon.v1", BOX = "korice-yeon-1", root = document.documentElement;
   const rd = function () { let o = null; try { o = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { o = null; } o = o && typeof o === "object" ? o : {}; return Object.assign(o, { on: o.on === 0 ? 0 : 1, snd: /^(heavy|robot|movie|)$/.test(o.snd) && typeof o.snd === "string" ? o.snd : "heavy", vol: o.vol >= 0 && o.vol <= 100 && o.vol !== null && o.vol !== "" && isFinite(o.vol) ? Math.round(+o.vol) : 20 }); };
   const wr = function (p) { try { localStorage.setItem(KEY, JSON.stringify(Object.assign(rd(), p))); return true; } catch (e) { return false; } };
-  const kst = function () { return new Date(Date.now() + 9 * 3600000); }, day = function () { return kst().toISOString().slice(0, 10); }, night = function () { const h = kst().getUTCHours(); return h >= 22 || h < 7; };
-  const S = rd(), DIR = S.test === 3 ? "none/" : "open/", Y = window.yeon = { on: false, why: "", get: rd, set: wr, night: night };
+  const S0 = rd(), now = function () { return Date.now() + (S0.test && +S0.skew || 0); }, kst = function () { return new Date(now() + 9 * 3600000); }, day = function () { return new Date(now() + 8 * 3600000).toISOString().slice(0, 10); },   /* (20-29 · 대표님 12-25) 여는 화면의 하루는 새벽 1시에 바뀌어요 */ night = function () { const h = kst().getUTCHours(); return h >= 22 || h < 7; };
+  const S = S0, HOUR = 3600000, DIR = S.test === 3 ? "none/" : "open/", Y = window.yeon = { on: false, why: "", get: rd, set: wr, night: night };
   // ── 재료: 폰에 남겨 둔 것 먼저, 없으면 받아서 남겨 둬요(다음 날부터 바로)
   const pull = async function (n, how) {
     const u = new URL(/\//.test(n) ? n : DIR + n, location.href).href; let c = null; try { c = window.caches ? await caches.open(BOX) : null; } catch (e) { c = null; }
@@ -1090,32 +1090,61 @@ html.yeon-pre { overflow: hidden; } html.yeon-pre body, html.yeon-up body { posi
     if (!r) { r = await fetch(u); if (!r.ok || /text\/html/i.test(r.headers.get("content-type") || "")) throw new Error(n + " " + r.status); if (c) try { await c.put(u, r.clone()); } catch (e) { /* 폰 자리가 없으면 그때그때 */ } }
     return how ? r[how]() : null;
   };
-  const pic = function () { let v = ""; try { v = String((JSON.parse(localStorage.getItem("korice-phone.pref.v1") || "{}") || {}).img || ""); } catch (e) { v = ""; } return v === "off" ? "" : "img/" + (/^m(0[1-9]|1[0-2])$/.test(v) ? v : "m" + day().slice(5, 7)) + ".webp"; };
+  const pic = function () { let v = ""; try { v = String((JSON.parse(localStorage.getItem("korice-phone.pref.v1") || "{}") || {}).img || ""); } catch (e) { v = ""; } return v === "off" ? "" : "img/" + (/^m(0[1-9]|1[0-2])$/.test(v) ? v : "m" + kst().toISOString().slice(5, 7)) + ".webp"; };
   const names = function () { const o = rd(); return ["parts.json", "logo.webp", o.snd ? o.snd + ".mp3" : "", o.snd ? "water.mp3" : "", pic()].filter(Boolean); };
   const later = function (ms) { setTimeout(async function () { const o = rd(); if (!o.on || o.off) return; try { const c = await caches.open(BOX), p = pic(); for (const n of names()) await pull(n); for (const q of await c.keys()) if (/\/img\/m\d\d\.webp$/.test(q.url) && !(p && q.url.endsWith(p))) await c.delete(q); } catch (e) { /* 다음에 켤 때 */ } }, ms); };
-  Y.later = later; Y.pull = pull; Y.names = names;
+  Y.later = later; Y.pull = pull; Y.names = names; Y.day = day;
   const note = function (t) { wr({ last: t, lastAt: kst().toISOString().slice(5, 16).replace("-", "/").replace("T", " ") }); };   // (20-28 · 대표님 12-25 "안 나와요") 까닭을 이 폰에 한 줄 — 설정 창에서 보여요
   //  장부 환경설정 → 회사 공통 → 업무폰 '여는 화면'. 꺼져 있으면 기억해 두고, 보여 주는 중이면 바로 넘어가요
   Y.srv = function (st) { const off = !!(st && st.phone && st.phone.open && st.phone.open.on === false); if (off !== !!rd().off) wr({ off: off ? 1 : 0 }); if (off && Y.on && Y.stop) Y.stop(); };
+  const can = function (s, press) {   // 켤 때 · 뒤에 있다 돌아올 때 같이 보는 것
+    try { if (!press && matchMedia("(prefers-reduced-motion: reduce)").matches) return "움직임 줄이기"; } catch (e) { /* 그대로 */ }
+    if (document.hidden) return "안 보이는 창"; if (innerWidth > 700 || innerHeight < 480 || innerWidth > innerHeight) return "폰 세로 화면이 아님";
+    if (!window.WebGL2RenderingContext || !root.animate) return "입체 그림을 못 그림";
+    if (!press && s.miss >= 2) { wr({ miss: 1, day: day() }); return "지난번에 끝까지 못 감"; }   // 두 번 내리 못 끝냈으면 하루 쉬어요
+    return "";
+  };
+  // ── (20-29 · 대표님 12-25) 앱을 안 끄고 뒤에 둔 폰 — 다시 앞으로 나올 때 새 날의 첫 번이면 보여요. 앱은 다시 읽지 않아요
+  //  한 시간이 안 됐거나 · 알림을 눌렀거나 · 창이 떠 있거나 · 글을 쓰던 중이면 안 나오고, 본 것으로도 안 쳐요(그날 다음번에)
+  const busy = function () {
+    const b = document.body, a = document.activeElement; if (!b) return true; if (b.classList.contains("t73on")) return true;
+    if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a && a.isContentEditable) return true;
+    if ([].some.call(document.querySelectorAll("#sheetRoot > *, .sheet-bg, [role=dialog], [aria-modal=true]"), function (e) { return e.getClientRects().length > 0; })) return true;
+    const p = document.elementFromPoint(innerWidth / 2, innerHeight / 2); if (p && p !== b && p !== root && !p.closest("#topBar, #main, #tabs")) return true;   // 이름을 모르는 창이 덮고 있어도
+    return [].some.call(document.querySelectorAll("#main input, #main textarea"), function (e) { return e.id !== "lId" && !/^(checkbox|radio|button|submit|range|hidden|date|time|month)$/.test(e.type) && e.value !== e.defaultValue && e.value !== "" && e.getClientRects().length > 0; });
+  };
+  Y.busy = busy;
+  let hideAt = 0, backN = 0, touched = false, bellAt = 0;   // 알림 신호는 앱이 앞으로 나오기 전에 먼저 올 수도 있어서 때를 적어 둬요
+  const back = async function () {
+    const my = ++backN, s = rd(); if (!s.on || s.off || s.day === day() || Y.on) return; touched = false;
+    const got = await Promise.race([Promise.all([pull("parts.json"), pull("logo.webp"), new Promise(function (y) { setTimeout(y, 350); })]).then(function () { return true; }, function () { return false; }), new Promise(function (y) { setTimeout(function () { y(false); }, 900); })]);   // 알림을 눌러 돌아온 것이면 이 사이에 앱이 알려 줘요
+    if (my !== backN || document.hidden || touched || Date.now() - bellAt < 5000 || Y.on) return; if (!got) { later(0); return; }
+    const w = busy() ? "하던 일이 있어서 다음에" : can(s, false); if (w) { note(w); return; }
+    play(true);
+  };
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) { hideAt = now(); backN++; wr({ hid: hideAt }); return; }
+    const h = hideAt; hideAt = 0; if (h && now() - h >= HOUR) back().catch(function () { /* 다음번에 */ });
+  });
+  ["pointerdown", "keydown"].forEach(function (n) { document.addEventListener(n, function () { touched = true; }, { capture: true, passive: true }); });
+  try { navigator.serviceWorker.addEventListener("message", function (e) { if (e.data && e.data.go) { bellAt = Date.now(); if (Y.on && Y.bell) Y.bell(); } }); } catch (e) { /* 알림을 못 받는 폰 */ }
   // ── 오늘 보여 줄까
   const why = function () {
     if (!S.on) return "안 보기"; if (S.off) return "장부에서 모두 끔";
     const press = S.now === 1; if (press) wr({ now: 0 });   // [지금 보기]로 연 것은 하루 한 번 · 움직임 줄이기를 안 따져요(직접 고른 것이라)
     if (!press) {
     if (/[?&]v=/.test(location.search)) return "새 판으로 다시 열림";
-    try { const n = performance.getEntriesByType("navigation")[0]; if (n && n.type !== "navigate") return "다시 읽음"; } catch (e) { /* 그대로 */ }
+    try { const n = performance.getEntriesByType("navigation")[0]; if (n && n.type !== "navigate" && !(S.hid && now() - S.hid >= HOUR)) return "다시 읽음"; } catch (e) { /* 그대로 */ }
     if (S.day === day()) return "오늘 이미 봄";
-    if (/[?&]go=/.test(location.search)) { wr({ day: day() }); return "알림으로 열림"; }   // 첫 번을 알림으로 열었으면 오늘은 안 나와요
-    try { if (matchMedia("(prefers-reduced-motion: reduce)").matches) return "움직임 줄이기"; } catch (e) { /* 그대로 */ }
+    if (/[?&]go=/.test(location.search)) return "알림으로 열림";   // (20-29) 본 것으로 안 쳐요 — 그날 아이콘으로 처음 열 때 나와요
     }
-    if (document.hidden) return "안 보이는 창"; if (innerWidth > 700 || innerHeight < 480 || innerWidth > innerHeight) return "폰 세로 화면이 아님";
-    if (!window.WebGL2RenderingContext || !root.animate) return "입체 그림을 못 그림";
-    if (!press && S.miss >= 2) { wr({ miss: 1, day: day() }); return "지난번에 끝까지 못 감"; }   // 두 번 내리 못 끝냈으면 하루 쉬어요
-    return "";
+    return can(S, press);
   };
   try { Y.why = why(); } catch (e) { Y.why = "오류"; }
   if (Y.why && !/^(오늘 이미 봄|다시 읽음)$/.test(Y.why)) note(Y.why);
-  if (Y.why) { window.addEventListener("load", function () { later(6000); }); return; }
+  if (Y.why) window.addEventListener("load", function () { later(6000); }); else play(false);
+  function play(again) {
+  const S = rd(), TD = day(), SY = again ? window.scrollY : 0, mn = document.getElementById("main"); let mt = null; Y.how = Y.err = Y.no = ""; Y.late = 0;   // SY = 보던 자리(돌아온 앱만)
 
   // ── 화면 만들기: yeon(흰 바탕 · 그림 · 로고) · yeonW(물) · yeonG(누름 받기). body 바깥에 두어 앱 화면은 하나도 안 건드려요
   const mk = function (t, id, c, p) { const e = document.createElement(t); if (id) e.id = id; if (c) e.className = c; (p || root).appendChild(e); return e; };
@@ -1253,8 +1282,8 @@ function shake(t){let x=0,y=0;for(const p of PARTS){const d=t-T[p.n][0];if(d>0&&
     if (ended) return; ended = true; run = false; Y.on = false; Y.how = how; cancelAnimationFrame(raf);
     try { hush(); } catch (e) { /* 그대로 */ }
     try { clearTimeout(tm1); clearTimeout(tm2); if (how !== "skip" && !mode && t0) aim(); if (mode === "login" && how !== "skip") rest(); else calm(); } catch (e) { try { calm(); } catch (e2) { /* 그대로 */ } }
-    const o = { miss: 0 }; if (t0 || S.seen) o.day = day(); if (t0) o.seen = 1; if (how === "tap" && !document.hidden) o.day = day(); if (how === "skip" && t0) o.day = day(); wr(o); Y.no = no || Y.err || ""; note(how === "ok" ? "끝까지 나왔어요" : how === "tap" ? "나오다가 넘어갔어요 - " + (no || "누름") : "나오다가 그만뒀어요 - " + (Y.no || "모름"));
-    root.classList.remove("yeon-pre", "yeon-up", "yeon-lg"); document.body.style.transform = ""; try { glDrop(); } catch (e) { /* 그대로 */ }
+    const saw = t0 && (last || S.test === 2), o = {}; if (how === "bell" || (how === "skip" && !saw)) o.day = S.day || ""; else { o.miss = 0; if (saw || !document.hidden) o.day = TD; if (saw) o.seen = 1; } if (how === "bell") o.miss = S.miss || 0; wr(o); /* 한 장면도 못 보여 줬으면 본 것으로 안 치고, 못 끝낸 횟수만 남겨요 */ Y.no = no || Y.err || ""; note(how === "ok" ? "끝까지 나왔어요" : how === "bell" ? "알림을 눌러서 다음에" : how === "tap" ? "나오다가 넘어갔어요 - " + (no || "누름") : "나오다가 그만뒀어요 - " + (Y.no || "모름"));
+    root.classList.remove("yeon-pre", "yeon-up", "yeon-lg"); document.body.style.transform = ""; if (mt !== null) { mn.style.marginTop = mt; window.scrollTo(0, SY); } try { glDrop(); } catch (e) { /* 그대로 */ }
     [ph, wt].forEach(function (e) { if (e) e.remove(); }); if (wt) wt.width = wt.height = 1;
     setTimeout(function () { if (guard) guard.remove(); }, how === "tap" ? 380 : 0);   // 넘기려고 누른 것이 밑의 단추까지 눌리지 않게
     ["visibilitychange"].forEach(function (n) { document.removeEventListener(n, hid); }); removeEventListener("pagehide", bye); removeEventListener("keydown", kd, true); removeEventListener("resize", rs);
@@ -1263,12 +1292,14 @@ function shake(t){let x=0,y=0;for(const p of PARTS){const d=t-T[p.n][0];if(d>0&&
   };
   const hid = function () { if (document.hidden) end("tap", "앱이 내려감"); }, bye = function () { wr({ miss: 0 }); }, kd = function (e) { if (!Y.on) return; e.preventDefault(); e.stopPropagation(); if (!e.repeat) end("tap"); };
   const rs = function () { if (Y.on && t0 && Math.abs(innerWidth - W) > 40) end("tap"); };   // 폰을 돌리면 넘어가요
+  Y.bell = function () { end("bell"); };
   Y.stop = function () { end("skip", "장부에서 모두 끔"); };
   // ── 합쳐진 뒤 자리 잡기: 로그인 화면이면 상자가, 이미 로그인했으면 첫 화면 전체가 떠올라요
   const aim = function () {
     const lgw = document.querySelector("#main > .lgw"), box = lgw && lgw.querySelector(".lg-box");
     if (!box || !lgw.querySelector(".lg-bg") || !document.body.classList.contains("sk-login") || document.getElementById("sheetBg")) { mode = "app"; return; }
     mode = "login"; if (!W) { W = innerWidth; H = innerHeight; L = Math.min(W * .375, H * .22); cyp = H * .36; }
+    lgw.querySelectorAll(":scope > .y-l").forEach(function (e) { e.remove(); });   // 앞서 본 로고가 남아 있으면(켜 둔 앱)
     lgw.classList.add("yeon-l"); const pad = parseFloat(getComputedStyle(lgw).paddingTop) || 16, sat = Math.max(0, pad - 16), bh = box.offsetHeight;
     const base = Math.max(112 + sat, Math.min(H * .333, H - bh - 38 - 12)), tc = 36 + sat, r2 = Math.min(L * .8, (base + 28 - tc) / 2), y2 = Math.max(base + 6 - r2 * 1.02, r2 + tc), top = Math.round(base + 38);
     box.style.marginTop = (top - pad) + "px"; const pg = lgw.querySelector(".lg-bg"), ch = lgw.querySelector(".lg-cheer"); if (ch && top + bh + 64 > H) ch.style.display = "none";
@@ -1290,7 +1321,7 @@ function shake(t){let x=0,y=0;for(const p of PARTS){const d=t-T[p.n][0];if(d>0&&
   const pre = function () {
     aim(); white.style.opacity = .996;
     if (mode === "login") { if (fog) E1.bg.appendChild(fog); E1.lw = wet(); E1.lw.style.willChange = E1.box.style.willChange = E1.bg.style.willChange = "transform"; }
-    else root.classList.add("yeon-pre");
+    else { if (SY > 0 && mn) { mt = mn.style.marginTop; mn.style.marginTop = -SY + "px"; } root.classList.add("yeon-pre"); }   // 보던 자리 그대로 떠오르게
   };
   const begin = function () {   // 로고가 다 맞춰진 순간 한 번
     settle(); const now = document.querySelector("#main > .lgw .lg-box");
@@ -1352,7 +1383,7 @@ function shake(t){let x=0,y=0;for(const p of PARTS){const d=t-T[p.n][0];if(d>0&&
       try { if (C) { AC = new C(); AC.resume().catch(function () { /* 막힘 */ }); const ac = AC, get = function (n) { return pull(n + ".mp3", "arrayBuffer").then(function (b) { return ac.decodeAudioData(b); }); }; snd = Promise.all([get(S.snd), get("water")]).then(function (l) { bufA = l[0]; bufB = l[1]; }).catch(function () { bufA = bufB = null; }); } } catch (e) { AC = null; }
     }
     const nap = function (ms) { return new Promise(function (r) { setTimeout(r, Math.max(0, ms)); }); };
-    document.addEventListener("DOMContentLoaded", async function () {   // 앱이 켜질 준비를 마친 뒤에 시작 — 앱은 뒤에서 평소처럼 켜져요
+    const start = async function () {   // 앱이 켜질 준비를 마친 뒤에 시작 — 앱은 뒤에서 평소처럼 켜져요
       try {
         const now = performance.now(), left = Math.max(1000 - (now - born), 500);
         const ok = now - born > 4000 ? false : await Promise.race([need, nap(left).then(function () { return false; })]); if (ended) return; if (!ok) { Y.late = 1; end("skip", now - born > 4000 ? "앱이 늦게 켜짐" : "그림을 아직 못 받음"); return; }
@@ -1360,11 +1391,13 @@ function shake(t){let x=0,y=0;for(const p of PARTS){const d=t-T[p.n][0];if(d>0&&
         gl = cv.getContext("webgl2", { antialias: true, alpha: true, premultipliedAlpha: true, powerPreference: "high-performance", failIfMajorPerformanceCaveat: !S.test }); if (!gl) { end("skip", "입체 그림을 못 그림"); return; } cv.addEventListener("webglcontextlost", function () { if (Y.on && !ph2) end("skip", "입체 그림이 끊김"); });
         size(); build(); pre(); draw(0); await new Promise(requestAnimationFrame); if (ended) return;
         let lag = 0; if (AC && AC.state === "running" && bufA && !night()) { const at = AC.currentTime + .06; ring(bufA, at); lag = 60 + 1000 * Math.min(AC.outputLatency || 0, .25); Y.sound = VOL; } else if (AC) hush();
-        t0 = performance.now() + lag; last = 0; run = true; wr({ day: day(), seen: 1 }); raf = requestAnimationFrame(tick);
+        t0 = performance.now() + lag; last = 0; run = true; wr({ day: TD, seen: 1 }); raf = requestAnimationFrame(tick); setTimeout(function () { if (run && !last && S.test !== 2) end("skip", "화면이 안 그려짐"); }, 2000);   // 하얀 채로 멈춰 있지 않게
       } catch (e) { Y.err = String(e && e.message || e); end("skip"); }
-    });
+    };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
     tm1 = setTimeout(function () { if (Y.on && !t0) end("skip", "6초 안에 시작 못 함"); }, 6000); tm2 = setTimeout(function () { if (Y.on && S.test !== 2) end("skip", "20초 넘음"); }, 20000);   // 어떤 일이 있어도 앱을 가리고 있지 않게
   } catch (e) { Y.err = String(e && e.message || e); try { end("skip"); } catch (e2) { ["yeon", "yeonW", "yeonG"].forEach(function (i) { const x = document.getElementById(i); if (x) x.remove(); }); root.classList.remove("yeon-up", "yeon-lg"); Y.on = false; } }
+  }
 })();
 </script>
 <header class="top" id="topBar"><div class="tb-l"><h1 id="topTitle">코라이스 업무폰</h1><span id="topVer" aria-hidden="true"></span></div><div class="tb-c"><span class="who" id="topWho"></span><span id="skChip"></span></div><div class="tb-r"><button type="button" class="tb-po hidden" id="topPo">전화주문입력</button></div><div class="hud-ttl" id="hudTtl"></div><button type="button" class="fbbtn hidden" id="fbBtn">💬 피드백</button></header>
@@ -1374,7 +1407,7 @@ function shake(t){let x=0,y=0;for(const p of PARTS){const d=t-T[p.n][0];if(d>0&&
 <script>
 "use strict";
 //  (써니 12-12 22:26) 앱 판 번호 · 만든 날 — 업무폰 앱을 올릴 때마다 이 두 값만 고쳐요(로그인 화면 아래 · 제목 밑 두 곳이 같이 바뀌어요)
-const APP_VER = "20-28", APP_DATE = "2026-12-25";   // 안쪽 번호(새 판 알아보기용 — 모양 '20-03' 그대로 둘 것). 화면에는 verLabel = '20-01-D'
+const APP_VER = "20-29", APP_DATE = "2026-12-25";   // 안쪽 번호(새 판 알아보기용 — 모양 '20-03' 그대로 둘 것). 화면에는 verLabel = '20-01-D'
 //  (대표님 12-19 22:10 '뒷자리는 01로') 화면 판 이름 — 20-02 = 20-01-B · 20-03 = 20-01-C (안쪽 번호는 그대로 올라가요 · 장부 kbVerName 과 같은 규칙)
 function verLabel(v) { const m7 = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(v || "")); if (m7) { const rv = +m7[3]; return m7[1] + "-" + String(+m7[2]).padStart(2, "0") + "-" + (rv >= 1 && rv <= 26 ? String.fromCharCode(96 + rv) : rv); }   /* (대표님 12-20 밤) 2027 정식판 = APP_VER "2701-01-01"(숫자 모양 — 이미 나간 폰이 verNum 으로 읽어요) → 화면 "2701-01-a" */ const m = /^(\d{1,3})-(\d{1,3})$/.exec(String(v || "")); const n = m ? +m[1] * 1000 + +m[2] : 0; return n >= 20002 && n <= 20039 ? "20-01-" + (n > 20027 ? "Z" + (n - 20026) : String.fromCharCode(n <= 20003 ? 66 : 63 + n - 20000)) : String(v || ""); }   // 20-02 · 20-03 = 20-01-B · 20-04 = 20-01-C · 20-05 = 20-01-D (대표님 22:13 한 번에) · 글자가 Z 에서 끝나서 20-28 = 20-01-Z2 · 20-29 = Z3
 try { document.getElementById("topVer").textContent = verLabel(APP_VER) + " · " + APP_DATE.slice(5); } catch (_e) { /* 글자만 */ }
@@ -2364,7 +2397,7 @@ async function yeHear() {   // '쾅 - 징'만 2.6초 들려줘요
 }
 function openYeon() {
   const o = yeon.get(), row = function (k, nm, l, v) { return '<div style="margin-top:12px"><b>' + nm + '</b><div class="seg" role="group" aria-label="' + nm + '" style="margin-top:4px">' + l.map(function (x) { return '<button class="chip" type="button" style="flex:1;min-height:48px" data-ye="' + k + '" data-v="' + x[0] + '" aria-pressed="' + (String(v) === x[0]) + '">' + x[1] + "</button>"; }).join("") + "</div></div>"; };
-  openSheet('<h2>여는 화면</h2><div class="card">' + (o.off ? '<div class="small" style="margin-bottom:4px">지금은 회사 설정에서 모두 꺼 두었어요.</div>' : "") + '<div class="small muted">앱을 하루 첫 번 열 때만 나와요. 아무 데나 누르면 바로 넘어가요.</div>' + (o.off ? "" : '<button class="btn wide" type="button" id="yeGo" style="margin-top:10px">▶ 지금 보기</button>') + (o.last ? '<div class="small" id="yeLast" style="margin-top:8px">마지막: ' + esc(o.last) + " · " + esc(o.lastAt || "") + "</div>" : "") + row("on", "여는 화면", YE_ON, o.on) + row("snd", "소리", YE_SND, o.snd) +
+  openSheet('<h2>여는 화면</h2><div class="card">' + (o.off ? '<div class="small" style="margin-bottom:4px">지금은 회사 설정에서 모두 꺼 두었어요.</div>' : "") + '<div class="small muted">하루 첫 번 열 때만 나와요(하루는 새벽 1시에 바뀌어요). 아무 데나 누르면 바로 넘어가요.</div>' + (o.off ? "" : '<button class="btn wide" type="button" id="yeGo" style="margin-top:10px">▶ 지금 보기</button>') + (o.last ? '<div class="small" id="yeLast" style="margin-top:8px">마지막: ' + esc(o.last) + " · " + esc(o.lastAt || "") + "</div>" : "") + row("on", "여는 화면", YE_ON, o.on) + row("snd", "소리", YE_SND, o.snd) +
     '<div style="margin-top:12px"><b>크기</b><div style="display:flex;align-items:center;gap:10px"><input id="yeVol" type="range" min="0" max="100" step="1" value="' + o.vol + '" aria-label="소리 크기" style="flex:1;min-width:0;height:48px;accent-color:var(--pri);touch-action:pan-y"><output id="yeNum" for="yeVol" style="width:44px;text-align:right;font-weight:800;font-variant-numeric:tabular-nums">' + o.vol + '</output></div></div>' +
     '<div class="tiny muted" style="margin-top:6px">밤 10시부터 아침 7시까지는 소리 없이 나와요. 소리는 폰의 미디어 음량을 따라가요.</div><div class="small" id="yeMsg" role="status" style="min-height:1.5em;margin-top:6px"></div></div><button class="btn ghost wide" type="button" id="yeX" style="margin-top:8px">닫기</button>');
   const say = function (t) { if ($("yeMsg")) $("yeMsg").textContent = t; }, keep = function (p, t) { say(yeon.set(p) ? t : "폰 저장 공간이 부족해서 기억하지 못했어요."); }, hear = function () { yeHear().catch(function () { say("소리를 받지 못했어요 - 신호를 확인해 주세요."); }); };
