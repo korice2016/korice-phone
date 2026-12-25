@@ -1054,6 +1054,313 @@ try {
 </script>
 </head>
 <body>
+<!-- (20-27) 여는 화면 — 로고 조각이 날아와 맞춰지고 로그인(첫 화면)이 물 위로 떠올라요. 하루 첫 번만 · 못 하면 조용히 건너뜀. 재료는 open 폴더 -->
+<style id="yeonCss">
+#yeon, #yeonW, #yeonG { position: fixed; inset: 0; z-index: 2147482000; overflow: hidden; pointer-events: none; }
+#yeonW { z-index: 2147482001; width: 100%; height: 100%; } #yeonG { z-index: 2147482002; pointer-events: auto; touch-action: manipulation; }
+#yeon .y-w, .lgw > .y-w.y-w { position: fixed; inset: 0; z-index: 0; background: radial-gradient(110% 65% at 50% 38%, #fff 0, #fff 45%, #f3f6fa 78%, #e6ecf4 100%); pointer-events: none; }
+#yeon .y-b { position: absolute; inset: 0; transform-origin: 50% 0; opacity: 0; }
+#yeon canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#yeon .y-l { position: absolute; opacity: 0; max-width: none; }
+#yeon .y-n { position: absolute; left: 0; right: 0; text-align: center; color: #1c2f5e; font-weight: 800; font-size: 26px; line-height: 1.45; letter-spacing: .34em; text-indent: .34em; opacity: 0; transform: translateY(8px); transition: opacity .35s, transform .35s; }
+#yeon .y-t { position: absolute; left: 0; right: 0; bottom: calc(30px + env(safe-area-inset-bottom)); text-align: center; font-size: 14px; color: #5d6b82; transition: opacity .2s; }
+html.yeon-up, html.yeon-lg { overflow: hidden; } html.yeon-up #yeon { z-index: 0; }
+html.yeon-pre { overflow: hidden; } html.yeon-pre body, html.yeon-up body { position: relative; z-index: 1; height: 100vh; height: 100dvh; min-height: 0; box-sizing: border-box; overflow: hidden; will-change: transform; }
+:root:root:root .lgw.yeon-l { justify-content: flex-start; } :root:root:root .lgw.yeon-l .lg-clock { position: absolute; z-index: 2; left: 16px; top: calc(10px + env(safe-area-inset-top)); display: flex; align-items: baseline; gap: 8px; margin: 0; padding: 0; background: none !important; box-shadow: none; color: #fff !important; text-shadow: 0 1px 4px rgba(0,0,0,.55); }
+:root:root:root .lgw.yeon-l .lg-clock b, :root:root:root .lgw.yeon-l .lg-clock span { display: inline; font-size: 15px; line-height: 1.35; font-weight: 700; color: #fff; }
+:root:root:root .lgw.yeon-l .lg-brand { display: none; }
+.lgw.yeon-l > .y-l.y-l { position: absolute; z-index: 1; max-width: none; pointer-events: none; }
+.lgw.yeon-l > .y-u.y-u { position: absolute; z-index: 0; margin: 0; pointer-events: none; }
+</style>
+<script id="yeonJs">
+//  이 폰에만 기억: korice-phone.yeon.v1 { on 보기, snd 소리(heavy · robot · movie · ""), vol 0 ~ 100, day 마지막으로 본(또는 첫 번을 지난) 날, seen, miss 끝까지 못 간 횟수, off 장부에서 모두 끔 }
+//  test 칸은 시험장(138)만 써요: 1 느려도 끝까지 · 2 시각을 손으로(yeon.clock) · 3 재료 없음 · 4 재료 느림
+//  움직임 · 시간 · 소리 크기 셈은 대표님이 고르신 시안(1225-앱여는화면-2안, 5초) 그대로예요. 여기 오류가 나도 앱은 그대로 켜져요.
+(function () {
+  "use strict";
+  const KEY = "korice-phone.yeon.v1", BOX = "korice-yeon-1", root = document.documentElement;
+  const rd = function () { let o = null; try { o = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { o = null; } o = o && typeof o === "object" ? o : {}; return Object.assign(o, { on: o.on === 0 ? 0 : 1, snd: /^(heavy|robot|movie|)$/.test(o.snd) && typeof o.snd === "string" ? o.snd : "heavy", vol: o.vol >= 0 && o.vol <= 100 && o.vol !== null && o.vol !== "" && isFinite(o.vol) ? Math.round(+o.vol) : 20 }); };
+  const wr = function (p) { try { localStorage.setItem(KEY, JSON.stringify(Object.assign(rd(), p))); return true; } catch (e) { return false; } };
+  const kst = function () { return new Date(Date.now() + 9 * 3600000); }, day = function () { return kst().toISOString().slice(0, 10); }, night = function () { const h = kst().getUTCHours(); return h >= 22 || h < 7; };
+  const S = rd(), DIR = S.test === 3 ? "none/" : "open/", Y = window.yeon = { on: false, why: "", get: rd, set: wr, night: night };
+  // ── 재료: 폰에 남겨 둔 것 먼저, 없으면 받아서 남겨 둬요(다음 날부터 바로)
+  const pull = async function (n, how) {
+    const u = new URL(/\//.test(n) ? n : DIR + n, location.href).href; let c = null; try { c = window.caches ? await caches.open(BOX) : null; } catch (e) { c = null; }
+    let r = null; if (S.test === 4) await new Promise(function (y) { setTimeout(y, 3000); }); try { r = c && await c.match(u); } catch (e) { r = null; }
+    if (!r) { r = await fetch(u); if (!r.ok || /text\/html/i.test(r.headers.get("content-type") || "")) throw new Error(n + " " + r.status); if (c) try { await c.put(u, r.clone()); } catch (e) { /* 폰 자리가 없으면 그때그때 */ } }
+    return how ? r[how]() : null;
+  };
+  const pic = function () { let v = ""; try { v = String((JSON.parse(localStorage.getItem("korice-phone.pref.v1") || "{}") || {}).img || ""); } catch (e) { v = ""; } return v === "off" ? "" : "img/" + (/^m(0[1-9]|1[0-2])$/.test(v) ? v : "m" + day().slice(5, 7)) + ".webp"; };
+  const later = function (ms) { setTimeout(async function () { const o = rd(); if (!o.on || o.off) return; try { const c = await caches.open(BOX), p = pic(); for (const n of ["parts.json", "logo.webp", o.snd ? o.snd + ".mp3" : "", o.snd ? "water.mp3" : "", p]) if (n) await pull(n); for (const q of await c.keys()) if (/\/img\/m\d\d\.webp$/.test(q.url) && !(p && q.url.endsWith(p))) await c.delete(q); } catch (e) { /* 다음에 켤 때 */ } }, ms); };
+  Y.later = later; Y.pull = pull;
+  //  장부 환경설정 → 회사 공통 → 업무폰 '여는 화면'. 꺼져 있으면 기억해 두고, 보여 주는 중이면 바로 넘어가요
+  Y.srv = function (st) { const off = !!(st && st.phone && st.phone.open && st.phone.open.on === false); if (off !== !!rd().off) wr({ off: off ? 1 : 0 }); if (off && Y.on && Y.stop) Y.stop(); };
+  // ── 오늘 보여 줄까
+  const why = function () {
+    if (!S.on) return "안 보기"; if (S.off) return "장부에서 모두 끔";
+    if (/[?&]v=/.test(location.search)) return "새 판으로 다시 열림";
+    try { const n = performance.getEntriesByType("navigation")[0]; if (n && n.type !== "navigate") return "다시 읽음"; } catch (e) { /* 그대로 */ }
+    if (S.day === day()) return "오늘 이미 봄";
+    if (/[?&]go=/.test(location.search)) { wr({ day: day() }); return "알림으로 열림"; }   // 첫 번을 알림으로 열었으면 오늘은 안 나와요
+    try { if (matchMedia("(prefers-reduced-motion: reduce)").matches) return "움직임 줄이기"; } catch (e) { /* 그대로 */ }
+    if (document.hidden) return "안 보이는 창"; if (innerWidth > 700 || innerHeight < 480 || innerWidth > innerHeight) return "폰 세로 화면이 아님";
+    if (!window.WebGL2RenderingContext || !root.animate) return "입체 그림을 못 그림";
+    if (S.miss >= 2) { wr({ miss: 1, day: day() }); return "지난번에 끝까지 못 감"; }   // 두 번 내리 못 끝냈으면 하루 쉬어요
+    return "";
+  };
+  try { Y.why = why(); } catch (e) { Y.why = "오류"; }
+  if (Y.why) { window.addEventListener("load", function () { later(6000); }); return; }
+
+  // ── 화면 만들기: yeon(흰 바탕 · 그림 · 로고) · yeonW(물) · yeonG(누름 받기). body 바깥에 두어 앱 화면은 하나도 안 건드려요
+  const mk = function (t, id, c, p) { const e = document.createElement(t); if (id) e.id = id; if (c) e.className = c; (p || root).appendChild(e); return e; };
+  let fog = null, ph, white, bg, cv, logo, nm, tip, wt, wx, guard, gl = null, PARTS = null, T, END, HIT, V = [1, 1, 0, 0], W = 0, H = 0, L = 0, cyp = 0, SX = 16;
+  const born = performance.now(), TL = {"T":{"ring1":[1.12,1.12],"ring3":[1.41,1.12],"ring0":[1.7,1.12],"ring2":[1.99,1.12],"glass0":[2.26,1.1],"glass2":[2.51,1.1],"glass1":[2.76,1.1],"arcL":[3.02,0.98],"mesh2":[3.21,0.98],"arcB":[3.4,0.98],"leafL":[3.56,0.95],"grainT":[3.74,0.95],"arrow0":[3.93,0.95],"arrow3":[4.45,1.25]},"end":6.1}, MOVE = 2, LG0 = 1.5, RISE = 2;
+  let AC = null, VOL = 0, bufA = null, bufB = null, srcs = [], picUrl = "", logoUrl = "", t0 = 0, raf = 0, run = false, ph2 = 0, lite = false, mode = "", E1 = null, last = 0, cw = null, ended = false, tm1 = 0, tm2 = 0;
+const D=5;
+let seed=7;const R=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const cl=(x,a=0,b=1)=>x<a?a:x>b?b:x,ss=x=>{x=cl(x);return x*x*(3-2*x)};
+const norm=a=>{const l=Math.hypot(...a)||1;return a.map(v=>v/l)};
+function rot(ax,an){const [x,y,z]=ax,c=Math.cos(an),s=Math.sin(an),t=1-c;return[t*x*x+c,t*x*y+s*z,t*x*z-s*y,t*x*y-s*z,t*y*y+c,t*y*z+s*x,t*x*z+s*y,t*y*z-s*x,t*z*z+c]}
+function m3(a,b){const o=[];for(let c=0;c<3;c++)for(let r=0;r<3;r++)o.push(a[r]*b[c*3]+a[3+r]*b[c*3+1]+a[6+r]*b[c*3+2]);return o}
+const mv=(m,v)=>[m[0]*v[0]+m[3]*v[1]+m[6]*v[2],m[1]*v[0]+m[4]*v[1]+m[7]*v[2],m[2]*v[0]+m[5]*v[1]+m[8]*v[2]];
+let DR=[];
+(function(){for(let i=0;i<44;i++){const s=i%2?1:-1;DR.push({t:.42+R()*.75,l:.9,x:s<0?.045+R()*.1:.955-R()*.1,vx:s*(R()*70-15),vy:-(70+R()*170),g:520,r:1+R()*2.1})}
+ for(let i=0;i<16;i++)DR.push({d:1,t:1.75+R()*1.1,l:.8,x:.08+R()*.84,vx:0,g:900,r:1.2+R()*1.2})})();
+let P1,P2;
+function prog(v,f){const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]){const h=gl.createShader(t);gl.shaderSource(h,'#version 300 es\nprecision highp float;\n'+s);gl.compileShader(h);if(!gl.getShaderParameter(h,gl.COMPILE_STATUS))throw gl.getShaderInfoLog(h);gl.attachShader(p,h)}gl.linkProgram(p);const u={};for(let i=0,n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i<n;i++){const k=gl.getActiveUniform(p,i).name;u[k]=gl.getUniformLocation(p,k)}return{p,u}}
+function build(){
+ P1=prog(`layout(location=0)in vec3 p;layout(location=1)in vec3 n;layout(location=2)in vec2 t;uniform mat3 M;uniform vec3 O;uniform vec4 V;uniform float sc;out vec3 N,W;out vec2 uv;
+ void main(){vec3 w=M*p+O;N=M*n;W=w;uv=t;float z=${D.toFixed(1)}-w.z;gl_Position=vec4(w.x*V.x+V.z*z,w.y*V.y+V.w*z,z*1.002-.4,z);}`,
+ `in vec3 N,W;in vec2 uv;uniform sampler2D s;uniform float side,lit,hot,kd,rim;uniform vec3 gw;uniform vec3 edge;out vec4 o;
+ vec3 env(vec3 r){float h=r.y*.5+.5;vec3 c=mix(vec3(.05,.08,.18),vec3(.55,.68,.95),smoothstep(.35,.95,h));c+=vec3(1.,.93,.8)*1.5*smoothstep(.86,.97,dot(r,normalize(vec3(-.45,.6,.65))));c+=vec3(.5,.7,1.)*.9*smoothstep(.9,.98,dot(r,normalize(vec3(.8,-.1,.55))));return c;}
+ void main(){vec3 n=normalize(N),v=normalize(vec3(0.,0.,${D.toFixed(1)})-W);vec4 c;
+ if(side>.5){vec3 q=env(reflect(-v,n));float d=.35+.65*max(dot(n,normalize(vec3(-.4,.7,.6))),0.);c=vec4(edge*(d+.15)+edge*q*.9,1.);}
+ else{c=texture(s,uv);if(c.a<.02)discard;if(!gl_FrontFacing){n=-n;c.rgb=c.rgb*.3+edge*.25;}
+  vec3 q=env(reflect(-v,n));float d=.45+.55*max(dot(n,normalize(vec3(-.3,.5,.8))),0.);vec3 k=c.rgb*d*1.12+q*(.12+.35*pow(1.-max(dot(n,v),0.),3.))+c.rgb*q*.35;c.rgb=mix(k,c.rgb,lit);}
+ c.rgb+=vec3(1.,.74,.36)*.8*hot;if(gw.x>.001){ // 금테 안에서 차오르는 빛: x 세기, y 빛물결 자리, z 시간
+  float r=length(W.xy),a=atan(W.y,W.x),in_=1.-smoothstep(.845,.872,r),core=exp(-r*r*4.),bd=exp(-pow((r-gw.y)/.09,2.)),ray=.5+.5*sin(a*7.+gw.z*3.2)*sin(a*4.-gw.z*2.3+1.);
+  vec3 gc=mix(vec3(.30,.70,1.),vec3(1.),clamp(core*1.1+bd*.55,0.,1.));
+  c.rgb+=gc*in_*kd*gw.x*(core*1.05+.30+bd*.75+ray*.38*(1.-core));
+  c.rgb+=vec3(1.,.93,.66)*rim*gw.x*smoothstep(.45,.84,gw.y)*exp(-pow((r-.868)/.05,2.))*1.05;}
+ o=vec4(c.rgb*c.a,c.a);}`);
+ P2=prog(`layout(location=0)in vec2 q;layout(location=1)in vec4 a;layout(location=2)in vec4 b;layout(location=3)in vec4 c;uniform vec4 V;out vec2 u;out vec4 k;
+ void main(){vec4 A=vec4(a.x*V.x+V.z*(${D.toFixed(1)}-a.z),a.y*V.y+V.w*(${D.toFixed(1)}-a.z),0.,${D.toFixed(1)}-a.z),B=vec4(b.x*V.x+V.z*(${D.toFixed(1)}-b.z),b.y*V.y+V.w*(${D.toFixed(1)}-b.z),0.,${D.toFixed(1)}-b.z);
+ A.w=max(A.w,.25);B.w=max(B.w,.25);vec2 as=vec2(V.y/V.x,1.);vec2 pa=A.xy/A.w*as,pb=B.xy/B.w*as,d=pb-pa;float l=length(d);d=l>1e-4?d/l:vec2(1.,0.);vec2 m=vec2(-d.y,d.x);float s=(q.x<0.?a.w/A.w:b.w/B.w)*V.y;
+ vec2 p=(q.x<0.?pa:pb)+d*q.x*s+m*q.y*s;gl_Position=vec4(p/as,0.,1.);u=q;k=c;}`,
+ `in vec2 u;in vec4 k;out vec4 o;void main(){float r=length(u),a;if(k.a>=0.)a=pow(max(1.-r,0.),2.2)*k.a;else{a=exp(-pow((r-.86)/.045,2.))*-k.a;}a=min(a,1.);o=vec4(k.rgb*a,a);}`);
+ const EC={ring:[.78,.55,.2],glass:[.12,.3,.6],white:[.62,.7,.8],arrow:[.62,.68,.72]};
+ for(const p of PARTS){
+  const [x0,y0,x1,y1]=p.b,[cx,cy]=p.c,v=[],put=(x,y,z,n,u,w)=>v.push(x-cx,-(y-cy),z,...n,u,w),t=p.t;
+  for(const z of[0,-t]){const n=[0,0,1];const q=[[x0,y0,0,0],[x0,y1,0,1],[x1,y1,1,1],[x1,y0,1,0]];for(const i of z===0?[0,1,2,0,2,3]:[0,2,1,0,3,2])put(q[i][0],q[i][1],z,z===0?n:[0,0,-1],q[i][2],q[i][3])}
+  p.nf=12;
+  for(const g of p.o){const n=g.length/2;let ar=0;for(let i=0;i<n;i++){const j=(i+1)%n;ar+=g[i*2]*g[j*2+1]-g[j*2]*g[i*2+1]}
+   for(let i=0;i<n;i++){const j=(i+1)%n,a=[g[i*2],g[i*2+1]],b=[g[j*2],g[j*2+1]],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,nn=[(b[1]-a[1])/l,(b[0]-a[0])/l,0];
+    for(const[q,z]of[[a,0],[a,-t],[b,-t],[a,0],[b,-t],[b,0]])put(q[0],q[1],z,nn,0,0)}}
+  p.nv=v.length/8;p.vao=gl.createVertexArray();gl.bindVertexArray(p.vao);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(v),gl.STATIC_DRAW);
+  [[0,3,0],[1,3,12],[2,2,24]].forEach(([i,n,o])=>{gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,gl.FLOAT,false,32,o)});
+  p.tx=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,p.tx);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,p.im);gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  p.e=EC[p.k];[p.hit,p.fly]=T[p.n];
+  // 어디서 날아올까: 바깥쪽 + 일부는 내 등 뒤에서
+  const out=norm([cx+(R()-.5)*.9,-cy+(R()-.5)*.9,0]),far=2.6+R()*1.4,behind=R()<.45;
+  p.s=behind?[out[0]*1.5,out[1]*1.9,D+.6]:[out[0]*far,out[1]*far*1.25,-2.2+R()*3.4];
+  if(p.n==='arrow3')p.s=[-1.2,-2.1,D+.8];
+  p.h=[cx*1.25+out[0]*.22,-cy*1.25+out[1]*.22,.75+R()*.25];
+  p.md=[(p.s[0]+p.h[0])/2+(R()-.5)*1.6,(p.s[1]+p.h[1])/2+(R()-.5)*1.6,Math.min((p.s[2]+p.h[2])/2+.5,3)];
+  p.ax=norm([R()-.5,R()-.5,(R()-.5)*.7]);p.tn=(R()<.5?-1:1)*(5+R()*5);
+  if(p.n==='arrow3'){p.ax=norm([.5,.3,1]);p.tn=-11;p.h=[.64,.52,1.0]}
+ }
+ // 불꽃·빛줄기
+ const vb=gl.createBuffer(),q=gl.createBuffer();P2.vao=gl.createVertexArray();gl.bindVertexArray(P2.vao);gl.bindBuffer(gl.ARRAY_BUFFER,q);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+ gl.bindBuffer(gl.ARRAY_BUFFER,vb);P2.vb=vb;[1,2,3].forEach(i=>{gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,4,gl.FLOAT,false,48,(i-1)*16);gl.vertexAttribDivisor(i,1)});
+ SP=[];for(const p of PARTS){const n=p.n==='arrow3'?70:9;for(let i=0;i<n;i++){const a=R()*6.283,v=(p.n==='arrow3'?2.6:1.3)*(.35+R());SP.push([R()*.02,p.n==='arrow3'?.72:p.c[0],p.n==='arrow3'?.42:-p.c[1],Math.cos(a)*v,Math.sin(a)*v,.6+R()*1.6,.22+R()*.3,R(),p])}}
+}
+let SP=[];
+function pose(p,t){ // 조각 위치와 돌림
+ const u=(t-(p.hit-p.fly))/p.fly;if(u<=0)return null;
+ const g=[p.c[0],-p.c[1],p.z],c=(D-p.z)/D; g[0]*=c;g[1]*=c;
+ if(u>=1)return{o:g,a:0,s:c,u};
+ const K=1-Math.min(.2,(p.n==='arrow3'?.13:.105)/p.fly);let o,a;
+ if(u<K){const w=1-Math.pow(1-u/K,2.1),i=1-w;o=[0,1,2].map(k=>i*i*p.s[k]+2*i*w*p.md[k]+w*w*p.h[k]);a=p.tn*Math.pow(1-u/K,1.5)+.28*Math.sign(p.tn)}
+ else{const w=Math.pow((u-K)/(1-K),2.4);o=[0,1,2].map(k=>p.h[k]+(g[k]-p.h[k])*w);a=.28*Math.sign(p.tn)*(1-w)}
+ return{o,a,s:c,u}}
+function group(t){ // 전체가 살짝 돌아가다가 정면으로, 박힐 때마다 움찔
+ let ry=-.62*(1-ss(t/(HIT-.1))),rx=.24*(1-ss(t/(HIT-.1))),z=0;
+ for(const p of PARTS){const d=t-p.hit;if(d>0&&d<.35){const k=Math.exp(-d*16)*Math.sin(d*42),m=p.n==='arrow3'?.10:.02;ry+=k*m*(p.c[0]>0?1:-1);rx+=k*m*(p.c[1]>0?1:-1);z-=k*m*1.4}}
+ const f=1-ss((t-HIT-.04)/.3);return{M:m3(rot([0,1,0],ry*f),rot([1,0,0],rx*f)),z:z*f}}
+const GS=.16; // 쾅 하고 몇 초 뒤에 빛이 시작하나
+function glow(t){const s=t-HIT-GS,D=END-HIT-GS-.2,x=s/D;if(x<=0||x>=1)return[0,0];
+ const up=.36,a=x<up?Math.pow(x/up,1.7):Math.pow(1-(x-up)/(1-up),1.7);
+ return[a*(1+.05*Math.sin(s*38)),x<up?.90*Math.pow(x/up,.8):.90*(1-soft((x-up)/(1-up)))]}
+function spr(A){gl.useProgram(P2.p);gl.uniform4f(P2.u.V,V[0],V[1],V[2],V[3]);gl.disable(gl.DEPTH_TEST);gl.bindVertexArray(P2.vao);gl.bindBuffer(gl.ARRAY_BUFFER,P2.vb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(A),gl.DYNAMIC_DRAW);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,A.length/12)}
+function draw(t){
+ gl.viewport(0,0,cv.width,cv.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+ const G=group(t),FX=[],ax=(a,b,c)=>FX.push(...a,...b,...c),gp=o=>{const v=mv(G.M,o);v[2]+=G.z;return v};
+ const flash=t>HIT?Math.exp(-(t-HIT)*7):0;
+ gl.useProgram(P1.p);gl.uniform4f(P1.u.V,V[0],V[1],V[2],V[3]);{const g=glow(t);gl.uniform3f(P1.u.gw,g[0],g[1],t-HIT)}gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.disable(gl.CULL_FACE);
+ const L1=[];for(const p of PARTS){const s=pose(p,t);if(s){s.p=p;s.w=gp(s.o);L1.push(s)}}
+ L1.sort((a,b)=>(a.u>=1)===(b.u>=1)?(a.u>=1?a.p.z-b.p.z:a.w[2]-b.w[2]):(a.u>=1?-1:1));
+ {const SH=[];for(const s of L1){const p=s.p,sz=Math.max(p.b[2]-p.b[0],p.b[3]-p.b[1])*.5,up=cl((s.w[2]+.2)/1.6),x=s.w[0]+.05+up*.12,y=s.w[1]-.09-up*.30,a=.30*(1-.55*up)*cl(s.u*5)*(s.u<1?1:.55);SH.push(x,y,-.25,sz*(1.05+up*.6),x,y,-.25,sz*(1.05+up*.6),.10,.16,.30,a)}
+  if(SH.length)spr(SH);gl.useProgram(P1.p);gl.enable(gl.DEPTH_TEST)}
+ for(const s of L1){const p=s.p,M=m3(G.M,rot(p.ax,s.a)).map(v=>v*s.s),d=t-p.hit;
+  gl.uniformMatrix3fv(P1.u.M,false,M);gl.uniform3f(P1.u.O,...s.w);gl.uniform3f(P1.u.edge,...p.e);
+  gl.uniform1f(P1.u.kd,{glass:1,white:.45,arrow:.10,ring:0}[p.k]);gl.uniform1f(P1.u.rim,p.k==='ring'?1:0);gl.uniform1f(P1.u.hot,d>0?Math.exp(-d*13)*.42+flash*.22:0);gl.uniform1f(P1.u.lit,ss((t-(HIT-.4))/.6)*.999);
+  gl.bindVertexArray(p.vao);gl.bindTexture(gl.TEXTURE_2D,p.tx);
+  gl.uniform1f(P1.u.side,1);gl.drawArrays(gl.TRIANGLES,p.nf,p.nv-p.nf);
+  gl.uniform1f(P1.u.side,0);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-1);gl.drawArrays(gl.TRIANGLES,0,p.nf);gl.disable(gl.POLYGON_OFFSET_FILL);
+  // 뒤로 남는 빛줄기
+  if(s.u<1){let a=s.w;for(let i=1;i<=5;i++){const b=pose(p,t-i*.022);if(!b)break;const w=gp(b.o),k=(1-i/6);if(i>1)ax([...a,.10*k+.015],[...w,.10*k],[.22,.48,.95,.30*k*cl(s.u*4)]);a=w}
+   }
+  if(d>=0&&d<.22){const k=1-d/.22,b=p.n==='arrow3'?2.2:1,q=p.n==='arrow3'?gp([.72,.42,.1]):s.w;ax([...q,.55*b*(1.2-k*.4)],[...q,.55*b*(1.2-k*.4)],[1,.72,.22,.62*k*k]);}}
+ for(const q of SP){const d=t-q[8].hit-q[0];if(d<0||d>q[6])continue;const k=1-d/q[6],f=e=>{const h=(1-Math.exp(-e*5))/5*1.6;return gp([q[1]+q[3]*h,q[2]+q[4]*h-e*e*1.2,.08+q[5]*h])};ax([...f(d),.014],[...f(Math.max(d-.03,0)),.008],[.98,.52+.2*q[7],.05,1.5*k])}
+ if(t<HIT*.6){const k=ss(t/.6)*(1-ss((t-HIT*.38)/(HIT*.2)))*(1+.25*Math.sin(t*9));ax([0,0,-.3,1.5],[0,0,-.3,1.5],[.45,.66,.95,.16*k])}
+ if(FX.length)spr(FX);
+}
+const soft=x=>{x=cl(x);return x*x*x*(x*(x*6-15)+10)};
+function sea(s,lv,by,bh,u,q){
+ const d=Math.min(devicePixelRatio||1,2);if(wt.width!==Math.round(W*d)||wt.height!==Math.round(H*d)){wt.width=Math.round(W*d);wt.height=Math.round(H*d)}
+ wx.setTransform(d,0,0,d,0,0);wx.clearRect(0,0,W,H);
+ const brk=cl((lv-by)/30)*(1-cl((lv-by)/(bh*.9))),x0=SX,x1=W-SX; // 상자가 물을 뚫는 세기
+ const wv=(x,j)=>{let y=Math.sin(x*.021+s*(1.7+j*.5)+j*2)*3.2+Math.sin(x*.047-s*(2.3+j*.3)+j)*1.7;
+  const sw=Math.exp(-Math.pow((x-x0)/16,2))+Math.exp(-Math.pow((x-x1)/16,2));y-=sw*brk*(7+3*Math.sin(s*11+x));if(u>0)y-=Math.sin(Math.min(Math.abs(x-x0),Math.abs(x-x1))*.16-s*9)*2.6*brk;return y};
+ if(lv<H+40)for(let j=0;j<3;j++){const o=j*9;wx.beginPath();wx.moveTo(0,H+5);for(let x=0;x<=W+6;x+=6)wx.lineTo(x,lv+o+wv(x,j));wx.lineTo(W+6,H+5);wx.closePath();
+  const g=wx.createLinearGradient(0,lv,0,Math.max(H,lv+60));g.addColorStop(0,['#5fa8e85c','#2f78c86b','#15509a80'][j]);g.addColorStop(1,['#0b3a7ab0','#0a2f68b0','#071f4ac0'][j]);wx.fillStyle=g;wx.fill();
+  wx.beginPath();for(let x=0;x<=W+6;x+=6){const y=lv+o+wv(x,j);x?wx.lineTo(x,y):wx.moveTo(x,y)}wx.strokeStyle=['#e8f6ffd0','#a9d6ff70','#7fb8f040'][j];wx.lineWidth=[2,1.4,1][j];wx.stroke()}
+ // 물에 비친 반짝임
+ if(lv<H)for(let i=0;i<16;i++){const x=((i*97.3+s*11*(i%2?1:-1))%W+W)%W,y=lv+16+((i*53)%Math.max(30,H-lv)),a=.10+.10*Math.sin(s*3+i*2),w=14+(i%4)*9;wx.fillStyle=`rgba(255,236,190,${Math.max(0,a)})`;wx.beginPath();wx.ellipse(x,y,w,1.4,0,0,7);wx.fill()}
+ // 튀는 물방울과 상자 아래로 떨어지는 물
+ for(const p of DR){const t=u-p.t;if(t<0||t>p.l)continue;const x=p.x*W+p.vx*t,y=p.d?by+bh+p.g*t*t*.5-2:lv+p.vy*t+p.g*t*t*.5;if(y>H+5||(!p.d&&y>lv+6)||(p.d&&by+bh>lv))continue;
+  wx.fillStyle=`rgba(225,243,255,${.85*(1-t/p.l*.5)})`;wx.beginPath();wx.ellipse(x,y,p.r*(p.d?.8:1),p.r*(p.d?1.7:1),0,0,7);wx.fill()}
+}
+function shake(t){let x=0,y=0;for(const p of PARTS){const d=t-T[p.n][0];if(d>0&&d<.45){const L=p.n==='arrow3',m=L?11:p.k==='ring'?2.6:p.k==='white'?.8:1.5,k=Math.exp(-d*(L?9:20));x+=m*k*Math.sin(d*95+p.c[0]*5);y+=m*k*Math.cos(d*80+p.c[1]*5)}}const s=t>HIT?1+.035*Math.exp(-(t-HIT)*11):1,v=`translate(${x.toFixed(2)}px,${y.toFixed(2)}px) scale(${s.toFixed(4)})`;cv.style.transform=v;logo.style.transform=v}
+  const size = function () {   // 캔버스 크기와 로고 자리
+    const d = Math.min(devicePixelRatio || 1, 2.5); W = ph.clientWidth; H = ph.clientHeight; cv.width = W * d; cv.height = H * d;
+    const q = Math.min(W * .375, H * .22); L = q; cyp = H * .36; V = [2 * q * D / W, 2 * q * D / H, 0, 1 - 2 * cyp / H];
+    const w = q * 512 / 228; Object.assign(logo.style, { width: w + "px", height: w + "px", left: (W / 2 - w / 2) + "px", top: (cyp - w / 2) + "px" }); nm.style.top = (cyp + q * 1.24) + "px";
+  };
+  // ── 소리: 폰이 바로 허락할 때만. 막혀 있으면 소리 없이 가고, 나중에 뒤늦게 나오지 않게 소리통을 닫아요
+  const hush = function () { srcs.forEach(function (s) { try { const n = AC.currentTime; if (n <= s.at) { s.g.disconnect(); s.s.stop(); return; } s.g.gain.cancelScheduledValues(n); s.g.gain.setValueAtTime(VOL, n); s.g.gain.linearRampToValueAtTime(0, n + .1); s.s.stop(n + .12); } catch (e) { /* 이미 끝남 */ } }); srcs = []; const a = AC; AC = null; if (a) setTimeout(function () { try { a.close(); } catch (e) { /* 그대로 */ } }, 250); };
+  const ring = function (b, at) { const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = b; g.gain.value = VOL; s.connect(g).connect(AC.destination); s.start(at); srcs.push({ s: s, g: g, at: at }); };
+  const glDrop = function () { try { if (gl) { const x = gl.getExtension("WEBGL_lose_context"); if (x) x.loseContext(); } } catch (e) { /* 그대로 */ } gl = null; if (cv) { cv.width = cv.height = 1; cv.remove(); } PARTS = null; SP = []; };
+  // ── 끝: 화면을 평소대로 돌려놓고, 붙였던 것 · 메모리 · 소리를 모두 치워요
+  const end = function (how) {   // "ok" 다 봄 · "tap" 눌러서 넘김 · "skip" 못 보여 줌
+    if (ended) return; ended = true; run = false; Y.on = false; Y.how = how; cancelAnimationFrame(raf);
+    try { hush(); } catch (e) { /* 그대로 */ }
+    try { clearTimeout(tm1); clearTimeout(tm2); if (how !== "skip" && !mode && t0) aim(); if (mode === "login" && how !== "skip") rest(); else calm(); } catch (e) { try { calm(); } catch (e2) { /* 그대로 */ } }
+    const o = { miss: 0 }; if (t0 || S.seen) o.day = day(); if (t0) o.seen = 1; if (how === "tap" && !document.hidden) o.day = day(); if (how === "skip" && t0) o.day = day(); wr(o);
+    root.classList.remove("yeon-pre", "yeon-up", "yeon-lg"); document.body.style.transform = ""; try { glDrop(); } catch (e) { /* 그대로 */ }
+    [ph, wt].forEach(function (e) { if (e) e.remove(); }); if (wt) wt.width = wt.height = 1;
+    setTimeout(function () { if (guard) guard.remove(); }, how === "tap" ? 380 : 0);   // 넘기려고 누른 것이 밑의 단추까지 눌리지 않게
+    ["visibilitychange"].forEach(function (n) { document.removeEventListener(n, hid); }); removeEventListener("pagehide", bye); removeEventListener("keydown", kd, true); removeEventListener("resize", rs);
+    try { if (cw) cw.destroy(); } catch (e) { /* 그대로 */ } cw = null; if (!E1) [picUrl, logoUrl].forEach(function (u) { if (u) URL.revokeObjectURL(u); });
+    later(4000);
+  };
+  const hid = function () { if (document.hidden) end("tap"); }, bye = function () { wr({ miss: 0 }); }, kd = function (e) { if (!Y.on) return; e.preventDefault(); e.stopPropagation(); if (!e.repeat) end("tap"); };
+  const rs = function () { if (Y.on && t0 && Math.abs(innerWidth - W) > 40) end("tap"); };   // 폰을 돌리면 넘어가요
+  Y.stop = function () { end("skip"); };
+  // ── 합쳐진 뒤 자리 잡기: 로그인 화면이면 상자가, 이미 로그인했으면 첫 화면 전체가 떠올라요
+  const aim = function () {
+    const lgw = document.querySelector("#main > .lgw"), box = lgw && lgw.querySelector(".lg-box");
+    if (!box || !lgw.querySelector(".lg-bg") || !document.body.classList.contains("sk-login") || document.getElementById("sheetBg")) { mode = "app"; return; }
+    mode = "login"; if (!W) { W = innerWidth; H = innerHeight; L = Math.min(W * .375, H * .22); cyp = H * .36; }
+    lgw.classList.add("yeon-l"); const pad = parseFloat(getComputedStyle(lgw).paddingTop) || 16, sat = Math.max(0, pad - 16), bh = box.offsetHeight;
+    const base = Math.max(112 + sat, Math.min(H * .333, H - bh - 38 - 12)), tc = 36 + sat, r2 = Math.min(L * .8, (base + 28 - tc) / 2), y2 = Math.max(base + 6 - r2 * 1.02, r2 + tc), top = Math.round(base + 38);
+    box.style.marginTop = (top - pad) + "px"; const pg = lgw.querySelector(".lg-bg"), ch = lgw.querySelector(".lg-cheer"); if (ch && top + bh + 64 > H) ch.style.display = "none";
+    const im = picUrl ? 'url("' + picUrl + '")' : "var(--sk-img, none)"; pg.style.background = "linear-gradient(#0a2450d9 0,#0a24508c 26%,#0a24502e 42%,#0000 60%), " + im + " 38% 0 / auto 121% no-repeat, var(--bg)"; pg.style.transformOrigin = "50% 0"; pg.style.transform = "translateY(-12px) scale(1.02)";
+    E1 = { lgw: lgw, box: box, bg: pg, ch: ch, ck: lgw.querySelector(".lg-clock"), top: top, bh: bh, r2: r2, y2: y2 };
+  };
+  const wet = function () {   // 물속에 비치는 상자(그림자처럼 흐린 사본 — 글자 칸 이름은 떼고, 읽기 도구에도 안 보이게)
+    const c = E1.box.cloneNode(true); c.querySelectorAll("[id],[for],[name]").forEach(function (e) { e.removeAttribute("id"); e.removeAttribute("for"); e.removeAttribute("name"); }); c.querySelectorAll("input,button,a").forEach(function (e) { e.tabIndex = -1; if (e.tagName === "INPUT" && e.type === "password") e.type = "text"; if (e.tagName === "INPUT" && e.type !== "checkbox") e.value = ""; });
+    c.className += " y-u"; c.setAttribute("aria-hidden", "true"); try { c.inert = true; } catch (e) { /* 그대로 */ } Object.assign(c.style, { marginTop: 0, left: E1.box.offsetLeft + "px", top: E1.top + "px", width: E1.box.offsetWidth + "px", visibility: "visible" }); E1.lgw.appendChild(c); return c;
+  };
+  const rest = function () { if (fog) fog.remove();   // 로그인 화면의 마지막 모양: 로고가 위 1/3 자리에 그대로, 상자는 평소처럼 써요
+    const e = E1; if (!e || !e.lgw.isConnected) { calm(); return; }
+    [e.box, e.ck, e.ch].forEach(function (x) { if (x) ["transform", "clipPath", "opacity", "willChange"].forEach(function (k) { x.style[k] = ""; }); }); e.bg.style.filter = e.bg.style.willChange = ""; e.bg.style.transform = "translateY(-12px) scale(1.02)"; if (e.lw) e.lw.remove(); if (e.wh) e.wh.remove();
+    const im = document.createElement("img"), w = e.r2 * 512 / 228; im.alt = "코라이스 로고"; im.className = "y-l"; im.src = logoUrl || "icon-512.png"; Object.assign(im.style, { width: w + "px", height: w + "px", left: "50%", marginLeft: (-w / 2) + "px", top: (e.y2 - w / 2) + "px" }); e.lgw.appendChild(im);
+  };
+  const calm = function () { if (fog) fog.remove(); if (E1) { const e = E1; E1 = null; e.lgw.classList.remove("yeon-l"); [e.box, e.ck, e.ch, e.bg].forEach(function (x) { if (x) x.removeAttribute("style"); }); if (e.lw) e.lw.remove(); if (e.wh) e.wh.remove(); } };
+  const settle = function () { logo.style.opacity = 1; cv.style.transform = logo.style.transform = ""; nm.style.opacity = 1; tip.style.opacity = 0; if (gl) gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); cv.style.display = "none"; };
+  //  미리 만들어 두기 — 로고가 맞춰진 순간에 한꺼번에 만들면 느린 폰이 멈칫해요. 흰 바탕(거의 안 비침) 밑에 진짜로 그려 두고, 때가 되면 자리만 옮겨요
+  const pre = function () {
+    aim(); white.style.opacity = .996;
+    if (mode === "login") { if (fog) E1.bg.appendChild(fog); E1.lw = wet(); E1.lw.style.willChange = E1.box.style.willChange = E1.bg.style.willChange = "transform"; }
+    else root.classList.add("yeon-pre");
+  };
+  const begin = function () {   // 로고가 다 맞춰진 순간 한 번
+    settle(); const now = document.querySelector("#main > .lgw .lg-box");
+    if (mode === "login" ? now !== E1.box : !!now) { calm(); root.classList.remove("yeon-pre"); aim(); if (mode === "login") E1.lw = wet(); else root.classList.add("yeon-pre"); }   // 그 사이 화면이 바뀌었으면 다시
+    try { if (AC && AC.state === "running" && bufB && bufA && !night()) ring(bufB, AC.currentTime + .03); } catch (e) { /* 물소리 없이 */ }   // 물소리는 물이 차오를 때
+    if (mode === "login") { root.classList.add("yeon-lg"); E1.wh = white; E1.lgw.insertBefore(white, E1.bg.nextSibling); E1.box.style.transform = E1.lw.style.transform = "translateY(" + H + "px)"; if (E1.ck) E1.ck.style.opacity = 0; if (E1.ch) E1.ch.style.opacity = 0; SX = 16; }
+    else { SX = 0; window.scrollTo(0, 0); document.body.style.transform = "translateY(" + (H + 20) + "px)"; root.classList.add("yeon-up"); }
+  };
+  const stage = function (s) {   // s = 합쳐지고 몇 초. 다 끝나면 true
+    const e = soft(s / MOVE), lg = mode === "login", r2 = lg ? E1.r2 : Math.min(L * .8, H * .333 / 2 - 2), y2 = lg ? E1.y2 : Math.max(H * .333 + 6 - r2 * 1.02, r2 + 4), k = 1 + (r2 / L - 1) * e, cy = cyp + (y2 - cyp) * e;
+    logo.style.transform = "translateY(" + (cy - cyp).toFixed(2) + "px) scale(" + k.toFixed(4) + ")";
+    nm.style.transition = "none"; nm.style.opacity = 1 - soft(s / 1.1); nm.style.transformOrigin = "50% 0"; nm.style.transform = "translateY(" + (cy + L * 1.24 * k - cyp - L * 1.24).toFixed(2) + "px) scale(" + (1 - .2 * e).toFixed(3) + ")";
+    const b = soft((s - .35) / 2.9), g = lg ? E1.bg : bg; g.style.transform = "translateY(-12px) scale(" + (1.17 - .15 * b).toFixed(4) + ")"; if (fog) { if (fog.parentNode !== g) g.appendChild(fog); fog.style.opacity = 1 - b; } if (lg) white.style.opacity = 1 - b; else bg.style.opacity = b;
+    const u = s - LG0, on = u > 0, q = cl(u / RISE);
+    if (!lg) {   // 첫 화면 전체가 물 위로
+      const y = (H + 20) * (1 - soft(Math.pow(q, .86))), hi = H * .56, lv = H + 50 - (H + 50 - hi) * soft((s - .7) / 1.2) + (H + 60 - hi) * soft((u - RISE * .55) / 1.2);
+      document.body.style.transform = q < 1 ? "translateY(" + y.toFixed(2) + "px)" : "none"; logo.style.opacity = 1 - soft((u - .3) / 1); if (!lite) sea(s, lv, y, H, u, q); return s >= LG0 + RISE + (lite ? .05 : .5);
+    }
+    const TAIL = LG0 + RISE + 1, top = E1.top, bh = E1.bh, bot = top + bh; if (E1.ck) E1.ck.style.opacity = soft((s - 2.2) / 1); if (E1.ch) E1.ch.style.opacity = soft((u - RISE + .1) / .7);
+    const hi = Math.min(bot - 28, H * .80), lv = H + 50 - (H + 50 - hi) * soft((s - .7) / 1.2) + (H + 60 - hi) * soft((u - RISE * .72) / 1.35);
+    const dst = Math.max(hi + 40 - top, H - top), y = dst * (1 - soft(Math.pow(q, .86))) - 7 * Math.sin(Math.PI * cl((q - .72) / .28)) * (1 - q * .35) * (q < 1 ? 1 : 0), wob = Math.sin(s * 2.1) * 1.1 * (1 - soft((q - .55) / .4)) * (on ? 1 : 0);
+    E1.box.style.transform = "translateY(" + y.toFixed(2) + "px) rotate(" + wob.toFixed(3) + "deg)";
+    const cut = lv - (top + y), under = on && cut < bh; E1.box.style.clipPath = cut > bh + 4 ? "" : "inset(-30px -30px " + Math.max(0, bh - cut).toFixed(1) + "px -30px)"; if (!under && on) E1.lw.style.transform = "translateY(" + H + "px)";
+    if (under) { E1.lw.style.transform = "translate(" + (Math.sin(s * 5) * 4).toFixed(2) + "px," + (y + 5).toFixed(2) + "px) rotate(" + wob.toFixed(3) + "deg) scaleX(" + (1.02 + .012 * Math.sin(s * 7)).toFixed(4) + ")"; E1.lw.style.clipPath = "inset(" + Math.max(0, cut - 5).toFixed(1) + "px -30px -30px -30px)"; E1.lw.style.filter = lite ? "brightness(.8)" : "blur(2.2px) brightness(.8) saturate(.8)"; }
+    sea(s, lv, top + y, bh, u, q); return s >= TAIL;
+  };
+  let fr = 0, wait0 = 0;
+  const tick = function (n) {
+    if (!run) return;
+    try {
+      const t = S.test === 2 ? Y.clock || 0 : Math.max(0, (n - t0) / 1000); if (last && n - last > 900 && !S.test) { end("skip"); return; } last = n;   // 한 번에 1초 가까이 멈췄으면 그만
+      if (t < END) { fr++; if (t > 1.2 && !E1 && fr < 20 && !S.test) { end("skip"); return; } lite = !S.test && fr / Math.max(t, .1) < 34; draw(t); shake(t); logo.style.opacity = ss((t - (END - .22)) / .2); if (t > END - .25) { nm.style.opacity = 1; nm.style.transform = "none"; } }
+      else {
+        const m = document.getElementById("main"); if (!ph2 && !(m && m.firstElementChild) && t < END + 3) { if (!wait0) { wait0 = 1; settle(); } raf = requestAnimationFrame(tick); return; }   // 아직 첫 화면이 안 왔으면 로고를 둔 채 조금 기다려요
+        if (!ph2) { ph2 = S.test === 2 ? END : t; begin(); } if (mode === "login" && !E1.box.isConnected) { end("skip"); return; }
+        if (stage(t - ph2 + (ph2 - END < .1 ? ph2 - END : 0))) { end("ok"); return; }
+      }
+      raf = requestAnimationFrame(tick);
+    } catch (e) { Y.err = String(e && e.message || e); end("skip"); }
+  };
+  try {
+    ph = mk("div", "yeon"); ph.setAttribute("aria-hidden", "true"); white = mk("div", "", "y-w", ph); bg = mk("div", "", "y-b", ph); cv = mk("canvas", "", "", ph); logo = mk("img", "", "y-l", ph); logo.alt = ""; nm = mk("div", "", "y-n", ph); nm.textContent = "코라이스"; tip = mk("div", "", "y-t", ph); tip.textContent = "아무 데나 누르면 바로 넘어가요";
+    wt = mk("canvas", "yeonW"); wx = wt.getContext("2d"); guard = mk("div", "yeonG"); guard.setAttribute("role", "button"); guard.setAttribute("aria-label", "여는 화면 넘기기");
+    guard.addEventListener("pointerdown", function (e) { e.preventDefault(); if (Y.on) end("tap"); }); guard.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); if (Y.on) end("tap"); });
+    Y.on = true; wr({ miss: (S.miss || 0) + 1 }); T = TL.T; END = TL.end; HIT = T.arrow3[0];
+    document.addEventListener("visibilitychange", hid); addEventListener("pagehide", bye); addEventListener("keydown", kd, true); addEventListener("resize", rs);
+    try { if (window.CloseWatcher) { cw = new CloseWatcher(); cw.onclose = function () { cw = null; if (Y.on) end("tap"); }; } } catch (e) { cw = null; }   // 폰의 뒤로 가기 = 넘기기(앱이 닫히지 않게)
+    const img = function (u) { return new Promise(function (ok, no) { const i = new Image(); i.onload = function () { if (ended) no(new Error("끝")); else ok(i); }; i.onerror = no; i.src = u; }); };
+    const need = Promise.all([pull("parts.json", "json").then(function (a) { if (!Array.isArray(a) || a.length !== 14) throw new Error("조각"); return Promise.all(a.map(function (p) { return img(p.i).then(function (i) { p.im = i; p.i = ""; }); })).then(function () { if (!ended) PARTS = a; }); }),
+      pull("logo.webp", "blob").then(function (b) { if (ended) throw new Error("끝"); logoUrl = URL.createObjectURL(b); return img(logoUrl).then(function () { logo.src = logoUrl; }); })]).then(function () { return true; }, function (e) { if (!ended) Y.err = String(e && e.message || e); return false; });
+    if (pic()) pull(pic(), "blob").then(function (b) { return ended ? null : img(picUrl = URL.createObjectURL(b)); }).then(function (i) {
+      if (!i || !bg) return; const st = function (u) { return "linear-gradient(#0a2450d9 0,#0a24508c 26%,#0a24502e 42%,#0000 60%), url(\"" + u + "\") 38% 0 / auto 121% no-repeat"; }; bg.style.background = st(picUrl);
+      //  흐린 그림은 한 장만 미리(7px 흐림과 같은 모양) — 매 순간 흐리게 하면 느린 폰이 멈칫해요
+      const c = document.createElement("canvas"); c.width = 280; c.height = 158; const x = c.getContext("2d"); x.filter = "blur(1px)"; x.drawImage(i, 0, 0, 280, 158); const f = document.createElement("div"); f.style.cssText = "position:absolute;inset:0;will-change:opacity"; f.style.background = st(c.toDataURL("image/jpeg", .85)); fog = f; if (E1) { E1.bg.style.background = st(picUrl) + ", var(--bg)"; E1.bg.appendChild(f); } else bg.appendChild(f);
+    }).catch(function () { picUrl = ""; });
+    let snd = Promise.resolve();
+    if (S.snd && S.vol > 0 && !night()) {
+      VOL = Math.pow(S.vol / 100, 2); const C = window.AudioContext || window.webkitAudioContext;
+      try { if (C) { AC = new C(); AC.resume().catch(function () { /* 막힘 */ }); const ac = AC, get = function (n) { return pull(n + ".mp3", "arrayBuffer").then(function (b) { return ac.decodeAudioData(b); }); }; snd = Promise.all([get(S.snd), get("water")]).then(function (l) { bufA = l[0]; bufB = l[1]; }).catch(function () { bufA = bufB = null; }); } } catch (e) { AC = null; }
+    }
+    const nap = function (ms) { return new Promise(function (r) { setTimeout(r, Math.max(0, ms)); }); };
+    document.addEventListener("DOMContentLoaded", async function () {   // 앱이 켜질 준비를 마친 뒤에 시작 — 앱은 뒤에서 평소처럼 켜져요
+      try {
+        const now = performance.now(), left = Math.max(1000 - (now - born), 500);
+        const ok = now - born > 4000 ? false : await Promise.race([need, nap(left).then(function () { return false; })]); if (ended) return; if (!ok) { Y.late = 1; end("skip"); return; }
+        await Promise.race([snd, nap(Math.max(120, 1000 - (performance.now() - born)))]); if (ended) return;
+        gl = cv.getContext("webgl2", { antialias: true, alpha: true, premultipliedAlpha: true, powerPreference: "high-performance", failIfMajorPerformanceCaveat: !S.test }); if (!gl) { end("skip"); return; } cv.addEventListener("webglcontextlost", function () { if (Y.on && !ph2) end("skip"); });
+        size(); build(); pre(); draw(0); await new Promise(requestAnimationFrame); if (ended) return;
+        let lag = 0; if (AC && AC.state === "running" && bufA && !night()) { const at = AC.currentTime + .06; ring(bufA, at); lag = 60 + 1000 * Math.min(AC.outputLatency || 0, .25); Y.sound = VOL; } else if (AC) hush();
+        t0 = performance.now() + lag; last = 0; run = true; wr({ day: day(), seen: 1 }); raf = requestAnimationFrame(tick);
+      } catch (e) { Y.err = String(e && e.message || e); end("skip"); }
+    });
+    tm1 = setTimeout(function () { if (Y.on && !t0) end("skip"); }, 6000); tm2 = setTimeout(function () { if (Y.on && S.test !== 2) end("skip"); }, 20000);   // 어떤 일이 있어도 앱을 가리고 있지 않게
+  } catch (e) { Y.err = String(e && e.message || e); try { end("skip"); } catch (e2) { ["yeon", "yeonW", "yeonG"].forEach(function (i) { const x = document.getElementById(i); if (x) x.remove(); }); root.classList.remove("yeon-up", "yeon-lg"); Y.on = false; } }
+})();
+</script>
 <header class="top" id="topBar"><div class="tb-l"><h1 id="topTitle">코라이스 업무폰</h1><span id="topVer" aria-hidden="true"></span></div><div class="tb-c"><span class="who" id="topWho"></span><span id="skChip"></span></div><div class="tb-r"><button type="button" class="tb-po hidden" id="topPo">전화주문입력</button></div><div class="hud-ttl" id="hudTtl"></div><button type="button" class="fbbtn hidden" id="fbBtn">💬 피드백</button></header>
 <main id="main"></main>
 <nav class="tabs hidden" id="tabs"></nav>
@@ -1061,7 +1368,7 @@ try {
 <script>
 "use strict";
 //  (써니 12-12 22:26) 앱 판 번호 · 만든 날 — 업무폰 앱을 올릴 때마다 이 두 값만 고쳐요(로그인 화면 아래 · 제목 밑 두 곳이 같이 바뀌어요)
-const APP_VER = "20-26", APP_DATE = "2026-12-25";   // 안쪽 번호(새 판 알아보기용 — 모양 '20-03' 그대로 둘 것). 화면에는 verLabel = '20-01-D'
+const APP_VER = "20-27", APP_DATE = "2026-12-25";   // 안쪽 번호(새 판 알아보기용 — 모양 '20-03' 그대로 둘 것). 화면에는 verLabel = '20-01-D'
 //  (대표님 12-19 22:10 '뒷자리는 01로') 화면 판 이름 — 20-02 = 20-01-B · 20-03 = 20-01-C (안쪽 번호는 그대로 올라가요 · 장부 kbVerName 과 같은 규칙)
 function verLabel(v) { const m7 = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(v || "")); if (m7) { const rv = +m7[3]; return m7[1] + "-" + String(+m7[2]).padStart(2, "0") + "-" + (rv >= 1 && rv <= 26 ? String.fromCharCode(96 + rv) : rv); }   /* (대표님 12-20 밤) 2027 정식판 = APP_VER "2701-01-01"(숫자 모양 — 이미 나간 폰이 verNum 으로 읽어요) → 화면 "2701-01-a" */ const m = /^(\d{1,3})-(\d{1,3})$/.exec(String(v || "")); const n = m ? +m[1] * 1000 + +m[2] : 0; return n >= 20002 && n <= 20027 ? "20-01-" + String.fromCharCode(n <= 20003 ? 66 : 63 + n - 20000) : String(v || ""); }   // 20-02 · 20-03 = 20-01-B · 20-04 = 20-01-C · 20-05 = 20-01-D (대표님 22:13 한 번에)
 try { document.getElementById("topVer").textContent = verLabel(APP_VER) + " · " + APP_DATE.slice(5); } catch (_e) { /* 글자만 */ }
@@ -1964,6 +2271,7 @@ function openMe() {
   $("meOut").addEventListener("click", function () { const had = !!(history.state && history.state.sheet); closeSheet(); if (!had) { pOutAsk(); return; } let went = false; const go2 = function () { if (went) return; went = true; window.removeEventListener("popstate", go2); setTimeout(pOutAsk, 0); }; window.addEventListener("popstate", go2); setTimeout(go2, 400); });   // (20-12 검수 마-10) 못 보낸 것이 있을 때 [로그아웃]이 안 먹던 것 - 창을 닫으며 부른 '뒤로'가 늦게 와서 방금 뜬 '못 보낸 것 N건' 물음 창을 닫아 버렸어요. 뒤로가 온 다음에 물어요(주문공백 → 거래처 창과 같은 방식)
 
   skSetDraw();
+  if (window.yeon) { const b0 = $("meOut").closest(".seg"); if (b0) { b0.insertAdjacentHTML("beforebegin", '<button class="btn sec2 wide" type="button" id="meYeon" style="margin-top:8px">🎬 여는 화면</button>'); $("meYeon").addEventListener("click", openYeon); } }   // (20-27)
   //  (20-04) 새 주문 알림 켜기 · 끄기 — 팀장 · 대표만
   if (pushCan()) { const seg0 = $("meOut").closest(".seg");
     if (seg0) { seg0.insertAdjacentHTML("beforebegin", '<button class="btn sec2 wide" type="button" id="mePush" style="margin-top:8px">🔔 알림</button>');
@@ -2038,6 +2346,29 @@ async function openAlarm() {
     } catch (e) { if (m.isConnected) m.textContent = "보내지 못했어요 - 신호를 확인해 주세요."; }
     setTimeout(function () { if (b.isConnected) b.disabled = false; }, 5200);
   });
+}
+//  ─── (20-27 · 대표님 12-25) [여는 화면] 창 — 보기 · 소리 · 크기. 이 폰에만 기억해요 ───
+const YE_ON = [["1", "보기"], ["0", "안 보기"]], YE_SND = [["heavy", "쇠"], ["robot", "로봇"], ["movie", "영화"], ["", "끄기"]];
+let yeAc = null, yeSrc = null, yeNth = 0;
+async function yeHear() {   // '쾅 - 징'만 2.6초 들려줘요
+  const o = yeon.get(), my = ++yeNth; if (yeSrc) { try { yeSrc.stop(); } catch (e) { /* 이미 끝남 */ } yeSrc = null; } if (!o.snd || !(o.vol > 0)) return;
+  const C = window.AudioContext || window.webkitAudioContext; if (!C) return; if (!yeAc) yeAc = new C(); yeAc.resume().catch(function () {});
+  const b = await yeAc.decodeAudioData(await yeon.pull(o.snd + ".mp3", "arrayBuffer")); if (my !== yeNth || !$("yeVol") || yeAc.state !== "running") return;   // 막혀 있으면 안 냄(나중에 뒤늦게 나오지 않게)
+  const s = yeAc.createBufferSource(), g = yeAc.createGain(); s.buffer = b; g.gain.value = Math.pow(o.vol / 100, 2); s.connect(g).connect(yeAc.destination); s.start(yeAc.currentTime + .04, 4.33, 2.6); yeSrc = s;
+}
+function openYeon() {
+  const o = yeon.get(), row = function (k, nm, l, v) { return '<div style="margin-top:12px"><b>' + nm + '</b><div class="seg" role="group" aria-label="' + nm + '" style="margin-top:4px">' + l.map(function (x) { return '<button class="chip" type="button" style="flex:1;min-height:48px" data-ye="' + k + '" data-v="' + x[0] + '" aria-pressed="' + (String(v) === x[0]) + '">' + x[1] + "</button>"; }).join("") + "</div></div>"; };
+  openSheet('<h2>여는 화면</h2><div class="card">' + (o.off ? '<div class="small" style="margin-bottom:4px">지금은 회사 설정에서 모두 꺼 두었어요.</div>' : "") + '<div class="small muted">앱을 하루 첫 번 열 때만 나와요. 아무 데나 누르면 바로 넘어가요.</div>' + row("on", "여는 화면", YE_ON, o.on) + row("snd", "소리", YE_SND, o.snd) +
+    '<div style="margin-top:12px"><b>크기</b><div style="display:flex;align-items:center;gap:10px"><input id="yeVol" type="range" min="0" max="100" step="1" value="' + o.vol + '" aria-label="소리 크기" style="flex:1;min-width:0;height:48px;accent-color:var(--pri);touch-action:pan-y"><output id="yeNum" for="yeVol" style="width:44px;text-align:right;font-weight:800;font-variant-numeric:tabular-nums">' + o.vol + '</output></div></div>' +
+    '<div class="tiny muted" style="margin-top:6px">밤 10시부터 아침 7시까지는 소리 없이 나와요. 소리는 폰의 미디어 음량을 따라가요.</div><div class="small" id="yeMsg" role="status" style="min-height:1.5em;margin-top:6px"></div></div><button class="btn ghost wide" type="button" id="yeX" style="margin-top:8px">닫기</button>');
+  const say = function (t) { if ($("yeMsg")) $("yeMsg").textContent = t; }, keep = function (p, t) { say(yeon.set(p) ? t : "폰 저장 공간이 부족해서 기억하지 못했어요."); }, hear = function () { yeHear().catch(function () { say("소리를 받지 못했어요 - 신호를 확인해 주세요."); }); };
+  $("yeX").addEventListener("click", closeSheet);
+  document.querySelectorAll("[data-ye]").forEach(function (b) { b.addEventListener("click", function () {
+    const k = b.dataset.ye, v = b.dataset.v; document.querySelectorAll('[data-ye="' + k + '"]').forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+    if (k === "on") keep(v === "1" ? { on: 1, day: "", miss: 0 } : { on: 0 }, v === "1" ? "다음에 앱을 새로 열 때 나와요." : "이제 안 나와요."); else { keep({ snd: v }, v ? "" : "소리 없이 나와요."); hear(); }
+    yeon.later(500);
+  }); });
+  const vol = $("yeVol"); vol.addEventListener("input", function () { $("yeNum").textContent = vol.value; }); vol.addEventListener("change", function () { $("yeNum").textContent = vol.value; keep({ vol: +vol.value }, +vol.value ? "" : "소리 없이 나와요."); hear(); });
 }
 function openAlarm2() { openAlarm().catch(function () { closeSheet(); }); }   // 켜고 끈 뒤 같은 창을 다시
 //  앱을 열어 둔 동안은 종류마다 다른 짧은 소리 — 앱이 닫혀 있을 때는 폰에 정해진 알림 소리 하나(웹 앱은 종류마다 소리를 못 골라요)
@@ -2269,9 +2600,11 @@ async function afterLogin() {
   if (pwChanged(w)) { signOut(); drawLogin("비밀번호가 바뀌었어요 - 새 비밀번호로 다시 로그인해 주세요."); return; }   // (19-09)
   meChecked = Date.now();
   me = w;
+  let gotSet = !!(got && got.meta);   // 회사 설정을 진짜로 받았나
   if (got && got.meta) settings = got.meta.settings || {};
-  else try { settings = (await metaGet("settings")) || {}; } catch (e) { settings = {}; }
+  else try { settings = (await metaGet("settings")) || {}; gotSet = true; } catch (e) { settings = {}; }
   try { skApply(); } catch (e) { /* 다음 차례에 */ }   // (20-01) 새 테마 스위치 · 내 테마를 회사 설정을 받은 뒤에 맞춰요
+  try { if (window.yeon && gotSet) yeon.srv(settings); } catch (e) { /* 여는 화면만 */ }   // (20-27) 장부에서 여는 화면을 모두 껐나
   if (got && got.meta) { branches = brLive(got.meta.branches); if (Array.isArray(got.meta.bankAccounts)) { pAccsAll = got.meta.bankAccounts; pAccsAt = Date.now(); } }
   else try { branches = brLive(await metaGet("branches")); } catch (e) { branches = []; }
   drawWho();   // (19-43) 호칭 — 대표가 사람별 관리판에서 정한 것(없으면 권한 이름)
