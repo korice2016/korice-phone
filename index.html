@@ -1452,7 +1452,7 @@ function shake(t){let x=0,y=0;for(const p of PARTS){const d=t-T[p.n][0];if(d>0&&
 <script>
 "use strict";
 //  (써니 12-12 22:26) 앱 판 번호 · 만든 날 — 업무폰 앱을 올릴 때마다 이 두 값만 고쳐요(로그인 화면 아래 · 제목 밑 두 곳이 같이 바뀌어요)
-const APP_VER = "20-37", APP_DATE = "2026-12-26";   // 안쪽 번호(새 판 알아보기용 — 모양 '20-03' 그대로 둘 것). 화면에는 verLabel = '20-01-D'
+const APP_VER = "20-38", APP_DATE = "2026-12-27";   // 안쪽 번호(새 판 알아보기용 — 모양 '20-03' 그대로 둘 것). 화면에는 verLabel = '20-01-D'
 //  (써니 12-26 · 21번) 나침반 새 그림 셋(동네 지도 dmap · 업종 dcat · 컨디션 dmood) — 처음엔 모두 꺼짐 = 예전 화면. 대표님이 보신 뒤 켜요
 //   보기: 대표님 폰의 내 정보에서 [새 그림](그 폰만). 모두 켜기: 아래 false → true 로 바꿔 앱을 다시 올리거나, 회사 설정 features.drPic === true(이 칸이 있는 장부는 1월 판부터)
 const DR_PIC_ON = false;
@@ -2941,6 +2941,7 @@ function dayLabel(d) { const m = String(d || "").match(/^(\d{4})-(\d{2})-(\d{2})
 PAGES.ship = async function () {
   $("main").innerHTML = '<div class="empty">오늘 배송을 불러오는 중이에요…</div>';
   await loadShip();
+  if (page !== "ship") return;   // (20-38) 받는 사이 다른 탭으로 갔으면 안 그려요 — 늦게 온 배송 화면이 받은 정보함을 덮었어요
   drawShip();
 };
 var shipOpen = new Set();   // (20-01 · 써니 12-16 수정3차 32) [더보기]로 펼친 곳 — drawShip 보다 위에(검토)
@@ -3341,10 +3342,10 @@ async function fx40Save(btn) {
     d.fieldFix = (Array.isArray(s0.fieldFix) ? s0.fieldFix : []).concat([{ at: now, by: me.name, byId: me.login_id, ch: r.ch, memo: memo, before: r.t0, after: r.t1 }]).slice(-20);
     //  (20-05) 서버 30번 뒤엔 phone_slip_save 가 원가 · phoneFix.prev 를 서버의 지금 줄에서 다시 붙여요(폰은 원가를 모름)
     const saved = await pSlipSave(F.row, d);
-    if (!saved) { toast("그 사이 이 전표가 바뀌었어요 - 다시 열어서 고쳐 주세요."); fx40 = null; closeSheet(); try { await loadShip(); drawShip(); } catch (e) {} return; }
+    if (!saved) { toast("그 사이 이 전표가 바뀌었어요 - 다시 열어서 고쳐 주세요."); fx40 = null; closeSheet(); try { await loadShip(); if (page === "ship") drawShip(); } catch (e) {} return; }
     fx40 = null; closeSheet();
     toast("✓ 고쳤어요 - 합계 " + won(r.t1) + "원");
-    try { await loadShip(); drawShip(); } catch (e) {}
+    try { await loadShip(); if (page === "ship") drawShip(); } catch (e) {}
   } catch (e) { toast("저장하지 못했어요 - " + e.message); }
   finally { F.busy = false; if (btn) btn.disabled = false; }
 }
@@ -3950,6 +3951,7 @@ PAGES.inbox = async function () {
   else ibShowOld = false;
   // (위에서 함께 받음) pAutoTodayLoad — (장부 19-21) 오늘 자동승인으로 들어간 것 — 맨 위 묶음 · 새로 들어온 것은 한 줄 알림
   inboxWait = inboxRows.length; drawTabs();
+  if (page !== "inbox") return;   // (20-38) 받는 사이 다른 탭으로 갔으면 숫자만
   drawInbox();
   csAhead(inboxRows);   // (장부 20-07) 뒤에서 — 기다리지 않아요
 };
@@ -6272,7 +6274,7 @@ async function bxOne(op) {
     op.state = "need"; op.err = /42501|row-level|policy/i.test(String(err.code || "") + " " + String(err.message || "")) && op.op === "photo" ? "사진을 더 못 남겨요(한 배송에 3장까지) 또는 권한이 없어요" : err.message || "서버가 받지 않았어요";
     if (op.kept) try { await bxTx("readwrite", function (st) { return st.put(op); }); } catch (e) { /* 창에만 */ }
     bxSay(op, { ok: false, err: op.err, op: op });
-    if (sess && sess.uid === uid0 && (op.op === "done" || op.op === "undone" || op.op === "note") && page === "ship" && !$("sheetBg")) loadShip().then(drawShip).catch(function () {});   // 화면을 서버의 지금 모습으로
+    if (sess && sess.uid === uid0 && (op.op === "done" || op.op === "undone" || op.op === "note") && page === "ship" && !$("sheetBg")) loadShip().then(function () { if (page === "ship") drawShip(); }).catch(function () {});   // 화면을 서버의 지금 모습으로
     return;
   }
   bx.backN = 0;
@@ -7496,6 +7498,7 @@ drawInbox = (function (base) {
 PAGES.cust = (function (base) {
   return async function () {
     const r = await base.apply(this, arguments);
+    if (page !== "cust") return r;   // (20-38)
     if (canAll() && feat("memo") && $("main") && !document.querySelector(".hb-line")) { $("main").insertAdjacentHTML("afterbegin", dueLineHtml()); dueLineWire(); }
     //  등급 꼬리표는 전표를 받은 뒤 — 받으면 목록을 다시 그려요
     if (canAll()) { const g0 = pGr; pDueLoad().then(function () { if (pGr !== g0 && $("cuQ")) $("cuQ").dispatchEvent(new Event("input")); }).catch(function () { /* 꼬리표만 빠짐 */ }); }   // 지점을 바꾸면 새로 셈(pDueLoad 가 지점 · 시간으로 기억)
@@ -9320,6 +9323,7 @@ PAGES.boss = async function () {
   let ss = null; try { ss = await bossStoreGet("srvSum"); } catch (e) { ss = null; }   // (장부 19-46 사) 서버가 밤 · 새벽에 센 요약 — PC 장부가 꺼져 있어도
   try { todo = (await metaGet("bossTodo")) || {}; } catch (e) { todo = {}; }
   try { fbs = (await metaGet("feedback")) || []; } catch (e) { fbs = []; }
+  if (page !== "boss") return;   // (20-38)
   const unread = (Array.isArray(fbs) ? fbs : []).filter(function (f) { return f && !f.deleted && !(f.reads || []).some(function (r) { return r.byId === me.login_id; }) && f.byId !== me.login_id; }).length;
   let h = "";
   if (snap && snap.books) {
@@ -9545,6 +9549,7 @@ PAGES.house = async function () {
   const rows = ((await api("/rest/v1/household?select=id,data&deleted=eq.false&order=id.desc&limit=3000")) || []).filter(function (r) { return r.data && String(r.data.date || "").slice(0, 7) === hhMonth; });
   let fixed = [];
   try { fixed = (await bossStoreGet("hhFixed")) || []; } catch (e) { fixed = []; }
+  if (page !== "house") return;   // (20-38)
   const all = rows.map(function (r) { return Object.assign({ id: r.id }, r.data); }).concat(fixed.filter(function (f) { return !f.gone; }).map(function (f) { return { id: "fx-" + f.id, date: hhMonth + "-" + pad(f.day || 1), io: "출금", amount: f.amount, cat: f.cat || "고정 지출", memo: f.name + " (고정)", fixed: true }; }));
   const tot = {}; let outSum = 0, inSum = 0;
   all.forEach(function (x) { if (x.io === "입금") inSum += num(x.amount); else { outSum += num(x.amount); tot[x.cat || "기타"] = (tot[x.cat || "기타"] || 0) + num(x.amount); } });
@@ -9735,6 +9740,7 @@ $("topPo").addEventListener("click", function () { if (me && canAll()) poStart()
 PAGES.fb = async function () {
   let list = [];
   try { list = ((await metaGet("feedback")) || []).filter(function (f) { return f && f.byId === me.login_id && !f.deleted; }).slice(-20).reverse(); } catch (e) { list = []; }
+  if (page !== "fb") return;   // (20-38)
   $("main").innerHTML = '<div class="card"><button class="btn wide" type="button" id="fbNew">💬 피드백 쓰기</button><p class="small muted">여기서 쓰면 이 화면 그림이, 올라온 창의 오른쪽 위 [💬]를 누르면 그 창 그림이 같이 가요.</p></div>' +   // (20-12 검수 라-4) 안내 글 — 예전 글의 '위쪽 [피드백] 단추'는 19-50 에서 없앤 단추였어요
     '<div class="sec">내가 보낸 것</div>' + (list.length ? list.map(function (f) { return '<div class="card"><div class="tiny muted">' + esc(mdhm(f.at)) + ((f.reads || []).length ? " · 읽음" : "") + '</div><div style="white-space:pre-wrap">' + esc(f.text) + "</div></div>"; }).join("") : '<div class="empty">아직 없어요</div>') +
     '<div class="card"><button class="btn ghost wide" type="button" id="fbOut">로그아웃</button></div>';
@@ -11091,6 +11097,10 @@ try {
     ["학교·병원 급식", "🏫", 14, 16, 0], ["양식·외국음식", "🍝", 15, 17, 0], ["호프·주점", "🍺", 16, 18, 0], ["카페·간식", "☕", 14, 16, 0], ["편의점", "🏪", 14, 16, 0], ["그 밖", "🍽️", 14, 16, 0]];
   const DR_COL = ["#e06a00", "#a8371f", "#c29200", "#1f6fd1", "#c2185b", "#7a4a1e", "#b8860b", "#8e24aa", "#0b7f4f", "#00838a", "#3b465c", "#4a4fc4", "#5d7a00", "#ad5f2b", "#6a5acd", "#8a5a44", "#2e7d9a", "#6b7586"];
   const DR_REG = ["#ffd166", "#f4a6b8", "#9ad7c5", "#b8b5f2", "#f7b27a"], DR_REGE = ["🏙️", "🎨", "🌉", "🚉", "🏘️"];
+  //  보여 줄 때의 업종 — 허가 업태가 분식 · 한식인데 이름은 국수집인 곳을 [국수·냉면](2번)으로. 원래 번호(서버 자료 · 저장하는 업종)는 안 바꿔요
+  //   · 옮기지 않는 이름: 다른 주메뉴가 같이 든 집(○○보쌈칼국수 · ○○갈비냉면 · 돈까스와 냉면) · 쌀국수(외국음식) · 우연히 든 글자(한국수출 · 한국수자원 · 한국수산 · 국수역) · 급식(12)과 편의점(16)
+  const DR_NOOD = /국수(?!출|자원|산|력|역|리|도)|냉면/, DR_KEEP = /쌀국수|베트남|월남|태국|갈비|숯불|삼겹|냉삼|불고기|제육|한우|정육|보쌈|족발|곱창(?!국수)|막창|대창|닭한마리|백숙|치킨|통닭|찜닭|[돈동][까가]스|카츠|초밥|스시|덮밥|비빔밥|짜장|짬뽕|탕수육|마라|국밥|곰국|순대|해장국|육개장(?!칼국수)|탕|아구찜|김밥|떡볶[이기]|분식|커피|카페|프레소/;
+  function drSee(c, name) { const n = String(name || ""); return c >= 0 && c !== 2 && c !== 12 && c !== 16 && DR_NOOD.test(n) && !DR_KEEP.test(n.replace(/\s/g, "")) ? 2 : c; }
   function drJson(t) { try { const v = typeof t === "string" ? JSON.parse(t || "null") : t; return v && typeof v === "object" ? v : {}; } catch (e) { return {}; } }
   //  → [{ i, n 이름, e 그림(이모지나 그림 주소), a, b 추천 시간(시), on, col }] — 이모지 자리에 그림 주소(data: · https: · 파일 이름.svg/png)를 넣으면 그림이 나와요
   function drCats(text) {
@@ -13224,6 +13234,7 @@ try {
   function drGoal() { const i = DR_C.indexOf(t33Cond()); return DR_GOAL[i < 0 ? 1 : i]; }
   function drE(e, cls) { return /[\/.:]/.test(e) ? '<img class="' + (cls || "") + '" src="' + esc(e) + '" alt="">' : esc(e); }   // 그림 갈아 끼우기 — 이모지 자리에 그림 주소
   function drCat(i) { return (dr.cats || (dr.cats = drCats(settings && settings.shopCats)))[i] || { i: i, n: "", e: "📍", a: 9, b: 11, col: "#6b7586" }; }
+  function drVc(r) { return settings && settings.features && settings.features.noodleTab === false || !drCat(2).on || dr.room === "map" && dr.kinds.indexOf(2) < 0 ? r.c : drSee(r.c, r.name); }   // (20-38) 보여 줄 업종 — 국수집은 [국수·냉면](그 업종을 안 골랐으면 원래 칸에 — 가게가 아무 데도 안 보이는 일이 없게). 담고 저장하는 번호는 r.c 그대로. 끄기 = 회사 설정 noodleTab
   function drOf(name) { const n = String(name || "").replace(/^기존\s*/, ""); return drCats(settings && settings.shopCats).find(function (c) { return c.n === n || DR_CATS[c.i][0] === n; }) || null; }
 
   //  ── 들어가기 · 나가기 ──
@@ -13431,18 +13442,19 @@ try {
   async function drAsk(cats, area, off, tag) {   // area = { list } 또는 { box }
     const reg = drReg(), gen = dr.gen, qs = cats.map(drQ); qs.forEach(function (q) { q.st = "wait"; q.got[tag] = 1; }); drRe("map");
     try { const r = await rpc("shop_box", { p: Object.assign({ book: dr.book, cats: cats, n: 20, off: off || 0 }, area) }); if (!sess || dr.gen !== gen || drReg() !== reg) return; if (!r || !r.cats) throw new Error("답이 없어요"); drPutPool(r.cats); qs.forEach(function (q) { q.st = ""; }); }
-    catch (e) { if (dr.gen !== gen || drReg() !== reg) return; const t = drFail(e); if (t === "gone") return; qs.forEach(function (q) { q.st = t; delete q.got[tag]; if (off) q.lim = off; }); } drRe("map");
+    catch (e) { if (dr.gen !== gen || drReg() !== reg) return; const t = drFail(e); if (t === "gone") return; qs.forEach(function (q) { q.st = t; delete q.got[tag]; }); if (off) drQ(cats[0]).lim = off; } drRe("map");
   }
-  function drFirst(cats) { const l = cats.filter(function (i) { return !drQ(i).got.reg; }); if (l.length) drAsk(l, { list: drList(drReg().d) }, 0, "reg"); }
-  function drMoved() { clearTimeout(dr.tm); dr.tm = setTimeout(function () { if (dr.room !== "map" || !dr.V || !dr.vw) return; const a = drLL(dr.V.x - dr.vw / 2 / dr.V.k, dr.V.y + dr.vh / 2 / dr.V.k), b = drLL(dr.V.x + dr.vw / 2 / dr.V.k, dr.V.y - dr.vh / 2 / dr.V.k); if (b[0] - a[0] > .12) return; const bx = [a[0], a[1], b[0], b[1]].map(function (v) { return Math.round(v * 1e5) / 1e5; }), key = bx.map(function (v) { return Math.round(v * 2000); }).join(","); if (!drQ(dr.cat).got[key] && drQ(dr.cat).st !== "wait") drAsk([dr.cat], { box: bx }, 0, key); }, 500); }   // 옮긴 자리의 가게를 저절로(아주 넓게 보면 안 물어요)
-  function drMore() { const q = drQ(dr.cat), was = q.lim; q.lim += 20; drAsk([dr.cat], dr.box && dr.V && !dr.V.home ? { box: dr.box } : { list: drList(drReg().d) }, was, "m" + was + (dr.V && dr.V.home ? "" : JSON.stringify(dr.box))); }
+  function drNeed(i, tag) { return i === 2 && drCat(2).on && !(settings && settings.features && settings.features.noodleTab === false) ? [2].concat([0, 1, 4, 6, 7, 8, 14].filter(function (c) { return !drQ(c).got[tag]; })) : [i]; }   // 국수집은 분식(셋 중 둘) · 한식 들로 등록된 곳이 많아 [국수·냉면]을 볼 때는 그 업종도 같이 물어요 — 안 그러면 지도를 옮긴 뒤 아무 칸에도 안 나와요
+  function drFirst(cats) { const l = (cats.indexOf(2) < 0 ? cats : cats.concat(drNeed(2, "reg").filter(function (i) { return cats.indexOf(i) < 0; }))).filter(function (i) { return !drQ(i).got.reg; }); if (l.length) drAsk(l, { list: drList(drReg().d) }, 0, "reg"); }
+  function drMoved() { clearTimeout(dr.tm); dr.tm = setTimeout(function () { if (dr.room !== "map" || !dr.V || !dr.vw) return; const a = drLL(dr.V.x - dr.vw / 2 / dr.V.k, dr.V.y + dr.vh / 2 / dr.V.k), b = drLL(dr.V.x + dr.vw / 2 / dr.V.k, dr.V.y - dr.vh / 2 / dr.V.k); if (b[0] - a[0] > .12) return; const bx = [a[0], a[1], b[0], b[1]].map(function (v) { return Math.round(v * 1e5) / 1e5; }), key = bx.map(function (v) { return Math.round(v * 2000); }).join(","); if (!drQ(dr.cat).got[key] && drQ(dr.cat).st !== "wait") drAsk(drNeed(dr.cat, key), { box: bx }, 0, key); }, 500); }   // 옮긴 자리의 가게를 저절로(아주 넓게 보면 안 물어요)
+  function drMore() { const q = drQ(dr.cat), was = q.lim; q.lim += 20; const tag = "m" + was + (dr.V && dr.V.home ? "" : JSON.stringify(dr.box)); drAsk(drNeed(dr.cat, tag), dr.box && dr.V && !dr.V.home ? { box: dr.box } : { list: drList(drReg().d) }, was, tag); }
   function drHas(id) { return dr.board.some(function (x) { return x.id === id; }); }
   function drTog(r) {
     const at = dr.board.findIndex(function (x) { return x.id === r.id; }); if (at < 0 && r.known) { toast("이미 우리 거래처예요"); return; } if (at < 0 && dr.board.length >= 40) { toast("한 번에 40곳까지 담을 수 있어요"); return; }
     if (at >= 0) dr.board.splice(at, 1); else dr.board.push({ id: r.id, name: r.name, c: r.c, dong: r.dong, addr: r.addr, z: r.z, lat: r.lat, lng: r.lng, a: r.a }); drPut({ board: dr.board, kinds: dr.kinds, book: dr.book }); drRe("map");
   }
   function drShort(a) { return String(a || "").replace(/^(서울특별시|경기도|인천광역시)\s*/, ""); }
-  function drRow(r, act) { return '<div class="dr-row' + (drHas(r.id) ? " on" : "") + (r.known ? " kn" : "") + '"><span>' + drE(drCat(r.c).e) + "</span><div><b>" + esc(r.name) + "</b><small>" + (r.lat == null ? "위치 없음 · " : "") + esc(drShort(r.addr)) + (r.z ? " · " + won(r.z) + "㎡" : "") + (r.known ? '</small><small class="k">이미 우리 거래처' : r.go != null ? '</small><small class="k">오늘 ' + esc(r.go === dr.book ? "다른 팀장님이" : t33Br(r.go) + "이") + " 가요" : "") + "</small></div>" + act + "</div>"; }
+  function drRow(r, act) { return '<div class="dr-row' + (drHas(r.id) ? " on" : "") + (r.known ? " kn" : "") + '"><span>' + drE(drCat(drVc(r)).e) + "</span><div><b>" + esc(r.name) + "</b><small>" + (r.lat == null ? "위치 없음 · " : "") + esc(drShort(r.addr)) + (r.z ? " · " + won(r.z) + "㎡" : "") + (r.known ? '</small><small class="k">이미 우리 거래처' : r.go != null ? '</small><small class="k">오늘 ' + esc(r.go === dr.book ? "다른 팀장님이" : t33Br(r.go) + "이") + " 가요" : "") + "</small></div>" + act + "</div>"; }
   function drP(o, w, h, v) { return [(o.x - v.x) * v.k + w / 2, (o.y - v.y) * v.k + h / 2]; }
   function drBase(g, w, h, v, map) { if (map) return; g.fillStyle = "#d6d2c7"; const r = Math.max(1.3, Math.min(9, v.k * 7)), f = r < 3; dr.dots.forEach(function (s) { const x = (s.x - v.x) * v.k + w / 2, y = (s.y - v.y) * v.k + h / 2; if (x < 0 || y < 0 || x > w || y > h) return; if (f) g.fillRect(x - r, y - r, r * 2, r * 2); else { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } }); }
   DR_DRAW.map = function (s, first) {
@@ -13464,16 +13476,16 @@ try {
       dr.pool.forEach(function (r) { if (r.lat != null) Object.assign(r, drXY(r)); });
     }
     const V = dr.V, a = drLL(V.x - w / 2 / V.k, V.y + h / 2 / V.k), b = drLL(V.x + w / 2 / V.k, V.y - h / 2 / V.k); dr.box = [a[0], a[1], b[0], b[1]].map(function (v) { return Math.round(v * 1e5) / 1e5; }); const kk = dkView(s.querySelector(".dr-mp"), V, w, h, function () { drRe("map"); }); drBase(g, w, h, V, kk);
-    const q = drQ(dr.cat), inn = function (r) { if (r.lat == null) return false; const p = drP(r, w, h, V); return p[0] > 6 && p[1] > 6 && p[0] < w - 6 && p[1] < h - 6; }, all = []; dr.pool.forEach(function (r) { if (r.c === dr.cat) all.push(r); });
+    const q = drQ(dr.cat), inn = function (r) { if (r.lat == null) return false; const p = drP(r, w, h, V); return p[0] > 6 && p[1] > 6 && p[0] < w - 6 && p[1] < h - 6; }, all = []; let raw = 0; dr.pool.forEach(function (r) { if (r.c === dr.cat && !V.home && inn(r)) raw++; if (drVc(r) === dr.cat) all.push(r); });   // raw = 서버가 이 업종으로 준 곳 수(더 보기를 물을지)
     const ord = function (x, y) { return (x.known || 0) - (y.known || 0) || y.score - x.score || (x.id < y.id ? -1 : 1); }, seen = all.filter(V.home ? function (r) { return r.lat != null; } : inn).sort(ord), l = seen.slice(0, q.lim), no = V.home ? all.filter(function (r) { return r.lat == null; }) : [], bd = dr.board.map(function (x) { return Object.assign({}, x, x.lat != null ? drXY(x) : {}); }).filter(inn), G = new Map(), put = {};
     l.concat(bd).forEach(function (r) { if (!inn(r) || put[r.id]) return; put[r.id] = 1; const k = r.lat.toFixed(5) + "_" + r.lng.toFixed(5); if (G.has(k)) G.get(k).push(r); else G.set(k, [r]); });
     const L = [], used = kk ? [[0, h - 26, 76, h]] : [], fs = 15; dr.hit = []; { const o = s.querySelector("canvas").getBoundingClientRect(); s.querySelectorAll(".dr-mt button:not(.hidden),.dr-mz button").forEach(function (b) { const c = b.getBoundingClientRect(); used.push([c.left - o.left - 3, c.top - o.top - 3, c.right - o.left + 3, c.bottom - o.top + 3]); }); } G.forEach(function (gl, k) { const p = drP(gl[0], w, h, V), on = gl.some(function (r) { return drHas(r.id); }), r = on || gl.length > 1 ? 12 : 9; dr.hit.push({ x: p[0], y: p[1], k: k, l: gl }); used.push([p[0] - r, p[1] - r, p[0] + r, p[1] + r]); L.push({ x: p[0], y: p[1], l: gl, on: on, r: r, k: k }); }); g.lineWidth = 2.5;
-    L.forEach(function (o) { const kn = o.l.every(function (r) { return r.known; }); g.beginPath(); g.arc(o.x, o.y, o.r, 0, 7); g.fillStyle = kn ? "#fff" : drCat(o.l[0].c).col; g.fill(); g.strokeStyle = kn ? "#8a93a5" : o.on ? "#1b2440" : "#fff"; g.stroke(); if (o.on || o.l.length > 1) { g.fillStyle = kn ? "#525e78" : "#fff"; g.textAlign = "center"; g.font = "700 13px sans-serif"; g.fillText(o.on ? "✓" : o.l.length, o.x, o.y + 4.5); } });
-    g.textAlign = "left"; g.font = "700 " + fs + 'px "Pretendard","Noto Sans KR","Malgun Gothic",sans-serif'; g.lineWidth = 5; g.lineJoin = "round";
-    L.forEach(function (o) { const t = o.l[0].name.slice(0, 11) + (o.l.length > 1 ? " 외 " + (o.l.length - 1) : ""), tw = g.measureText(t).width; [[o.r + 3, 5], [-tw - o.r - 3, 5], [-tw / 2, -o.r - 5], [-tw / 2, o.r + fs]].some(function (d) { const b2 = [o.x + d[0], o.y + d[1] - fs, o.x + d[0] + tw, o.y + d[1] + 4]; if (b2[0] < 0 || b2[2] > w || b2[1] < 0 || b2[3] > h || used.some(function (u) { return b2[0] < u[2] && b2[2] > u[0] && b2[1] < u[3] && b2[3] > u[1]; })) return false; used.push(b2); g.strokeStyle = "#fff"; g.strokeText(t, b2[0], o.y + d[1]); g.fillStyle = "#1b2440"; g.fillText(t, b2[0], o.y + d[1]); return true; }); });
+    L.forEach(function (o) { const kn = o.l.every(function (r) { return r.known; }); g.beginPath(); g.arc(o.x, o.y, o.r, 0, 7); g.fillStyle = kn ? "#fff" : drCat(drVc(o.l[0])).col; g.fill(); g.strokeStyle = kn ? "#8a93a5" : o.on ? "#1b2440" : "#fff"; g.stroke(); if (o.on || o.l.length > 1) { g.fillStyle = kn ? "#525e78" : "#fff"; g.textAlign = "center"; g.font = "700 13px sans-serif"; g.fillText(o.on ? "✓" : o.l.length, o.x, o.y + 4.5); } });
+    g.textAlign = "left"; g.font = "700 " + fs + 'px "Pretendard","Noto Sans KR","Malgun Gothic",sans-serif'; g.lineWidth = 1;   // (20-38) 이름 뒤 흰 바탕 — 지도 글자와 안 겹치게. 자리를 잴 때도 바탕 크기로
+    L.forEach(function (o) { const t = o.l[0].name.slice(0, 11) + (o.l.length > 1 ? " 외 " + (o.l.length - 1) : ""), tw = g.measureText(t).width; [[o.r + 6, 5], [-tw - o.r - 6, 5], [-tw / 2, -o.r - 7, 1], [-tw / 2, o.r + fs + 2, 1]].some(function (d) { const x = d[2] ? Math.max(5, Math.min(w - tw - 5, o.x + d[0])) : o.x + d[0], b2 = [x - 4, o.y + d[1] - fs, x + tw + 4, o.y + d[1] + 5]; if (b2[0] < 0 || b2[2] > w || b2[1] < 0 || b2[3] > h || used.some(function (u) { return b2[0] < u[2] && b2[2] > u[0] && b2[1] < u[3] && b2[3] > u[1]; })) return false; used.push(b2); g.beginPath(); if (g.roundRect) g.roundRect(b2[0], b2[1], b2[2] - b2[0], fs + 5, 5); else g.rect(b2[0], b2[1], b2[2] - b2[0], fs + 5); g.fillStyle = "#fff"; g.fill(); g.strokeStyle = "#b9c1d0"; g.stroke(); g.fillStyle = "#1b2440"; g.fillText(t, b2[0] + 4, o.y + d[1]); return true; }); });
     s.querySelector(".dr-chips").innerHTML = dr.kinds.map(function (i) { const c = drCat(i); return '<button type="button" data-k="' + i + '" aria-pressed="' + (i === dr.cat) + '">' + drE(c.e, "s") + " " + esc(c.n) + "</button>"; }).join("");
     const ls = s.querySelector(".dr-ls"), y = ls.scrollTop, hg = dr.hl && G.get(dr.hl), sh = hg || l.concat(no), act = function (r) { return r.known && !drHas(r.id) ? "" : '<button type="button" data-id="' + esc(r.id) + '" aria-label="' + esc(r.name) + (drHas(r.id) ? ' 빼기">빼기' : ' 담기">담기') + "</button>"; }, err = q.st && q.st !== "wait";
-    ls.innerHTML = (hg ? '<div class="dr-hg"><b>이 건물 ' + hg.length + '곳</b><button type="button" class="dr-line" data-all="1">모두 보기</button></div>' : "") + sh.map(function (r) { return drRow(r, act(r)); }).join("") + (err ? '<p class="dr-e">' + esc(q.st) + ' <button type="button" class="dr-line" data-re="1">다시</button></p>' : q.st === "wait" ? '<p class="dr-e">가게를 찾는 중이에요…</p>' : !sh.length ? '<p class="dr-e">' + (V.home ? "이 동네에는 " + esc(drCat(dr.cat).n) + " 가게가 없어요." : "이 화면에는 없어요. 지도를 옮기거나 줄여 보세요.") + "</p>" : !hg && q.lim < 400 && (seen.length > q.lim || (V.home ? q.n > q.lim : seen.length >= q.lim)) ? '<button type="button" class="dr-line dr-more" data-more="1">더 보기</button>' : ""); ls.scrollTop = y;
+    ls.innerHTML = (hg ? '<div class="dr-hg"><b>이 건물 ' + hg.length + '곳</b><button type="button" class="dr-line" data-all="1">모두 보기</button></div>' : "") + sh.map(function (r) { return drRow(r, act(r)); }).join("") + (err ? '<p class="dr-e">' + esc(q.st) + ' <button type="button" class="dr-line" data-re="1">다시</button></p>' : q.st === "wait" ? '<p class="dr-e">가게를 찾는 중이에요…</p>' : !sh.length ? '<p class="dr-e">' + (V.home ? "이 동네에는 " + esc(drCat(dr.cat).n) + " 가게가 없어요." : "이 화면에는 없어요. 지도를 옮기거나 줄여 보세요.") + "</p>" : !hg && q.lim < 400 && (seen.length > q.lim || (V.home ? q.n > q.lim : raw >= q.lim)) ? '<button type="button" class="dr-line dr-more" data-more="1">더 보기</button>' : ""); ls.scrollTop = y;
     s.querySelector(".dr-tr p").innerHTML = "내 쟁반 " + dr.board.length + "곳<small>" + (dr.board.length >= drGoal() ? "이만하면 충분해요" : "오늘은 " + drGoal() + "곳쯤") + "</small>"; const go = s.querySelector("#drGoBtn"); go.disabled = !dr.board.length || !!dr.saving; go.textContent = dr.saving ? "담는 중…" : "출발";
   };
   function drLater() { if (!dr.raf) dr.raf = requestAnimationFrame(function () { dr.raf = 0; drRe("map"); }); }
@@ -13509,7 +13521,7 @@ try {
     if (!L) { s.innerHTML = drBar("오늘 갈 곳") + '<p class="dr-wait">목록을 펴는 중이에요…</p>'; drWire(s); if (!dr.goWait) { dr.goWait = 1; drWait(15000).then(function (ok) { dr.goWait = 0; if (dr.room !== "go" || !dr.on) return; if (ok) drRe("go"); else { const p = drS("go") && drS("go").querySelector(".dr-wait"); if (p) p.textContent = "목록을 못 받았어요. 닫고 다시 열어 주세요"; } }); } return; }
     const left = L.filter(function (r) { return !r.done; }).length; let n = 0;
     const html = drBar(!L.length ? "오늘 갈 곳이 비었어요" : left ? "오늘 " + L.length + "곳, 다녀올게요!" : "오늘 " + L.length + "곳, 다 돌았어요!") + '<div class="dr-gm"><canvas aria-hidden="true"></canvas></div><ol class="dr-gl">' + L.map(function (r, i) {
-      const c = drOf(r.kind), ad = cpAddrOf(r, cpNewOf(r, t52.cx.pros)); return '<li class="dr-row' + (r.done ? " done" : "") + '"><button type="button" class="o" data-i="' + i + '"><i>' + (r.done ? "✓" : i + 1) + "</i><span><b>" + (c ? drE(drCat(c.i).e, "s") + " " : "") + esc(r.name) + "</b><small>" + esc([ad && !ad.none ? drShort(ad.text) : r.area || "", c ? "추천 " + drTime(drCat(c.i).a, drCat(c.i).b) : ""].filter(Boolean).join(" · ")) + '</small></span></button><button type="button" class="u" data-u="' + i + '"' + (i ? "" : " disabled") + ' aria-label="' + esc(r.name) + ' 위로">▲</button><button type="button" class="u" data-n="' + i + '"' + (i < L.length - 1 ? "" : " disabled") + ' aria-label="' + esc(r.name) + ' 아래로">▼</button></li>'; }).join("") + '</ol><div class="dr-foot"><button type="button" class="dr-line" id="drRedo">다시 고르기</button><button type="button" class="dr-line" id="drSunny">오늘은 써니 추천으로</button></div>', gm = s.querySelector(".dr-gm"); if (gm) { Array.from(s.children).forEach(function (c) { if (c !== gm) c.remove(); }); const t = document.createElement("div"); t.innerHTML = html; let past = false; Array.from(t.children).forEach(function (c) { if (c.classList.contains("dr-gm")) past = true; else s.insertBefore(c, past ? null : gm); }); } else s.innerHTML = html; drWire(s); n = L.length;
+      const c0 = drOf(r.kind), c = c0 && drCat(drVc({ c: c0.i, name: r.name })), ad = cpAddrOf(r, cpNewOf(r, t52.cx.pros)); return '<li class="dr-row' + (r.done ? " done" : "") + '"><button type="button" class="o" data-i="' + i + '"><i>' + (r.done ? "✓" : i + 1) + "</i><span><b>" + (c ? drE(drCat(c.i).e, "s") + " " : "") + esc(r.name) + "</b><small>" + esc([ad && !ad.none ? drShort(ad.text) : r.area || "", c ? "추천 " + drTime(drCat(c.i).a, drCat(c.i).b) : ""].filter(Boolean).join(" · ")) + '</small></span></button><button type="button" class="u" data-u="' + i + '"' + (i ? "" : " disabled") + ' aria-label="' + esc(r.name) + ' 위로">▲</button><button type="button" class="u" data-n="' + i + '"' + (i < L.length - 1 ? "" : " disabled") + ' aria-label="' + esc(r.name) + ' 아래로">▼</button></li>'; }).join("") + '</ol><div class="dr-foot"><button type="button" class="dr-line" id="drRedo">다시 고르기</button><button type="button" class="dr-line" id="drSunny">오늘은 써니 추천으로</button></div>', gm = s.querySelector(".dr-gm"); if (gm) { Array.from(s.children).forEach(function (c) { if (c !== gm) c.remove(); }); const t = document.createElement("div"); t.innerHTML = html; let past = false; Array.from(t.children).forEach(function (c) { if (c.classList.contains("dr-gm")) past = true; else s.insertBefore(c, past ? null : gm); }); } else s.innerHTML = html; drWire(s); n = L.length;
     s.querySelector(".dr-gl").scrollTop = y; s.querySelector("#drSunny").addEventListener("click", drSunny);
     s.querySelector("#drRedo").addEventListener("click", function () {   // 만든 목록을 쟁반에 그대로 담고 문으로 — 더 담거나 빼서 다시 [출발]
       dr.board = L.map(function (r) { const a = t52AddOf(r), c = drOf(r.kind), p = cpPos(r); return { id: a.cid && /^S/.test(a.cid) ? a.cid : a.id, name: r.name, c: c ? c.i : -1, dong: r.area || "", addr: a.addr, lat: p ? p.lat : null, lng: p ? p.lng : null, a: a }; }); drPut({ board: dr.board, book: dr.book }); dr.way = []; drTo("area");
