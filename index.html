@@ -375,13 +375,13 @@ details.at50[open] { background: var(--card); border: 1px solid var(--line); bor
 .qt { margin-left: auto; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .qt[id^="seL"] { font-size: 18px; font-weight: 700; }   /* (20-01 · 써니 12-16 수정3차 17) 수량 고치기 줄 금액 = 단가 글씨와 같은 크기 */
 /* (12-23 · 대표님 시안 4) 주문 확인 — 품목 한 줄(이름 · 직전가격 | 수량 × 단가) · 최근 품목에 직전 가격 · '+N개 ›' · 배송일 한 줄 · 미수 크게 */
-.de-it.n2 { display: flex; align-items: center; gap: 4px; padding: 6px 4px 6px 10px; }
+.de-it.n2 { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; padding: 6px 4px 5px 10px; } .de-it.n2 > .de-pv { flex: 1 0 100%; min-width: 0; line-height: 18px; }
 .n2 .de-nm { flex: 1; min-width: 0; line-height: 1.25; overflow-wrap: anywhere; }
 .n2 .qstk { width: 42px; height: 58px; } .n2 .qbox.q3 { width: calc(3ch + 8px); height: 58px; padding: 0 2px; } .n2 .qx { font-size: 12px; }
 .n2 .de-pr { flex: none; width: calc(7ch + 26px); text-align: right; } .n2 .de-pr .qbox.p7 { width: 100%; height: 36px; font-size: 17px; padding: 0 6px; }
 .n2 .de-pr .qt { display: block; margin: 2px 4px 0 0; font-size: 13px; font-weight: 700; line-height: 20px; overflow: visible; }
 .de50 .n2 .de-x { position: relative; min-width: 26px; width: 26px; min-height: 44px; } .de50 .n2 .de-x::after { content: ""; position: absolute; inset: -6px -6px -6px 0; } .n2 .de-nm .t24tag { display: block; margin-left: 0; white-space: normal; }
-.de-pv { display: block; font-size: 13px; color: var(--muted); } .de-pv.r { color: #c62828; font-weight: 700; }
+.de-pv { display: block; font-size: 13px; color: var(--muted); } .t24t tr:has(+ .pv39) > td { border-bottom: 0 !important; padding-bottom: 0; } .t24t .de-pv { text-align: left; } .t24t .pv39 > td { padding-top: 0; white-space: nowrap; } .de-pv.tap { position: relative; width: fit-content; white-space: nowrap; letter-spacing: -.3px; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; } .de-pv.tap::after { content: ""; position: absolute; inset: -8px -6px; } .de-pv.r { color: #c62828; font-weight: 700; }
 .de-pvc { display: block; color: #c62828; font-weight: 700; font-size: 13px; white-space: nowrap; }
 .de50 .chip.ch2 { height: 42px; min-height: 42px !important; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; line-height: 1.15; border-radius: 10px; padding: 0 11px; }
 .ch2 b { font-size: 13px; font-weight: 600; } .ch2 small { font-size: 12px; font-weight: 700; } .ch2 i { font-style: normal; font-weight: 400; opacity: .7; margin-left: 5px; font-size: 11px; }
@@ -1452,7 +1452,7 @@ function shake(t){let x=0,y=0;for(const p of PARTS){const d=t-T[p.n][0];if(d>0&&
 <script>
 "use strict";
 //  (써니 12-12 22:26) 앱 판 번호 · 만든 날 — 업무폰 앱을 올릴 때마다 이 두 값만 고쳐요(로그인 화면 아래 · 제목 밑 두 곳이 같이 바뀌어요)
-const APP_VER = "20-38", APP_DATE = "2026-12-27";   // 안쪽 번호(새 판 알아보기용 — 모양 '20-03' 그대로 둘 것). 화면에는 verLabel = '20-01-D'
+const APP_VER = "20-39", APP_DATE = "2026-12-28";   // 안쪽 번호(새 판 알아보기용 — 모양 '20-03' 그대로 둘 것). 화면에는 verLabel = '20-01-D'
 //  (써니 12-26 · 21번) 나침반 새 그림 셋(동네 지도 dmap · 업종 dcat · 컨디션 dmood) — 처음엔 모두 꺼짐 = 예전 화면. 대표님이 보신 뒤 켜요
 //   보기: 대표님 폰의 내 정보에서 [새 그림](그 폰만). 모두 켜기: 아래 false → true 로 바꿔 앱을 다시 올리거나, 회사 설정 features.drPic === true(이 칸이 있는 장부는 1월 판부터)
 const DR_PIC_ON = false;
@@ -3680,7 +3680,7 @@ async function openSaleDraft(c) {
     const box = $("sdOkBox");
     box.hidden = false;
     box.innerHTML = '<div class="card"><div><b>' + esc(c.name) + "</b> · " + esc(dr.date.slice(5)) + " 배송</div>" +
-        dr.items.map(function (it) { return '<div class="row small" style="margin-top:4px"><span class="grow">' + esc(it.name) + (it.spec ? " " + esc(it.spec) : "") + pPriceTag(st, it) + '</span><span class="num">' + esc(String(it.qty)) + " × " + won(it.price) + " = <b>" + won(pRound(it.qty * it.price)) + "</b></span></div>"; }).join("") +
+        dr.items.map(function (it, k) { return '<div class="row small" style="margin-top:4px"><span class="grow">' + esc(it.name) + (it.spec ? " " + esc(it.spec) : "") + pPriceTag(st, it) + pPrevHtml(st, it, k, true) + '</span><span class="num">' + esc(String(it.qty)) + " × " + won(it.price) + " = <b>" + won(pRound(it.qty * it.price)) + "</b></span></div>"; }).join("") +
         (dr.memo ? '<div class="small muted" style="margin-top:4px">메모: ' + esc(dr.memo) + "</div>" : "") + "</div>" +
       '<div class="card"><div class="row"><span class="grow">합계' + (noPrice ? ' <span class="small" style="color:#c62828">(단가 미정 ' + noPrice + "개 빼고)</span>" : "") + '</span><b class="num">' + won(total) + "원</b></div>" +
         '<div class="row small"><span class="grow">지금 미수</span><span class="num">' + (st.bal == null ? "—" : pMinus(st.bal) + "원") + "</span></div>" +
@@ -3689,9 +3689,11 @@ async function openSaleDraft(c) {
       (why ? '<div class="dr-band big"><b>' + esc(pWhyLine(why)) + "</b><span>장부 PC가 켜질 때 들어가요.</span></div>"
         : '<p class="small"><b>승인하면 장부에 실시간 전표로 등록됩니다.</b></p>') +
       '<div class="msg err" id="sdOkMsg"></div><div class="seg"><button class="btn ghost" type="button" id="sdBack">돌아가기</button><button class="btn ok" type="button" id="sdYes">승인</button></div>';
+    st.items = dr.items; pxWire(st, dr.items);   // (20-39)
     $("sdBack").addEventListener("click", back);
     $("sdYes").addEventListener("click", async function () {
       const b = this, bk = $("sdBack"), direct = !why;
+      if (!pxAsk(st, b, "승인")) return;   // (20-39)
       const unlock = function () { if (alive()) { b.disabled = false; bk.disabled = false; } };
       b.disabled = true; bk.disabled = true; $("sdOkMsg").textContent = "";   // (교차검증) 저장하는 동안 [돌아가기]도 잠가요 — 돌아가서 또 누르면 두 장이 될 수 있어서
       try {
@@ -4488,23 +4490,25 @@ function inboxAct(r, act) {
     if (!smsCanOk(r)) return;
     const dr = JSON.parse(JSON.stringify(r.data.draft));   // 사본 — 원본 줄 자료에 dupOk 같은 것을 남기지 않게
     const dq = !!(dr && dr.dchk && !dr.dateOk);   // (장부 18-125) 배송일 확인이 필요한 초안
-    openSheet("<h2>이대로 승인할까요?</h2>" + smsDraftHtml(r) + (dq ? '<label class="tog" style="color:#c62828"><input type="checkbox" id="soDate"> 배송일 ' + esc(String(dr.date || "").slice(5)) + " 이 맞아요 (문자와 견줘 봤어요 - 안 누르면 장부에서 날짜를 보고 넣어요)</label>" : "") + (r.kind === "return" ? '<p class="small">승인 시 <b style="color:#c62828">반입</b> 전표는 PC장부 접속 시에 등록됩니다.</p>'   // (20-01 · 써니 12-18 점검 36번) 반품 승인 창 글 — 대표님이 정한 글 그대로 · '반입'만 빨강
+    const pxS = r.kind !== "return" && pPxOn() ? pxLateNew(r, dr) : null;   // (20-39) 직전가격
+    openSheet("<h2>이대로 승인할까요?</h2>" + smsDraftHtml(r) + (pxS ? '<div class="card" id="soPx">' + dr.items.map(function (it, k) { return '<div class="small" style="margin-top:4px"><b>' + esc(it.name) + (it.spec ? " " + esc(it.spec) : "") + "</b>" + pPrevHtml(pxS, it, k, true) + "</div>"; }).join("") + "</div>" : "") + (dq ? '<label class="tog" style="color:#c62828"><input type="checkbox" id="soDate"> 배송일 ' + esc(String(dr.date || "").slice(5)) + " 이 맞아요 (문자와 견줘 봤어요 - 안 누르면 장부에서 날짜를 보고 넣어요)</label>" : "") + (r.kind === "return" ? '<p class="small">승인 시 <b style="color:#c62828">반입</b> 전표는 PC장부 접속 시에 등록됩니다.</p>'   // (20-01 · 써니 12-18 점검 36번) 반품 승인 창 글 — 대표님이 정한 글 그대로 · '반입'만 빨강
       : '<p class="small">승인하면 장부에 전표로 등록돼요(장부가 꺼져 있으면 켜질 때).<br>(장부에서 따로 승인 안 해도 돼요)</p>') + '<div class="seg"><button class="btn ghost" type="button" id="soNo">취소</button><button class="btn ok" type="button" id="soYes">승인</button></div>');
     $("soNo").addEventListener("click", closeSheet);
-    $("soYes").addEventListener("click", async function () { spStart("문자 승인 [승인]"); const b = this, seenD = dq && $("soDate") && $("soDate").checked; b.disabled = true; try { if (!(await pDupGate(r, dr, b, "승인"))) return; closeSheet(); await smsApprove(r, dr, seenD); } catch (e) { toast(e.message); b.disabled = false; } });
+    if (pxS) { pxWire(pxS, dr.items); }
+    $("soYes").addEventListener("click", async function () { if (pxS && !pxAsk(pxS, this, "승인")) return; spStart("문자 승인 [승인]"); const b = this, seenD = dq && $("soDate") && $("soDate").checked; b.disabled = true; try { if (!(await pDupGate(r, dr, b, "승인"))) return; closeSheet(); await smsApprove(r, dr, seenD); } catch (e) { toast(e.message); b.disabled = false; } });
   } else if (act === "smsedit") {
     if (!smsCanOk(r)) return;
-    const dr = JSON.parse(JSON.stringify(r.data.draft));
+    const dr = JSON.parse(JSON.stringify(r.data.draft)), pxS = r.kind !== "return" && pPxOn() ? pxLateNew(r, dr) : null;   // (20-39) 직전가격
     //  (20-01 · 써니 12-16 17) 초안 · 주문 확인 화면과 같은 품목 카드 — [+/−] 두 층 · 수량 칸 × 단가(글자만, 못 고쳐요) = 줄 금액 · ✕ = 그 품목 빼기
     openSheet("<h2>수량 고치기</h2><p>" + esc(dr.cust) + " · " + esc(String(dr.date || "").slice(5)) + " 배송</p>" + (dr.dchk && !dr.dateOk ? '<p class="small" style="color:#c62828">⚠ 날짜 확인 - ' + esc(dr.dwhy || "") + " · 날짜는 여기서 못 바꿔요 - 장부에서 전표 창으로 날짜를 보고 넣어요</p>" : "") +
       '<div class="small muted" style="margin:4px 0">품목 (수량 × 단가)</div>' + dr.items.map(function (it, k) {
       return '<div class="de-it" id="seIt' + k + '"><div class="row de-nm"><span class="grow"><b>' + esc(it.name) + (it.spec ? " " + esc(it.spec) : "") + "</b>" + '</span><button class="de-x" type="button" data-sx="' + k + '" aria-label="이 품목 빼기">✕</button></div>' +
-        '<div class="qline">' + qStkHtml("se" + k) + '<input class="qbox q3" id="se' + k + '" inputmode="decimal" autocomplete="off" value="' + esc(String(it.qty)) + '" aria-label="수량"><span class="qx">×</span><span class="qpt num">' + won(pNum(it.price)) + '</span><span class="qt num" id="seL' + k + '"></span></div></div>';
+        '<div class="qline">' + qStkHtml("se" + k) + '<input class="qbox q3" id="se' + k + '" inputmode="decimal" autocomplete="off" value="' + esc(String(it.qty)) + '" aria-label="수량"><span class="qx">×</span><span class="qpt num">' + won(pNum(it.price)) + '</span><span class="qt num" id="seL' + k + '"></span></div>' + (pxS ? pPrevHtml(pxS, it, k, true) : "") + "</div>";
     }).join("") + '<p class="small muted">품목 · 단가 · 거래처는 사무실 장부에서 고쳐요.</p><div class="seg"><button class="btn ghost" type="button" id="seNo">취소</button><button class="btn ok" type="button" id="seYes">고친 대로 승인</button></div>');
     const seLine = function (k) { const el = $("seL" + k), q = Number(String($("se" + k).value).replace(/[,\s]/g, "")); if (el) el.textContent = isFinite(q) && String($("se" + k).value).trim() !== "" ? "= " + won(pRound(q * pNum(dr.items[k].price))) : ""; };
     dr.items.forEach(function (it, k) { seLine(k); $("se" + k).addEventListener("input", function () { seLine(k); }); });
     $("sheetRoot").querySelectorAll("[data-sx]").forEach(function (b) { b.addEventListener("click", function () { const k = Number(b.dataset.sx); $("se" + k).value = "0"; $("seIt" + k).hidden = true; }); });   // 뺀 품목 = 수량 0 (승인 때 빠져요)
-    qStkWire($("sheetRoot"));
+    qStkWire($("sheetRoot")); if (pxS) pxWire(pxS, dr.items);
     $("seNo").addEventListener("click", closeSheet);
     $("seYes").addEventListener("click", async function () {
       const items = [];
@@ -4517,6 +4521,7 @@ function inboxAct(r, act) {
       //  (안티그래비티 검토) dr 은 입력칸과 짝인 원래 품목 그대로 두고 새 초안을 만들어요 — 중복 경고 뒤 [그래도 고쳐서 승인]을 다시 눌러도 칸 짝이 안 어긋나게
       const out = Object.assign({}, dr, { items: items, total: Math.round(items.reduce(function (a, it) { return a + Number(it.qty) * Number(it.price); }, 0)), edited: me.name });
       const b = this;
+      if (pxS && !pxAsk(pxS, b, "고쳐서 승인", items)) return;
       b.disabled = true;
       try { if (!(await pDupGate(r, out, b, "고쳐서 승인"))) return; closeSheet(); await smsApprove(r, out); } catch (e) { toast(e.message); b.disabled = false; }
     });
@@ -4833,16 +4838,118 @@ async function pBookRecent(book) {
 //  초안 줄 옆 작은 표시 — (최근매출가) / (단가를 넣어 주세요)
 //  (12-23 · 대표님) 이 거래처에 마지막으로 판 값 — 품목마다 보여 주고, 이번 단가와 다르면 빨갛게. 승인 창에서는 다른 것만
 function pPrevOf(st, it) { const h = st && st.hist && it && st.hist[String(it.code || "").trim()]; return h && h.price > 0 ? h : null; }
-function pPrevHtml(st, it, k) {
-  const h = pPrevOf(st, it), p = pNum(it.price);
-  if (!h) return st && st.c && !pPriceTag(st, it) ? '<span class="de-pv">직전가격 없음</span>' : "";
-  return '<span class="de-pv' + (p > 0 && p !== h.price ? " r" : "") + '" id="depv' + k + '">직전가격 ' + won(h.price) + "</span>";
+//  (20-39 · 대표님 12-28 "오랜만에 주문한 집도 승인창에서 다 보이게") 직전가격 = ① 우리 장부의 가장 최근 매출(관리코드 → 없으면 이름과 규격이 똑같은 품목) → ② 쓰던 장부의 마지막 매출(9 ~ 11월).
+//   ②는 서버 지점 설정 표 oldBuy 줄의 px 칸 { "k" + 처음 등록한 이름의 지문: [[관리코드, 단가, 마지막 날]] } 에서 이 거래처 것만 받아요(판매가뿐 — 매입가 · 다른 집 것은 안 옴). 창을 먼저 띄우고 뒤에서 받아 그 자리만 고쳐요
+//   보여 주기만 해요 — 단가는 지금 규칙 그대로. 주문 확인 창에서 누르면 그 값이 단가 칸에 들어가요. 끄기 = 장부 환경설정 '승인할 때 직전가격과 날짜'
+function pPxOn() { return !(settings && settings.features && settings.features.oldPx === false); }
+function pPrevAny(st, it) {   // → { price, date, old } · null = 없음
+  const h = pPrevOf(st, it), code = String((it && it.code) || "").trim();
+  if (h) return { price: h.price, date: String(h.key || "").slice(0, 10), old: 0 };
+  if (!st || !it || !(code || it.name) || !pPxOn()) return null;
+  let s = null;
+  Object.keys(st.hist || {}).forEach(function (k) { const x = st.hist[k]; if (x && x.price > 0 && x.name === it.name && String(x.spec || "") === String(it.spec || "") && (!s || x.key > s.key)) s = x; });
+  if (s) return { price: s.price, date: String(s.key || "").slice(0, 10), old: 0 };
+  const m = pxOf(st), r = code && m && m.m && m.m[code];
+  return r ? { price: r.price, date: r.date, old: 1 } : null;
 }
-function pPrevTag(st, it) { const h = pPrevOf(st, it), p = pNum(it && it.price); return h && p > 0 && p !== h.price ? '<span class="de-pvc">직전 ' + won(h.price) + " →</span>" : ""; }
+//  이 집이 산 기록이 아예 없는 품목 — 우리 지점(그 장부)이 다른 집에 가장 최근에 판 값. 단가 규칙이 쓰는 표(st.rec)를 그대로 봐서 새로 받는 것이 없고, 누구에게 팔았는지는 안 와요. 이 집 값이 아니라서 빨갛게 견주지 않고 "우리 지점 최근"이라고 적어요
+function pPrevNear(st, it) {   // → { price, date } · 0 = 지점도 판 적 없음 · null = 모름
+  const rec = st && st.rec, code = String((it && it.code) || "").trim(); if (!rec || !code) return null;
+  if (rec.headRule) { const a = (Array.isArray(rec.any[code]) ? rec.any[code] : []).find(function (x) { return x[0] === ""; }); return a && pNum(a[1]) > 0 ? { price: pNum(a[1]), date: "" } : 0; }
+  return rec[code] && rec[code].price > 0 ? rec[code] : 0;
+}
+function pxOf(st) { return st && st.px && st.px.k === csKey(st.book, st.cust) ? st.px : null; }   // { k, m } — m 이 null 이면 못 받음
+async function pxGet(book, c) {
+  //  열쇠 = 거래처를 처음 등록한 이름의 지문(장부 mdCid 와 같은 셈 — 이름을 몇 번 바꿔도 그대로). 자료를 만든 날 뒤에 등록한 집과 등록일을 모르는 집은 안 봐요(같은 이름을 쓰던 다른 집 것이 보이지 않게)
+  const o = Array.isArray(c.oldNames) ? c.oldNames : [], first = String((o.length ? o[o.length - 1] : c.name) || "").trim(), m = Object.create(null);
+  const rows = await api("/rest/v1/branch_meta?select=" + pEnc("a:value->px->k" + rmCust(book, first) + ",to:value->>pxAt") + "&book=eq." + pEnc(book) + "&key=eq.oldBuy&limit=1"), r = (Array.isArray(rows) && rows[0]) || {};
+  if (!Array.isArray(r.a) || !r.to || !c.regDate || String(c.regDate).slice(0, 10) > String(r.to).slice(0, 10)) return m;
+  r.a.forEach(function (x) { if (Array.isArray(x) && x[0] && pNum(x[1]) > 0) m[String(x[0]).trim()] = { price: pNum(x[1]), date: String(x[2] || "") }; });
+  return m;
+}
+async function pxFill(st, again) {   // 직전가격이 없는 품목이 있을 때만 한 번 · 창은 기다리지 않아요
+  if (st && st.late && !st.c) { pxLate(st); return; }
+  if (!st || !st.c || !st.cust || st.book == null || !pPxOn()) return;
+  const k = csKey(st.book, st.cust), had = pxOf(st);
+  if (st.pxT === k || (had && !(again && !had.m)) || !(st.items || []).some(function (it) { return it.code && !pPrevAny(st, it); })) return;
+  st.pxT = k; if (again) { st.px = null; pxPaint(st); }
+  let m = null;
+  for (let i = 0; i < 2 && !m; i++) {   // 못 받으면 저절로 한 번 더
+    if (i) { await new Promise(function (r) { setTimeout(r, 1000); }); if (csKey(st.book, st.cust) !== k) break; }
+    try { m = await pxGet(st.book, st.c); } catch (e) { /* 못 받음 = [다시] */ }
+  }
+  if (st.pxT === k) st.pxT = "";
+  if (csKey(st.book, st.cust) !== k) return;
+  st.px = { k: k, m: m }; pxPaint(st);
+}
+function pxPaint(st) {   // 그 품목 줄의 직전가격 글만 바꿔요 — 치던 수량 · 단가는 그대로
+  document.querySelectorAll("#sheetBg .de-pv[data-pk]").forEach(function (el) {
+    if (el._st !== st) return;
+    const it = el._it, d = document.createElement("div"); d.innerHTML = pPrevHtml(st, it, Number(el.dataset.pk), el.dataset.big === "1");
+    const nu = d.firstChild; if (!nu) { el.remove(); return; }
+    el.replaceWith(nu); pxTie(nu, st, it);
+  });
+  if (st === de && $("deTot")) deLive();
+  const b = $("pxBox"); if (b && b._st === st && !pxMiss(st)) { if (b._b.textContent === "그래도 " + b._t && !b._b.dataset.dup) b._b.textContent = b._t; b.remove(); st.pxOk = ""; }   // 묻는 사이 값이 왔으면 물음은 거둬요
+}
+//  기존 판매가를 못 본 채 모르게 승인되지 않게 — 아직 못 받은 품목이 있으면 [승인]에서 한 번만 물어요. 한 번 더 누르면 그대로 가요(신호가 약해도 안 멈춤)
+function pxMiss(st, its) {   // its = 지금 넣으려는 품목(뺀 것은 안 봐요)
+  if (!st || !st.cust || !pPxOn()) return false;
+  if (!st.c) return !!st.late;
+  const m = pxOf(st); return !(m && m.m) && (its || st.items || []).some(function (it) { return it.code && !pPrevAny(st, it); });
+}
+function pxAsk(st, btn, label, its) {   // true = 그대로 진행
+  const k = st ? csKey(st.book, st.cust) : ""; if (!pxMiss(st, its) || st.pxOk === k) return true;
+  st.pxOk = k;
+  let x = $("pxBox"); if (x) x.remove();
+  x = document.createElement("div"); x.id = "pxBox"; x._st = st; x._b = btn; x._t = label;
+  x.innerHTML = '<p class="small" style="color:#c62828;margin:6px 0"><b>⚠ 기존 판매가를 못 봤어요. 그래도 ' + esc(/보내기$/.test(label) ? label.replace(/보내기$/, "보낼까요?") : label + "할까요?") + "</b></p>";
+  const seg = btn.closest(".seg") || btn.parentNode; seg.parentNode.insertBefore(x, seg); btn.textContent = "그래도 " + label;
+  return false;
+}
+//  팀장이 넣은 매출 초안의 [승인] · [수정] 창 — 거래처 기록 없이 열리는 창이라, 먼저 띄우고 뒤에서 받아요
+function pxLateNew(r, dr) { return { late: 1, r: r, cust: dr.cust, book: r.book || "", c: null, hist: {}, rec: null, items: dr.items }; }
+async function pxLate(st) {
+  if (!st || st.lateT || !pPxOn()) return;
+  st.lateT = 1; st.lateBad = 0; pxPaint(st);
+  for (let i = 0; i < 2; i++) {
+    if (i) await new Promise(function (r) { setTimeout(r, 1000); });
+    try { const got = await Promise.all([csNew(st.book, st.cust), pBookRecent(st.book)]); if (got[0][0]) { st.hist = pHist(got[0][1]); st.rec = got[1]; st.c = got[0][0]; } break; } catch (e) { if (i) st.lateBad = 1; }
+  }
+  st.lateT = 0; if (!st.c) st.lateBad = 1;
+  pxPaint(st); if (st.c) pxFill(st);
+}
+function pxTie(el, st, it) { el._st = st; el._it = it; }
+function pxWire(st, items) {   // 창을 그린 뒤 — 줄마다 품목을 묶고, 없는 것이 있으면 받으러
+  document.querySelectorAll("#sheetBg .de-pv[data-pk]").forEach(function (el) { const it = items[Number(el.dataset.pk)]; if (it) pxTie(el, st, it); });
+  pxFill(st);
+}
+document.addEventListener("click", function (e) {
+  const b = e.target && e.target.closest ? e.target.closest("#sheetBg .de-pv[data-pk]") : null;
+  if (!b || !b._st) return;
+  if (b.dataset.re) { e.preventDefault(); pxFill(b._st, true); return; }
+  const i = $("dep" + b.dataset.pk), m39 = pxOf(b._st), h = pPrevAny(b._st, b._it) || (m39 && m39.m && pPrevNear(b._st, b._it));
+  if (b.dataset.big === "1" || !i || b._st !== de || !h || pNum(i.value) === h.price) return;
+  i.value = won(h.price); i.dispatchEvent(new Event("input", { bubbles: true })); toast("단가를 " + won(h.price) + "원으로 넣었어요");
+});
+function pPrevDay(d) { const m = /^\d{4}-(\d\d)-(\d\d)/.exec(String(d || "")); return m ? Number(m[1]) + "/" + Number(m[2]) : ""; }
+//  big = 승인 창(넓어서 다 적고, 누르는 것은 없음)
+function pPrevHtml(st, it, k, big) {
+  if (!st || !it || (!st.c && !(st.late && pPxOn()))) return "";
+  const h = pPrevAny(st, it), p = pNum(it.price), at = ' data-pk="' + k + '"' + (big ? ' data-big="1"' : ' id="depv' + k + '"');
+  if (h) { const d = pPrevDay(h.date); return '<span class="de-pv' + (p > 0 && p !== h.price ? " r" : "") + (big ? "" : " tap") + '"' + at + (big ? "" : ' role="button" aria-label="직전가격을 단가 칸에 넣기"') + ">" + (h.old && !big ? "예전 장부 " : "직전가격 ") + won(h.price) + (d ? " · " + d : "") + (h.old && big ? " (예전 장부)" : "") + "</span>"; }
+  if (!it.code || !pPxOn()) return '<span class="de-pv"' + at + ">직전가격 없음</span>";
+  const m = st.c ? pxOf(st) : st.lateBad ? { m: null } : null;
+  if (!m) return '<span class="de-pv"' + at + ">직전가격 찾는 중</span>";
+  const n = m.m ? pPrevNear(st, it) : null, us = st.book ? "우리 지점" : "본점", nd = n ? pPrevDay(n.date) : "";
+  return m.m ? '<span class="de-pv' + (n && !big ? " tap" : "") + '"' + at + (n && !big ? ' role="button" aria-label="우리 지점 최근 값을 단가 칸에 넣기"' : "") + ">산 기록 없음" + (n ? " · " + us + " 최근 " + won(n.price) + (nd ? " · " + nd : "") : n === 0 ? " · " + us + "도 판 적 없음" : "") + "</span>" : '<span class="de-pv tap" data-re="1" role="button"' + at + ">못 불러왔어요 <b>[다시]</b></span>";
+}
+function pPrevTag(st, it) { const h = pPrevAny(st, it), p = pNum(it && it.price); return h && p > 0 && p !== h.price ? '<span class="de-pvc">직전 ' + won(h.price) + " →</span>" : ""; }
 function pPriceTag(st, it) {
   if (it && it.op && pNum(it.op) === pNum(it.price)) return ' <b style="color:#c62828">(지난 단가 - 쓰던 장부 9~11월)</b>';   // (19-28) 지금 단가 규칙으로 안 나와서 예전 장부의 그때 단가를 넣은 품목(고치면 빠져요)
   if (!st || !st.rec || st.rec.headRule || (st.hist && st.hist[it.code])) return "";
   if (!(pNum(it.price) > 0)) return ' <b style="color:#c62828">(단가를 넣어 주세요)</b>';
+  if (pPxOn() && it.code && !pPrevAny(st, it)) return "";   // (20-39) 아래 직전가격 줄에 "우리 지점 최근"으로 나와요
   return st.rec[it.code] && pNum(it.price) === st.rec[it.code].price ? ' <span class="tiny muted">(최근매출가 · ' + esc(String(st.rec[it.code].date || "").slice(5)) + ")</span>" : "";   // 날짜 — 옛날 값이면 알아보게 (안티그래비티 검토)
 }
 function pDirectOn() { const p = settings && settings.phone && settings.phone.direct; return !(p && p.on === false); }
@@ -5191,7 +5298,7 @@ function deDiscAmt(dc) { if (!dc) return ""; const a = dc.t === "퍼센트" ? de
 function deTotal() { return deTotalOf(de.items); }
 function deLive() {   // 치는 동안 줄 금액 · 합계만 다시
   const now = de.items.map(function (it, k) { const q = $("deq" + k), p = $("dep" + k); return { name: it.name, qty: q ? q.value : it.qty, price: p ? p.value : it.price }; });
-  now.forEach(function (it, k) { const l = $("del" + k); if (l) l.textContent = "= " + won(pRound(pNum(it.qty) * pNum(it.price))); const v = $("depv" + k), h = pPrevOf(de, de.items[k]); if (v && h) v.textContent = "직전가격 " + won(h.price); if (v) v.classList.toggle("r", !!h && pNum(it.price) > 0 && pNum(it.price) !== h.price); });
+  now.forEach(function (it, k) { const l = $("del" + k); if (l) l.textContent = "= " + won(pRound(pNum(it.qty) * pNum(it.price))); const v = $("depv" + k), h = pPrevAny(de, de.items[k]); if (v) v.classList.toggle("r", !!h && pNum(it.price) > 0 && pNum(it.price) !== h.price); });
   { const dv = $("deDiscV"); if (dv && de.disc) de.disc.v = dv.value.trim(); }   // (장부 19-31) 할인 칸을 치는 동안에도 합계에
   if ($("deTot")) $("deTot").textContent = won(deTotalOf(now));
   if ($("deDiscMsg")) $("deDiscMsg").textContent = deDiscWhy();
@@ -5201,9 +5308,9 @@ function deDraw() {
   //  (19-50 · 써니 12-15 ② ③ — 대표님이 고른 시안 v7 · v2) 안내 글은 한 줄씩 · 선택 단추 · 칩 · 검색 칸은 낮게 · 수량 [+/−] 두 층 · [+ 할인]은 합계 왼쪽
   //   품목 3~5개면 [승인]까지 한 화면에 들어오게 여백을 줄였어요. 동작 · 저장은 그대로
   const rows = de.items.map(function (it, k) {
-    return '<div class="de-it n2"><div class="de-nm"><span class="grow"><b>' + esc(it.name) + (it.spec ? " " + esc(it.spec) : "") + "</b>" + (it.g ? ' <b style="color:#c62828">(짐작)</b>' : "") + pPriceTag(de, it) + "</span>" + pPrevHtml(de, it, k) + "</div>" +
+    return '<div class="de-it n2"><div class="de-nm"><span class="grow"><b>' + esc(it.name) + (it.spec ? " " + esc(it.spec) : "") + "</b>" + (it.g ? ' <b style="color:#c62828">(짐작)</b>' : "") + pPriceTag(de, it) + "</span></div>" +
       qStkHtml("deq" + k) + '<input class="qbox q3" id="deq' + k + '" inputmode="decimal" autocomplete="off" value="' + esc(String(it.qty)) + '" aria-label="수량"><span class="qx">×</span>' +
-      '<div class="de-pr"><input class="qbox p7" id="dep' + k + '" inputmode="numeric" autocomplete="off" value="' + (pNum(it.price) > 0 ? esc(Number.isInteger(pNum(it.price)) ? won(pNum(it.price)) : String(pNum(it.price))) : "") + '" placeholder="단가" aria-label="단가"><span class="qt num" id="del' + k + '"></span></div><button class="de-x" type="button" data-rm="' + k + '" aria-label="이 품목 빼기">✕</button></div>';
+      '<div class="de-pr"><input class="qbox p7" id="dep' + k + '" inputmode="numeric" autocomplete="off" value="' + (pNum(it.price) > 0 ? esc(Number.isInteger(pNum(it.price)) ? won(pNum(it.price)) : String(pNum(it.price))) : "") + '" placeholder="단가" aria-label="단가"><span class="qt num" id="del' + k + '"></span></div><button class="de-x" type="button" data-rm="' + k + '" aria-label="이 품목 빼기">✕</button>' + pPrevHtml(de, it, k) + "</div>";
   }).join("");
   const used = {}; de.items.forEach(function (it) { used[it.code] = 1; });
   const hl = Object.keys(de.hist).map(function (k) { return de.hist[k]; }).filter(function (h) { return !used[h.code]; }).sort(function (a, b) { return a.key < b.key ? 1 : -1; }).slice(0, 14);
@@ -5253,6 +5360,7 @@ function deDraw() {
   root.querySelectorAll('#deItems input[id^="dep"]').forEach(function (el) { if (!/\./.test(el.value)) amtWire(el); });
   root.querySelectorAll("#deItems input").forEach(function (el) { el.addEventListener("input", deLive); });
   qStkWire(root);   // (19-50) 수량 [+/−]
+  pxWire(de, de.items);   // (20-39) 직전가격 — 없는 품목은 쓰던 장부에서
   root.querySelectorAll(".de-dn, .de-hint").forEach(function (el) { el.addEventListener("click", function () { el.classList.toggle("open"); }); });   // (두 직원 검토) 폰은 title 이 안 떠요 — 눌러서 전체 글
   if ($("deX")) $("deX").addEventListener("click", closeSheet);
   //  (장부 19-31) 할인 줄 단추
@@ -5658,7 +5766,7 @@ function deConfirm() {
   fqWarm(false);   // (20-02) 확인 창을 보는 동안 연결을 데워 둬요(40초 넘게 쉬었을 때만)   // (20-02) 미리 찾아 두면 [승인] 때 기다리지 않아요
   sheetSet("<h2>이대로 저장할까요?</h2>" +
     '<div class="card">' + (deMulti(de) ? '<div class="small">지점 <b>' + esc(bookName(de.book)) + "</b>" + (de.bookSet || de.po ? "" : ' <span class="tiny muted">(다르면 [돌아가기] → 거래처 [바꾸기])</span>') + "</div>" : "") + "<div><b>" + esc(de.cust) + "</b> · " + esc(de.date.slice(5)) + " 배송</div>" +
-      de.items.map(function (it) { return '<div class="row small" style="margin-top:4px"><span class="grow">' + esc(it.name) + (it.spec ? " " + esc(it.spec) : "") + (it.g ? ' <b style="color:#c62828">(짐작)</b>' : "") + pPriceTag(de, it) + '</span><span class="num" style="text-align:right">' + pPrevTag(de, it) + esc(String(it.qty)) + " × " + won(it.price) + " = <b>" + won(pRound(pNum(it.qty) * pNum(it.price))) + "</b></span></div>"; }).join("") + "</div>" +
+      de.items.map(function (it, k) { return '<div class="row small" style="margin-top:4px"><span class="grow">' + esc(it.name) + (it.spec ? " " + esc(it.spec) : "") + (it.g ? ' <b style="color:#c62828">(짐작)</b>' : "") + pPriceTag(de, it) + pPrevHtml(de, it, k, true) + '</span><span class="num" style="text-align:right">' + esc(String(it.qty)) + " × " + won(it.price) + " = <b>" + won(pRound(pNum(it.qty) * pNum(it.price))) + "</b></span></div>"; }).join("") + "</div>" +
     '<div class="card">' + (deDisc() ? '<div class="row small"><span class="grow">' + esc(deDiscText(deDisc())) + '</span><span class="num">' + deDiscAmt(deDisc()) + "</span></div>" : "") + '<div class="row"><span class="grow">합계</span><b class="num">' + won(total) + "원</b></div>" +
       '<div class="row small"><span class="grow">지금 미수</span><span class="num">' + (de.bal == null ? "—" : pMinus(de.bal) + "원") + "</span></div>" +
       '<div class="row"><span class="grow">저장 뒤 미수</span><b class="num">' + (why ? " - (장부에서 정해요)" : after == null ? "—" : pMinus(after) + "원") + "</b></div>" +
@@ -5696,6 +5804,7 @@ function deConfirm() {
     $("dcAutoOnce").addEventListener("click", function () { if (de === st) go(false); });
     $("dcAsk").scrollIntoView({ block: "nearest" });
   });
+  pxWire(de, de.items);   // (20-39) 직전가격
   $("dcBack").addEventListener("click", function () { de.fromOk = false; de.shapeOn = false; de.autoOn = false; if (de.po && de.poKeep) { de.items = de.poKeep; de.poKeep = null; } deDraw(); });   // (장부 19-04) 수량을 안 넣은 품목도 다시
   if ($("dcDateOk")) $("dcDateOk").addEventListener("click", function () { de.dateSet = true; de.autoOn = false; de.shapeOn = false; deConfirm(); });   // (19-47) 날짜를 바꾸려면 [수정]
   if (past) {   // (장부 19-00) 막다른 길이 없게 — 오늘로 바꾸거나, 그 날짜를 사람이 정한 것으로 (안티그래비티 검토)
@@ -5714,6 +5823,7 @@ function deConfirm() {
     }
     if (isSms && de.dchk && !de.dateSet) { st.autoOn = false; st.shapeOn = false; { const a = $("dcAsk"); if (a) a.innerHTML = ""; } say("배송일을 확인해 주세요 - 위 [배송일 맞아요] 또는 [수정]에서 날짜를 골라요."); return; }   // (19-47) 습관적인 [승인]으로 틀린 배송일이 통과하지 않게
     { const hid = pHidOf(st.items, st.book); if (hid.length) { st.autoOn = false; st.shapeOn = false; { const a = $("dcAsk"); if (a) a.innerHTML = ""; } say("이 지점에서 숨긴 제품이 있어요(" + hid.slice(0, 3).join(", ") + ") - 다른 제품으로 바꿔 주세요."); return; } }
+    if (!pxAsk(st, btn, goLab)) { st.autoOn = false; st.shapeOn = false; { const a = $("dcAsk"); if (a) a.innerHTML = ""; } return; }   // (20-39) 기존 판매가를 못 봤으면 한 번 물어요
     const dr = deDraft(need);
     const sync = function () { const off = !!btn.disabled; ["dcAuto", "dcAutoOn", "dcAutoOnce"].forEach(function (id) { const b = $(id); if (b) b.disabled = off; }); };   // (장부 19-21 교차검증) 누르는 동안 [자동승인] 쪽 단추도 같이 잠가요
     btn.disabled = true; sync();
@@ -10707,10 +10817,11 @@ try {
   const tags = function (x) { return x.b && x.b.g ? ' <b style="color:#c62828">(짐작)</b>' : ""; };
   const ptag = function (x, st) { return (st && x.b && x.b.src ? pPriceTag(st, Object.assign({}, x.b.src, { price: num0(x.b.price) || 0 })) : "") + (x.fill ? ' <span class="t24fill">채움</span>' : ""); };
   const prev = function (x, st) { return st && x.b && x.b.src ? pPrevTag(st, Object.assign({}, x.b.src, { price: num0(x.b.price) || 0 })) : ""; };   // (12-23 · 대표님) 직전과 다른 단가만
+  const pvAll = function (x, st) { const k = st && x.b && x.b.src ? st.items.indexOf(x.b.src) : -1; return k < 0 ? "" : pPrevHtml(st, Object.assign({}, x.b.src, { price: num0(x.b.price) || 0 }), k, true); };   // (20-39 · 대표님 12-28) 승인 창의 표 — 모든 품목에 직전가격
   const dd = function (d) { return esc(isD(d) ? String(d).slice(5) : d || "날짜 없음"); };
   const cu = function (o, multi) { return (multi && o.book != null ? "[" + esc(bookName(o.book)) + "] " : "") + esc(o.cust || "거래처 모름"); };
   //  넓은 창 — 처음 초안 | 지금 값 두 칸(원문은 왼쪽 칸)
-  const wideHtml = function (m, st) {
+  const wideHtml = function (m, st, ok) {
     const multi = m.book, a = m.a, b = m.b, row = function (o, n) { return "<tr>" + (m.has ? '<td class="old">' + o + "</td>" : "") + "<td>" + n + "</td></tr>"; };
     return '<table class="t24t"><thead><tr>' + (m.has ? "<th>처음 초안</th>" : "") + "<th>지금 값" + (m.has ? (m.n ? " - 다른 것 " + m.n : " - 처음 그대로") : " - 처음 초안은 안 남아 있어요") + "</th></tr></thead><tbody>" +
       row(a ? cu(a, multi) : "", m.cust || m.book ? y(cu(b, multi)) : cu(b, multi)) + row(a ? dd(a.date) + " 배송" : "", (m.date ? y(dd(b.date)) : dd(b.date)) + " 배송") +
@@ -10718,7 +10829,7 @@ try {
         const old = x.a ? nm(x.a) + un(x.a) + "<br>" + qv(x.a.qty) + " × " + pv(x.a.price) : "-";
         if (x.del) return row(old, y("뺌"));
         const amt = pRound((num0(x.b.qty) || 0) * (num0(x.b.price) || 0));
-        return row(old, nm(x.b, x.add || x.name) + un(x.b, x.unit) + (x.add ? " " + y("새로") : "") + tags(x) + "<br>" + (x.qty ? y(qv(x.b.qty)) : qv(x.b.qty)) + " × " + (x.price ? y(pv(x.b.price)) : pv(x.b.price)) + " = <b>" + won(amt) + "</b>" + ptag(x, st) + prev(x, st).replace(" →", ""));
+        return row(old, nm(x.b, x.add || x.name) + un(x.b, x.unit) + (x.add ? " " + y("새로") : "") + tags(x) + "<br>" + (x.qty ? y(qv(x.b.qty)) : qv(x.b.qty)) + " × " + (x.price ? y(pv(x.b.price)) : pv(x.b.price)) + " = <b>" + won(amt) + "</b>" + ptag(x, st) + (ok ? pvAll(x, st) : prev(x, st).replace(" →", "")));
       }).join("") + (discOf(b.disc) || (a && discOf(a.disc)) ? row(a ? "할인 " + (discOf(a.disc) || "없음") : "", "할인 " + (m.disc ? y(discOf(b.disc) || "없음") : discOf(b.disc))) : "") + "</tbody></table>";
   };
   //  좁은 창 — 한 표, 고친 칸에 '10 → 12'. only = 다른 줄만
@@ -10734,7 +10845,7 @@ try {
         if (x.del) return "<tr><td>" + y("뺌") + " <s>" + nm(x.a) + "</s></td><td class=\"r\"><s>" + qv(x.a.qty) + '</s></td><td class="r"><s>' + pv(x.a.price) + "</s></td></tr>";
         const amt = pRound((num0(x.b.qty) || 0) * (num0(x.b.price) || 0));
         return "<tr><td>" + (x.name ? ar(nm(x.a), nm(x.b)) : nm(x.b)) + (x.unit ? " · " + ar(esc(x.a.unit || "단위 없음"), esc(x.b.unit || "단위 없음")) : un(x.b)) + (x.add ? " " + y("새로") : "") + tags(x) + '</td><td class="r num">' + (x.qty ? ar(qv(x.a.qty), qv(x.b.qty)) : qv(x.b.qty)) +
-          '</td><td class="r num">' + prev(x, st) + (x.price ? ar(pv(x.a.price), pv(x.b.price)) : pv(x.b.price)) + ptag(x, st) + "<br><b>= " + won(amt) + "</b></td></tr>";
+          '</td><td class="r num">' + (x.price ? ar(pv(x.a.price), pv(x.b.price)) : pv(x.b.price)) + (function (t) { return t ? '<span style="display:block;white-space:nowrap">' + t + "</span>" : "<br>"; })(ptag(x, st)) + "<b>= " + won(amt) + "</b></td></tr>" + (function (t) { return t ? '<tr class="pv39"><td colspan="3">' + t + "</td></tr>" : ""; })(pvAll(x, st));
       }).join("") + "</tbody></table>" + (m.has || only ? "" : '<div class="tiny muted">처음 초안은 안 남아 있어서 지금 값만 보여요</div>');
   };
   const cmpOn = function () { return !!(de && de.r && !de.po && de.r.kind === "sms" && $("sheetBg")); };
@@ -10772,10 +10883,11 @@ try {
     if (!cmpOn() || !$("dcGo") || $("t24C")) return;
     const sh = $("sheetBg").querySelector(".sheet"), h = sh.querySelector("h2"), card = sh.querySelector(".card"); if (!h || !card) return;
     const m = model(firstOf(de.r), nowOfDe()), w = pcwWide(), raw = rawBox(de.r);
-    const html = w ? '<div class="t24cmp w' + (raw ? "" : " noraw") + '" id="t24C">' + (raw ? "<div>" + raw + "</div>" : "") + "<div>" + wideHtml(m, de) + "</div></div>" : '<div class="t24cmp" id="t24C">' + raw + slimHtml(m, de) + "</div>";
+    const html = w ? '<div class="t24cmp w' + (raw ? "" : " noraw") + '" id="t24C">' + (raw ? "<div>" + raw + "</div>" : "") + "<div>" + wideHtml(m, de, true) + "</div></div>" : '<div class="t24cmp" id="t24C">' + raw + slimHtml(m, de) + "</div>";
     h.insertAdjacentHTML("afterend", html);
     { const rw = sh.querySelector(".t24raw"); if (rw && !w) rw.addEventListener("click", function () { rw.classList.toggle("open"); }); }
     const l = card.querySelectorAll(":scope > .row.small"); if (l.length === de.items.length) l.forEach(function (x) { x.classList.add("hidden"); });
+    pxWire(de, de.items);   // (20-39)
   };
   const live0 = deLive, conf0 = deConfirm, setC0 = deSetCust;
   deLive = function () { live0(); try { cmpEdit(); } catch (e) { /* 견주기만 빠져요 */ } };
