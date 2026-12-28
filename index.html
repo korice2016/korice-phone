@@ -1452,7 +1452,7 @@ function shake(t){let x=0,y=0;for(const p of PARTS){const d=t-T[p.n][0];if(d>0&&
 <script>
 "use strict";
 //  (써니 12-12 22:26) 앱 판 번호 · 만든 날 — 업무폰 앱을 올릴 때마다 이 두 값만 고쳐요(로그인 화면 아래 · 제목 밑 두 곳이 같이 바뀌어요)
-const APP_VER = "20-40", APP_DATE = "2026-12-28";   // 안쪽 번호(새 판 알아보기용 — 모양 '20-03' 그대로 둘 것). 화면에는 verLabel = '20-01-D'
+const APP_VER = "20-41", APP_DATE = "2026-12-28";   // 안쪽 번호(새 판 알아보기용 — 모양 '20-03' 그대로 둘 것). 화면에는 verLabel = '20-01-D'
 //  (써니 12-26 · 21번) 나침반 새 그림 셋(동네 지도 dmap · 업종 dcat · 컨디션 dmood) — 처음엔 모두 꺼짐 = 예전 화면. 대표님이 보신 뒤 켜요
 //   보기: 대표님 폰의 내 정보에서 [새 그림](그 폰만). 모두 켜기: 아래 false → true 로 바꿔 앱을 다시 올리거나, 회사 설정 features.drPic === true(이 칸이 있는 장부는 1월 판부터)
 const DR_PIC_ON = false;
@@ -6607,12 +6607,13 @@ async function pCutLoad(book, fresh) {
   if (!fresh && pCutMemo[k] && Date.now() - pCutMemo[k].t < 60000) return pCutMemo[k];
   const rows = (await api("/rest/v1/branch_meta?select=value,updated_at&book=eq." + pEnc(k) + "&key=eq.local")) || [];
   const v = (rows[0] && rows[0].value) || {}, h = Number(v.smsCut);
-  return (pCutMemo[k] = { h: h > 0 && h <= 12 ? Math.round(h * 60) / 60 : 0, by: String(v.smsCutBy || ""), at: String(v.smsCutAt || ""), x: pOcXNorm(v.ocX), rest: Array.isArray(v.rest) ? v.rest.map(String) : [], t: Date.now() });   // (20-01 · 써니 10) 분까지 · 낮 12시까지 — 장부 smsCutBook · 서버 sms-in 과 같은 규칙(바꾸면 셋 다)
+  return (pCutMemo[k] = { h: h > 0 && h <= 12 ? Math.round(h * 60) / 60 : 0, by: String(v.smsCutBy || ""), at: String(v.smsCutAt || ""), x: pOcXNorm(v.ocX), cal: !!v.ocCal, rest: Array.isArray(v.rest) ? v.rest.map(String) : [], t: Date.now() });   // (20-01 · 써니 10) 분까지 · 낮 12시까지 — 장부 smsCutBook · 서버 sms-in 과 같은 규칙(바꾸면 셋 다)
 }
 //  (장부 19-39) ⏰ 주문공백 배수 = 같은 local 줄의 ocX(1.2 · 1.5 · 2 · 2.5 · 3, 처음 1.5) — 장부 ocXNorm · ocXOf 와 같은 규칙(바꾸면 둘 다). 바꾸기는 장부 환경설정 [이 지점]에서만
 const OC_XS = [1.2, 1.5, 2, 2.5, 3], OC_X_DEF = 1.5;
 function pOcXNorm(v) { const n = Number(v); return OC_XS.indexOf(n) !== -1 ? n : OC_X_DEF; }
 async function pOcXOf(book) { try { return (await pCutLoad(book)).x; } catch (e) { return OC_X_DEF; } }   // 못 읽으면 처음 값
+async function pOcCalOf(book) { try { return (await pCutLoad(book)).cal; } catch (e) { return false; } }   // 장부 ocCalOf 와 같은 칸 — 켜면 예전처럼 쉬는 날도 세요
 function pCutText(h) { const m = Math.round((Number(h) || 0) * 60); return pad(Math.floor(m / 60)) + ":" + pad(m % 60); }
 function pCutCan() { return !!me && (me.role === "책임자" || me.role === "관리자"); }   // 서버 규칙 5번: local 줄은 그 장부 책임자 · 관리자만 써요
 function pAddDay(D, n) { const d = new Date(D + "T00:00:00"); d.setDate(d.getDate() + n); return ymd(d); }
@@ -7246,7 +7247,7 @@ function custSheet(c, due, row, back) {   // (장부 19-29) row = 이번 주 나
   const tel = String(c.d.mobile || c.d.tel || "").replace(/[^\d+]/g, "");
   mmRes = { r: "", why: "", whyT: "", items: [], due: due ? { last: due.last, usual: due.usual, days: due.days } : null };
   openSheet("<h2>" + (pPickBooks().length > 1 ? '<span class="pill" style="margin-right:6px;font-size:13px">' + esc(bookName(c.book)) + "</span>" : "") + esc(c.name) + (canAll() ? pGrTag(c.book, c.name) : "") + (row ? '<span class="rck old">기존</span>' : "") + '</h2><div class="small muted">' + esc(c.d.addr || "") + "</div>" + (canAll() ? pCsHtml(c.book, c.name) : "") +
-    (due ?'<div class="card" style="margin-top:8px;background:#fff7e8;border:1px solid #f0c27a">⏰ 평소 <b>' + due.usual + "일</b>마다 주문 · 마지막 " + esc(due.last.slice(5)) + " · <b>" + due.days + "일째</b> 조용 · 평소 " + won(due.amt) + "원</div>" : "") +
+    (due ?'<div class="card" style="margin-top:8px;background:#fff7e8;border:1px solid #f0c27a">⏰ 평소 <b>' + due.usual + "일</b>마다 주문 · 마지막 " + esc(due.last.slice(5)) + " · <b>" + due.days + (due.rest ? "일</b> 조용(쉬는 날 빼고) · 평소 " : "일째</b> 조용 · 평소 ") + won(due.amt) + "원</div>" : "") +
     //  (20-01 · 써니 12-18 점검 39번) [전화] · [지도] 단추 오른쪽에 '기록 카드 (누르기만 - 글은 선택)' 를 같은 줄로(세로 공간 아끼기) — 나침반 카드는 그 위로
     (row ? rcCompassHtml(row) : "") +
     //  (장부 19-29) 영업 기록 = 기록 카드(누르기만 — 글은 선택). 예전 [권함][삼][안 삼] 단추(mmRes)를 대신해요
@@ -7317,7 +7318,7 @@ function custSheet(c, due, row, back) {   // (장부 19-29) row = 이번 주 나
 // (장부 19-27) 영업 결과 단추 · 주문 올 때 지남
 //  · 결과: [권함][삼][안 삼] (주문 올 때 지남 목록에서 들어오면 [되찾음][안 됨]) + 품목(그 지점 제품에서 고르기) + 이유(가격 · 다른 곳 단골 · 품질 · 필요 없음 · 기타)
 //  · 주문 올 때 지남 = 장부 ocRule 과 같은 규칙 — 최근 120일 매출 날, 최근 8번 간격의 가운데 값(평소), 3번 미만 빼고, 평소 × 1.5 넘게 조용하면(90일 넘으면 뺌),
-//    앞날짜 주문이 이미 있으면 빼요. 입고처 · 지점 연결 거래처 빼요. **규칙을 바꾸면 장부 19-27 ocRule 도 같이.**
+//    앞날짜 주문이 이미 있으면 빼요. 입고처 · 지점 연결 거래처 빼요. **규칙을 바꾸면 장부 19-27 ocRule · 서버 sales-daily 도 같이.**
 // ─────────────────────────────────────────────
 let mmRes = { r: "", why: "", whyT: "", items: [], due: null }, dueDone = {};
 const MM_RES = ["권함", "샘플 줌", "삼", "안 삼"], MM_RE = ["되찾음", "안 됨"], MM_WHY = ["가격", "다른 곳 단골", "품질", "필요 없음", "기타"];
@@ -7357,17 +7358,19 @@ function pDayN(a, b) { return Math.round((new Date(b + "T00:00:00") - new Date(a
 function pAddDays(d, n) { const x = new Date(d + "T00:00:00"); x.setDate(x.getDate() + n); return ymd(x); }
 function pMedian(a) { const s = a.slice().sort(function (x, y) { return x - y; }), n = s.length; return !n ? 0 : n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; }
 const OC_N = 8, OC_MIN = 3, OC_X = 1.5, OC_MAX = 90, OC_WIN = 120;
-function pOcRule(days, sums, asOf, xv) {
+//  (12-28 · 코4 팀장) open = 그 지점이 매출 전표를 넣은 날들(오름차순). 있으면 쉰 날(전표가 하나도 없던 날)과 오늘은 빼고 세요. 90일 넘게 조용한 곳을 빼는 것만 달력 날수 그대로. 없으면 예전처럼 달력 날수 (장부 ocRule 과 같아요)
+function pOcOpenN(open, a, b) { let n = 0; for (let i = open.length - 1; i >= 0 && open[i] > a; i--) if (open[i] < b) n++; return n; }
+function pOcRule(days, sums, asOf, xv, open) {
   const X = Number(xv) > 0 ? Number(xv) : OC_X;   // (장부 19-39) 그 지점 배수
   const k = [], from = pAddDays(asOf, -OC_WIN);
   for (let i = 0; i < days.length; i++) if (days[i] <= asOf && days[i] >= from) k.push(i);
   if (k.length < OC_MIN) return null;
   const use = k.slice(-OC_N), gaps = [];
-  for (let j = 1; j < use.length; j++) gaps.push(pDayN(days[use[j - 1]], days[use[j]]));
+  for (let j = 1; j < use.length; j++) gaps.push(open ? pOcOpenN(open, days[use[j - 1]], days[use[j]]) + 1 : pDayN(days[use[j - 1]], days[use[j]]));
   const mid = Math.max(1, pMedian(gaps)), usual = Math.max(1, Math.round(mid));   // 견주기는 가운데 값 그대로, 보이는 숫자만 반올림(장부와 같게)
-  const last = days[use[use.length - 1]], gone = pDayN(last, asOf);
-  if (gone <= mid * X || gone > OC_MAX) return null;
-  return { last: last, usual: usual, days: gone, x: X, amt: Math.round(pMedian(use.map(function (i) { return sums[i]; }))) };
+  const last = days[use[use.length - 1]], gone = open ? pOcOpenN(open, last, asOf) : pDayN(last, asOf);
+  if (gone <= mid * X || pDayN(last, asOf) > OC_MAX) return null;
+  return { last: last, usual: usual, days: gone, rest: !!open, x: X, amt: Math.round(pMedian(use.map(function (i) { return sums[i]; }))) };
 }
 let dueCache = null, dueAt = 0, dueKey = "", dueRun = null, dueCut = false;
 function pDueLoad(force) {
@@ -7390,8 +7393,9 @@ async function pDueFetch(books, key) {
   let pkOk = false;
   try { (await loadProds()).forEach(function (p) { pk[String(p.code || "").trim()] = pKindOf(p); }); pkOk = Object.keys(pk).length > 0; } catch (e) { /* 제품을 못 받으면 '안 사는 것'을 안 보여요(전부 안 산 것처럼 보이지 않게) */ }
   let cut = false;
-  const xs = {};
-  (await Promise.all(books.map(pOcXOf))).forEach(function (x, i) { xs[books[i]] = x; });   // (장부 19-39) 지점마다 정한 배수 — 같이 읽어요(못 읽은 지점은 처음 값 1.5)
+  const xs = {}, op = {}, cal = {};   // op = 장부마다 매출 전표가 있던 날, cal = 예전처럼 세는 장부
+  (await Promise.all(books.map(pOcXOf))).forEach(function (x, i) { xs[books[i]] = x; });
+  (await Promise.all(books.map(pOcCalOf))).forEach(function (c, i) { cal[books[i]] = c; });   // (장부 19-39) 지점마다 정한 배수 — 같이 읽어요(못 읽은 지점은 처음 값 1.5)
   const due1 = await oneCall("phone_due", { p: { books: books.map(function (b) { return b || ""; }), from: from } });   // (20-12) 셈에 쓰는 칸만 한 번에(5MB → 1MB 아래). 없으면 예전처럼 1,000장씩
   for (const b of books) {
     let off = 0;
@@ -7400,6 +7404,7 @@ async function pDueFetch(books, key) {
       rows.forEach(function (r) {
         const s = r.data || {}, d = r.date || s.date;
         if (!s.customer || !d) return;
+        (op[b] || (op[b] = {}))[d] = 1;
         const t = pCalc(s).total;
         const k = b + "|" + s.customer;
         let o = idx.get(k);
@@ -7412,14 +7417,15 @@ async function pDueFetch(books, key) {
     }
     if (off >= 30000) cut = true;
   }
-  const out = [], gr = new Map();
+  const out = [], gr = new Map(), open = {};
+  books.forEach(function (b) { open[b] = cal[b] ? null : Object.keys(op[b] || {}).sort(); });
   idx.forEach(function (o) {
     const c = cm.get(o.book + "|" + o.cust);
     if (!c || pIsBuy(c.d.group) || c.d.linkBook || c.d.headLink || (c.d.hold && c.d.hold.on)) return;   // (20-13) 장기 보류도 빼요
     gr.set(o.book + "|" + o.cust, { g: pGrLetter(o.amt30), amt: o.amt30, miss: o.any && pkOk ? CS_KINDS.filter(function (x) { return !o.kinds[x[0]]; }).map(function (x) { return x[1]; }) : null });
     const days = Object.keys(o.by).filter(function (d) { return o.by[d] > 0; }).sort(), sums = days.map(function (d) { return o.by[d]; }); gr.get(o.book + "|" + o.cust).days = days;   // (4-2팀) 주문한 날짜만 남겨요
     if (days.some(function (d) { return d > today; })) return;   // 앞날짜 주문이 이미 있어요
-    const r = pOcRule(days, sums, today, xs[o.book]);
+    const r = pOcRule(days, sums, today, xs[o.book], open[o.book]);
     if (r) out.push(Object.assign({ book: o.book, cust: o.cust, c: c }, r));
   });
   out.sort(function (a, b) { return (Number(b.amt) || 0) - (Number(a.amt) || 0) || (Number(b.days) || 0) - (Number(a.days) || 0); });   // (장부 19-31) 평소 금액 큰 곳부터, 같으면 지난 날 많은 곳 — 장부 ocList 와 같게
@@ -7472,7 +7478,7 @@ async function pOcXSave(book, x) {
   throw new Error("그 사이 다른 곳에서 지점 설정을 고쳤어요 - 잠깐 뒤 다시 해 주세요.");
 }
 async function openDue() {
-  openSheet('<h2>⏰ 주문공백</h2><div class="small" style="line-height:1.7;word-break:keep-all">평소 주문 간격보다 <span id="dueX">1.5배</span> 넘게 주문 없는 곳<br>필요하면 전화해 보세요</div><div id="dueList" style="margin-top:8px"><div class="empty">불러오는 중이에요…</div></div><button class="btn ghost wide" type="button" id="dueClose" style="margin-top:8px">닫기</button>');
+  openSheet('<h2>⏰ 주문공백</h2><div class="small" style="line-height:1.7;word-break:keep-all">평소 주문 간격보다 <span id="dueX">1.5배</span> 넘게 주문 없는 곳<br>쉬는 날과 오늘은 안 세요 · 필요하면 전화해 보세요</div><div id="dueList" style="margin-top:8px"><div class="empty">불러오는 중이에요…</div></div><button class="btn ghost wide" type="button" id="dueClose" style="margin-top:8px">닫기</button>');
   $("dueClose").addEventListener("click", closeSheet);
   let list;
   try { list = await pDueLoad(); } catch (e) { if ($("dueList")) $("dueList").innerHTML = '<div class="msg err">못 불러왔어요 - ' + esc(e.message) + "</div>"; return; }
@@ -7488,7 +7494,7 @@ async function openDue() {
     (list.length ? list.slice(0, 80).map(function (x, i) {
       const done = dueDone[(x.book || "") + "|" + x.cust], staff = x.c && x.c.d && x.c.d.staff ? String(x.c.d.staff) : "";
       return '<button class="card list-row" type="button" data-d="' + i + '" style="display:block;width:100%;text-align:left;font:inherit;color:inherit' + (done ? ";opacity:.6" : "") + '">' + (multi ? '<span class="pill" style="margin-right:6px">' + esc(bookName(x.book)) + "</span>" : "") + "<b>" + esc(x.cust) + "</b>" + pGrTag(x.book, x.cust) + lvTagHtml(lvOf(lvMemos, x.book, x.cust)) + (done ?' <span class="pill">✓ ' + esc(done) + "</span>" : "") +
-        '<div class="small muted">평소 ' + x.usual + "일마다 · 마지막 " + esc(x.last.slice(5)) + " · <b style=\"color:#c62828\">" + x.days + "일째</b> · 평소 " + won(x.amt) + "원" + (staff ? " · 담당 " + esc(staff) : "") + "</div></button>";
+        '<div class="small muted">평소 ' + x.usual + "일마다 · 마지막 " + esc(x.last.slice(5)) + " · <b style=\"color:#c62828\">" + x.days + (x.rest ? "일</b> (쉬는 날 빼고) · 평소 " : "일째</b> · 평소 ") + won(x.amt) + "원" + (staff ? " · 담당 " + esc(staff) : "") + "</div></button>";
     }).join("") : '<div class="empty">지금은 없어요. 👍</div>');
   $("dueList").querySelectorAll("[data-d]").forEach(function (el) { el.addEventListener("click", function () { const x = list[Number(el.dataset.d)]; custSheet(x.c, x); }); });
 }
@@ -11718,7 +11724,7 @@ try {
   function t33Say(x, big) { return x.t === "w" ? cpSayHtml(t33Row(x)) : big && x.t === "c" && x.miss && x.miss.length ? '<span class="cp50-s">한마디: ' + esc(pPitch(x.miss)) + "</span>" : ""; }
   function t33Info(x) {
     if (x.t === "w") { const r = t33Row(x); return r.pitch ? '<span class="cp50-p">권할 것: ' + esc(r.pitch) + "</span>" : ""; }
-    if (x.t === "c") return (x.nodong ? '<span class="cp50-a">동네를 몰라요 - 장부 주소를 봐 주세요</span>' : "") + (x.due ? '<span class="cp50-p">⏰ 평소 ' + Number(x.due.usual) + "일마다 주문 · " + Number(x.due.days) + "일째 조용해요</span>" : "") + (x.miss && x.miss.length ? '<span class="cp50-p">권할 것: ' + esc(x.miss.join(" · ")) + "</span>" : "");
+    if (x.t === "c") return (x.nodong ? '<span class="cp50-a">동네를 몰라요 - 장부 주소를 봐 주세요</span>' : "") + (x.due ? '<span class="cp50-p">⏰ 평소 ' + Number(x.due.usual) + "일마다 주문 · " + Number(x.due.days) + (x.due.rest ? "일 조용해요(쉬는 날 빼고)</span>" : "일째 조용해요</span>") : "") + (x.miss && x.miss.length ? '<span class="cp50-p">권할 것: ' + esc(x.miss.join(" · ")) + "</span>" : "");
     return '<span class="cp50-a">' + esc([x.p.kind, x.p.isnew ? "새로 연 곳" + (x.p.opened ? " " + String(x.p.opened).slice(0, 7) : "") : "", x.p.area].filter(Boolean).join(" · ")) + "</span>" + (x.go ? '<span class="t33go2">오늘 ' + esc(t33Br(x.go)) + "이 가요</span>" : "");
   }
   function t33Url(x) { const p = t33Pos(x); return p ? "https://map.kakao.com/link/map/" + encodeURIComponent("갈 곳") + "," + p.lat + "," + p.lng : x.addr ? "https://map.kakao.com/link/search/" + encodeURIComponent(x.addr) : ""; }
@@ -11995,7 +12001,7 @@ try {
       add(c ? "c:" + b + "|" + c.name : "p:" + b + "|" + m.data.pros, b, c ? c.name : rcName(m), (x.when === td ? "오늘" : x.when.slice(5)) + " 약속이 있어요", String(r.memo || "").slice(0, 60));
     });
     news.filter(function (x) { return x.late; }).forEach(function (x) { add("c:" + x.c.book + "|" + x.c.name, x.c.book, x.c.name, "첫 주문 뒤 " + pDayN(x.first, td) + "일째 - 두 번째 주문이 아직이에요"); });
-    dueCache.filter(function (x) { const c = t42Cust(x.book, x.cust); return x.days > x.usual * 2 && c && !t42Off(c) && !lvOf(cx.memos, x.book, x.cust); }).forEach(function (x) { add("c:" + x.book + "|" + x.cust, x.book, x.cust, x.days + "일째 주문 없음(평소 " + x.usual + "일)"); });   // dueCache 는 이미 평소 금액 큰 순 · 팀장이 [지금 거래중]을 누른 집은 빼요
+    dueCache.filter(function (x) { const c = t42Cust(x.book, x.cust); return x.days > x.usual * 2 && c && !t42Off(c) && !lvOf(cx.memos, x.book, x.cust); }).forEach(function (x) { add("c:" + x.book + "|" + x.cust, x.book, x.cust, x.days + (x.rest ? "일 주문 없음(쉬는 날 빼고, 평소 " : "일째 주문 없음(평소 ") + x.usual + "일)"); });   // dueCache 는 이미 평소 금액 큰 순 · 팀장이 [지금 거래중]을 누른 집은 빼요
     const late = {}, went = {}, l = []; dueCache.forEach(function (x) { late[x.book + "|" + x.cust] = 1; });
     cx.memos.forEach(function (m) { if (!rcIsLive(m) && ymd(new Date(m.at)) >= mon) { const c = t42CustOfMemo(m, cx); if (c) went[c.book + "|" + c.name] = 1; } });
     pGr.forEach(function (g, k) {
@@ -12436,7 +12442,7 @@ try {
   t33Paint = (function (base) { return function () { const v = base.apply(this, arguments); try { t52Foot(); } catch (e) { console.warn("t52", e); } return v; }; })(t33Paint);
   function t52On33() { const w = $("wkList"); return !!(w && w.classList.contains("hidden") && $("t33L")); }   // 세 걸음으로 바꾼 목록을 보는 중
   //  맨 아래 '다음에 갈 곳 N' — 접힌 채. 하나도 없으면 아예 없어요
-  function t52Foot() {
+  function t52Foot() {   // (12-28) my = 장부에서 직접 넣은 곳 - 담아도 "다음에 갈 곳"에 남아요(장부 t51Add 와 같게)
     const cx = t52.cx, old = $("t52N"), L = $("t33L") || $("wkList"); if (old) old.remove(); if (!cx || cx.seq !== sheetSeq || !L || !t52Live()) return;
     const on33 = t52On33(), d = on33 || !$("wkTabs").querySelector("[data-wd]") ? cx.day : t52Date(weekDay); if (!t52Can(d)) return; const l = []; cx.books.forEach(function (b) { const now = t52RowsOf(b, d).filter(function (r) { return !r._gone; }); t52Next(b).forEach(function (a) { const c = a.t === "c" ? t52CustBy(b, a.cid) : null; if ((c && c.d && c.d.hold && c.d.hold.on) || now.some(function (r) { return t52Same(r, a); })) return; l.push({ b: b, a: a }); }); }); if (!l.length) return;   // 이미 목록에 있거나 장기 보류인 곳은 안 세요(장부 t51Extra 와 같게)
     const wd = d === cx.day ? "오늘" : "내일"; L.insertAdjacentHTML("afterend", '<details class="card t52n" id="t52N"' + (t52.open ? " open" : "") + "><summary>다음에 갈 곳 " + l.length + "</summary>" + l.map(function (x, i) {
@@ -12444,7 +12450,7 @@ try {
       return '<div class="t52r"><div><b>' + esc(n) + "</b>" + (s ? '<div class="tiny muted">' + esc(s) + "</div>" : "") + '</div><button class="btn sec2" type="button" data-t52a="' + i + '" aria-label="' + esc(n) + " " + wd + ' 목록에 담기">담기</button><button class="btn ghost" type="button" data-t52d="' + i + '" aria-label="' + esc(n) + ' 다음에 갈 곳에서 지우기">지우기</button></div>';
     }).join("") + "</details>");
     const N = $("t52N"); N.addEventListener("toggle", function () { if (N.isConnected) t52.open = N.open; });
-    N.querySelectorAll("[data-t52a]").forEach(function (b) { b.addEventListener("click", function () { const x = l[Number(b.dataset.t52a)], far = on33 && t33St().q && t33St().q.book !== x.b, got = t52Put(x.b, d, x.a, on33); if (got === "have") { if (on33) t33Paint(); return; } if (!got) return; t52NextCut(x.b, x.a.id, d); t52Bar(); toast((far ? bookName(x.b) + " 원래 목록에" : wd + " 목록에") + " 담았어요"); t52Re(); if (on33) t33Pick(); }); });
+    N.querySelectorAll("[data-t52a]").forEach(function (b) { b.addEventListener("click", function () { const x = l[Number(b.dataset.t52a)], far = on33 && t33St().q && t33St().q.book !== x.b, got = t52Put(x.b, d, x.a, on33); if (got === "have") { if (on33) t33Paint(); return; } if (!got) return; if (!x.a.my) t52NextCut(x.b, x.a.id, d); t52Bar(); toast((far ? bookName(x.b) + " 원래 목록에" : wd + " 목록에") + " 담았어요"); t52Re(); if (on33) t33Pick(); }); });
     N.querySelectorAll("[data-t52d]").forEach(function (b) { b.addEventListener("click", function () { const x = l[Number(b.dataset.t52d)]; if (t52No(x.b, "next")) return; const at = t52Next(x.b).findIndex(function (y) { return y.id === x.a.id; }); t52NextCut(x.b, x.a.id); t52Foot(); t52Bar("지웠어요", function () { if (t52Later()) return false; const n = t52Next(x.b); if (n.some(function (y) { return y.id === x.a.id; }) || t52No(x.b, "next")) return; n.splice(Math.min(at, n.length), 0, x.a); t52Set(x.b, "next", n); t52Foot(); }); }); });
   }
   //  위 한 줄 — 다른 기기에서 고친 것 묻기 · 아직 못 올림
