@@ -1456,7 +1456,7 @@ function shake(t){let x=0,y=0;for(const p of PARTS){const d=t-T[p.n][0];if(d>0&&
 <script>
 "use strict";
 //  (써니 12-12 22:26) 앱 판 번호 · 만든 날 — 업무폰 앱을 올릴 때마다 이 두 값만 고쳐요(로그인 화면 아래 · 제목 밑 두 곳이 같이 바뀌어요)
-const APP_VER = "20-42", APP_DATE = "2026-12-29";   // 안쪽 번호(새 판 알아보기용 — 모양 '20-03' 그대로 둘 것). 화면에는 verLabel = '20-01-D'
+const APP_VER = "20-43", APP_DATE = "2026-12-29";   // 안쪽 번호(새 판 알아보기용 — 모양 '20-03' 그대로 둘 것). 화면에는 verLabel = '20-01-D'
 //  (써니 12-26 · 21번) 나침반 새 그림 셋(동네 지도 dmap · 업종 dcat · 컨디션 dmood) — 처음엔 모두 꺼짐 = 예전 화면. 대표님이 보신 뒤 켜요
 //   보기: 대표님 폰의 내 정보에서 [새 그림](그 폰만). 모두 켜기: 아래 false → true 로 바꿔 앱을 다시 올리거나, 회사 설정 features.drPic === true(이 칸이 있는 장부는 1월 판부터)
 const DR_PIC_ON = false;
@@ -11007,7 +11007,11 @@ try {
   //  (20-42 · 대표님 12-29) 승인 화면 — 최근 거래 품목 한 줄. 보기만 해요(좌우로 밀기 · 더 있으면 오른쪽에 +몇 개)
   const recentRow = function () {
     const used = {}; de.items.forEach(function (it) { used[it.code] = 1; });
-    const h = de.hist || {}, l = Object.keys(h).map(function (k) { return h[k]; }).filter(function (x) { return x && !used[x.code]; }).sort(function (a, b) { return a.key < b.key ? 1 : -1; }).slice(0, 14); if (!l.length) return;
+    const h = de.hist || {}, l = Object.keys(h).map(function (k) { return h[k]; }).filter(function (x) { return x && !used[x.code]; }).sort(function (a, b) { return a.key < b.key ? 1 : -1; }).slice(0, 14);
+    if (!l.length) {   // (20-43 · 대표님 12-29) 보여 줄 다른 품목이 없으면 까닭 한 줄 — 고장으로 보이지 않게. 거래 내역을 아직 못 받았으면 말하지 않아요
+      if (de.bal != null) $("t24C").insertAdjacentHTML("afterend", '<div class="small muted rc50n" style="margin:8px 2px">최근 거래: ' + (Object.keys(h).length ? (de.items.length > 1 ? "이 주문 품목뿐이에요" : "이 품목뿐이에요") : "새 장부에는 아직 없어요") + "</div>");
+      return;
+    }
     $("t24C").insertAdjacentHTML("afterend", '<div class="de50 rc50"><div class="de-sec">최근 거래 품목</div><div class="de-cw"><div class="chips de-chips one">' + l.map(function (x) { const p = (de.prods || []).find(function (y) { return y.code === x.code; }), k = String(x.key || ""); return '<span class="chip ch2"><b>' + esc(p ? p.name : x.name) + "</b><small>" + won(x.price) + (isD(k.slice(0, 10)) ? "<i>" + Number(k.slice(5, 7)) + "/" + Number(k.slice(8, 10)) + "</i>" : "") + "</small></span>"; }).join("") + '</div><button class="de-more" type="button" tabindex="-1" aria-label="최근 거래 품목 더 보기"></button></div></div>');
     const w = $("sheetBg").querySelector(".rc50 .de-cw"), bx = w.querySelector(".chips"), mb = w.querySelector(".de-more"), f = function () { const R = bx.getBoundingClientRect().right - 34, n = bx.scrollLeft + bx.clientWidth >= bx.scrollWidth - 4 ? 0 : Array.prototype.filter.call(bx.children, function (c) { return c.getBoundingClientRect().right > R + 4; }).length; mb.textContent = n ? "+" + n + "개 ›" : ""; w.classList.toggle("more", n > 0); };
     f(); bx.addEventListener("scroll", f, { passive: true }); if (window.ResizeObserver) new ResizeObserver(f).observe(bx); mb.addEventListener("click", function () { bx.scrollBy({ left: Math.max(120, bx.clientWidth - 110), behavior: "smooth" }); });
