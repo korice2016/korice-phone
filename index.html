@@ -1460,7 +1460,7 @@ function shake(t){let x=0,y=0;for(const p of PARTS){const d=t-T[p.n][0];if(d>0&&
 <script>
 "use strict";
 //  (써니 12-12 22:26) 앱 판 번호 · 만든 날 — 업무폰 앱을 올릴 때마다 이 두 값만 고쳐요(로그인 화면 아래 · 제목 밑 두 곳이 같이 바뀌어요)
-const APP_VER = "2701-01-01", APP_DATE = "2027-01-01";   // 안쪽 번호(새 판 알아보기용 — 모양 '20-03' 그대로 둘 것). 화면에는 verLabel = '20-01-D'
+const APP_VER = "2701-01-02", APP_DATE = "2027-01-02";   // 안쪽 번호(새 판 알아보기용 — 모양 '20-03' 그대로 둘 것). 화면에는 verLabel = '20-01-D'
 //  (써니 12-26 · 21번) 나침반 새 그림 셋(동네 지도 dmap · 업종 dcat · 컨디션 dmood) — 처음엔 모두 꺼짐 = 예전 화면. 대표님이 보신 뒤 켜요
 //   보기: 대표님 폰의 내 정보에서 [새 그림](그 폰만). 모두 켜기: 아래 false → true 로 바꿔 앱을 다시 올리거나, 회사 설정 features.drPic === true(이 칸이 있는 장부는 1월 판부터)
 const DR_PIC_ON = false;
@@ -2284,6 +2284,7 @@ function fbLayerDrop() { const l = document.getElementById("fbLayer"); if (l) l.
 const SFB_BTN = '<button class="sfb" type="button" aria-label="이 창 화면으로 피드백 쓰기" title="이 창 화면으로 피드백 쓰기">💬</button>';
 function sfbPlace(sh) {
   if (!sh) return;
+  sheetExit(sh);
   sh.querySelectorAll(".sfb-wrap, .sfb").forEach(function (x) { x.remove(); });
   if (!me || !sess) return;   // 로그인 전 창(서버 주소 지우기 등)은 피드백을 못 보내서 단추 없음
   const h = sh.querySelector("h2");
@@ -2297,6 +2298,14 @@ function sfbPlace(sh) {
 }
 //  (20-01 · 써니 답47 8번) 창 맨 아래 붙박이 [닫기] 한 줄 — 길게 내려도 늘 보여요(위에는 [💬]만). 누르는 처리는 그 창이 id 로 달아요
 function sheetFoot(id) { return '<div class="sheet-foot"><button type="button" class="btn ghost wide" id="' + id + '">닫기</button></div>'; }
+//  (대표님 2027-01-02 "단추가 없으면 뭐가 뭔지 몰라요") 나가는 단추가 하나도 안 보이는 창에는 맨 아래에 [닫기]를 저절로 — 바깥 누르기 · 뒤로 키와 똑같이(적던 것이 있으면 한 번 물어요)
+function sheetExit(sh) {
+  if (sh.querySelector("#shExit")) return;
+  const has = Array.from(sh.querySelectorAll("button, a")).some(function (b) { return !b.classList.contains("sfb") && /닫기|취소|그만|나중에|돌아가|이전|아니요|←|^\s*[✕×]/.test((b.textContent || "") + " " + (b.getAttribute("aria-label") || "")); });
+  if (has || sh.querySelector(".sheet-foot")) return;
+  sh.insertAdjacentHTML("beforeend", sheetFoot("shExit"));
+  sh.querySelector("#shExit").addEventListener("click", function () { if (qeDirty()) qeAskClose(); else closeSheet(); });
+}
 let sheetClosedVer = -1;   // (써니 12-21 피드백 4) [닫기] · 바깥 누르기로 닫은 창의 차례 — 그 뒤로(history.back)는 '폰 뒤로 키'와 다르게 봐요(시간이 아니라 창 차례로 — 교차검증)
 let qdPopSkipAt = 0;   // (20-12 검수 라-1 · 같이 쓰는 곳) closeSheet 가 스스로 부른 history.back() 의 때 — 그 '뒤로'(popstate)가 도착하기 전에 새 창이 뜨면(로그아웃 물음 창 등) 그 창을 닫아 버렸어요
 function closeSheet() { spMark("close"); rg = null; fbLayerDrop(); qeTyped = false; /* (20-12 검수 둘마-1) */ if ($("sheetBg")) { $("sheetRoot").innerHTML = ""; wkScrollMem = null; if (history.state && history.state.sheet) { sheetClosedVer = sheetVer; qdPopSkipAt = Date.now(); history.back(); } } }   // (20-12 검수 라-1) 우리가 부른 '뒤로'라는 표시 — 아래 popstate 가 새로 뜬 창을 닫지 않게
