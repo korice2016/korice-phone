@@ -233,7 +233,9 @@ document.addEventListener("keydown", function (e) {   // PC: ↑↓ 고르기 ·
   const t = e.target.tagName; if (e.key === "Enter" && e.target.id === "q") { DO.find(); return; } if (/^(INPUT|SELECT|TEXTAREA)$/.test(t) || !me || tab !== "list") return; const l = document.querySelectorAll("[data-n]"); if (!l.length) return;
   if (e.key === "ArrowDown" || e.key === "ArrowUp") { sel = Math.max(0, Math.min(l.length - 1, sel + (e.key === "ArrowDown" ? 1 : -1))); l.forEach(function (x, i) { x.classList.toggle("sel", i === sel); }); l[sel].scrollIntoView({ block: "nearest" }); l[sel].focus({ preventScroll: true }); e.preventDefault(); } else if (e.key === "Enter" && !/^(BUTTON|A)$/.test(t)) { const b = l[sel] && l[sel].querySelector("button.p"); if (b) { b.click(); e.preventDefault(); } }
 });
-(async function () { conLoad(); try { ses = JSON.parse(sessionStorage.getItem(SES) || "null"); } catch (e) { ses = null; } if (con && ses) { draw(); await enter(); } else draw(); })();
+//  장부 메뉴에서 열었는데 이 컴퓨터에 연결이 없으면, 나를 연 장부에게만 물어요(저장은 안 함 · 공개 열쇠만 받음). 장부가 답하지 않으면 예전처럼 적는 칸이 나와요
+function conAsk() { return new Promise(function (ok) { const op = window.opener; if (con || !op) { ok(); return; } const t = setTimeout(done, 1500); function done() { clearTimeout(t); removeEventListener("message", hear); ok(); } function hear(e) { const d = e.data; if (e.source !== op || !d || d.korice !== "con") return; const u = String(d.url || "").replace(/\/$/, ""), k = String(d.key || ""); if ((/^https:\/\/[a-z0-9]{15,30}\.supabase\.co$/.test(u) || (local && /^http:\/\/127\.0\.0\.1:/.test(u))) && /^sb_publishable_[\w-]+$/.test(k)) { con = { url: u, key: k }; done(); } } addEventListener("message", hear); try { op.postMessage({ korice: "room" }, "*"); } catch (e) { done(); } }); }
+(async function () { conLoad(); await conAsk(); try { ses = JSON.parse(sessionStorage.getItem(SES) || "null"); } catch (e) { ses = null; } if (con && ses) { draw(); await enter(); } else draw(); })();
 </script>
 </body>
 </html>
